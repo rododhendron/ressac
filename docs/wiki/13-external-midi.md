@@ -13,8 +13,18 @@ et renvoie chaque note à Ressac. Une note va là où elle a un sens :
 - **sinon** : le journal te dit une fois comment t'en servir.
 
 Un clavier branché après le démarrage n'est vu qu'au prochain lancement de
-SuperCollider. La vélocité et les boutons (CC) arrivent jusqu'à Ressac mais
-ne servent pas encore.
+SuperCollider. La vélocité arrive jusqu'à Ressac mais ne sert pas encore.
+
+## Les boutons (CC)
+
+Un bouton module une réglette de drone, ou un lien qui en pilote plusieurs.
+`gm` entre dans le mode MODUL ; `b` sur une réglette, puis tu bouges le
+bouton : il est lié, et la liaison est écrite dans `midi.toml`. Une ligne
+`@cc 21 rezzbass.depth pot 200:4000` dans le texte passe devant le fichier
+pour ce morceau. Deux types : `pot` (potentiomètre à butée, 0–127 balaie la
+plage) et `enc` (encodeur sans fin en valeurs relatives : 1–63 monte, 65–127
+descend, un clic = un cran). Le détail est dans
+[le DSL des sons](03-synth-dsl.md), section « Drones ».
 
 ## Tout ce qui parle OSC
 

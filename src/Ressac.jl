@@ -47,6 +47,7 @@ include("plugin_registry.jl")    # _SAMPLE/INSTRUMENT/SYNTH_REGISTRY,
 include("synth_dsl.jl")          # SynthDSL: @synth, Sig, every ugen wrapper
 include("synth_library.jl")      # _SYNTH_LIBRARY entries (uses SynthDSL)
 include("synth_drone.jl")        # drones : registre + OSC start/set/stop
+include("mod_links.jl")          # adresses « son.argument », le pas, @link, les boutons MIDI (@cc, midi.toml)
 
 # ─── GA synth explorer — modules purs (génome + GA, aucun SC/UI) ───
 include("genome.jl")             # Genome DAG + UGenSpec catalog
@@ -109,7 +110,6 @@ include("content_wiki.jl")       # docs/wiki/*.md loader
 include("pane_wiki.jl")          # pane wiki (docs/wiki à côté des patterns)
 include("pane_tutorial.jl")      # tutoriel pas à pas, qui suit ce que fait le joueur
 include("pane_notes.jl")         # visualiseur de notes (piano-roll défilant)
-include("pane_drone.jl")         # MODULATION : arguments des drones vivants
 include("genome_graph_view.jl")  # le graphe d'un synth en cellules de texte
 include("sc_synthdef.jl")        # SynthDef SC écrit à la main → DSL (:todsl)
 include("pane_synthdoc.jl")      # DOC du workspace synth : doc · explication · graphe
@@ -147,7 +147,7 @@ include("app_explore_slot.jl")   # gx : les candidats de l'explorateur joués da
 include("atelier.jl")            # o / O / cim qui s'entendent, et & (bouger, argument, solo, bifurquer)       # mute/solo, preview, eval @dN + cascade
 include("app_scope.jl")          # :scope + rendu des vues
 include("app_synth.jl")          # panes synth : ouvrir/fermer/sauver/tester
-include("app_drone.jl")          # D : drone depuis l'éditeur, pane MODULATION
+include("app_drone.jl")          # D : drone depuis l'éditeur
 include("app_sound.jl")          # un son dans le texte principal : bloc @synth, :keep
 include("app_son.jl")            # le volet d'un son : texte ⟷ DOC, élagage, :todsl
 include("app_transport.jl")      # rec / export / panic / hush
@@ -173,6 +173,7 @@ include("app_midi.jl")            # entrée MIDI : les notes du clavier branché
 include("app_command_docs.jl")   # une ligne par commande : palette et complétion
 include("app_view.jl")           # TK.view : chrome + arbre + modal
 include("app_keymap.jl")         # bindings :global/:editor/:patterns/:synth/:leader (après toutes les actions)
+include("app_modul.jl")          # gm : le mode MODUL, les réglettes sous les drones et les liens
 
 # ─── Plugin section handlers (last — uses SynthDSL.@synth via
 #     Base.include for .jl orphan auto-discovery) ─────────────────
@@ -183,6 +184,7 @@ export pure, silence, fast, slow, density, rev, every, gate, geom
 export mask
 export jux, juxBy, off, degrade, degradeBy
 export pianoroll, pitchwheel, punchcard, spiral, scope
+export @link, @cc
 export sometimes, sometimesBy, often, rarely
 export palindrome, iter, iterBack, chunk
 # `run` collides with Base.run (shell-spawn); export as `runp` instead.
@@ -280,7 +282,7 @@ send_osc(::_PrecompileSink, ::Vector{UInt8}) = nothing
 
 La TUI entière, telle qu'un joueur la traverse dans ses premières
 minutes : PLAY (frappe, évaluation, souris, molette, aide, palette, mode
-pane), le son (onglets, DOC à trois vues, drone, modulation), EXPLORE, redimensionnement, survol du glossaire. Tout ce
+pane), le son (DOC à trois vues, drone, mode MODUL), EXPLORE, redimensionnement, survol du glossaire. Tout ce
 qui passe ici ne gèle plus au premier geste. Aucun sous-processus : NRT
 coupé, rendu d'onde factice. Appelé par la précompilation du paquet et
 par scripts/precompile_workload.jl (sysimage).

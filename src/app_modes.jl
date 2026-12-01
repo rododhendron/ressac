@@ -16,7 +16,7 @@ function _workspace_mode(m::RessacApp)
     pane = _focused_pane_impl(m)
     pane isa SynthExplorerPane && return :explore
     _focused_role(m) === :synth && return :design
-    (pane isa WaveformPane || pane isa DronePane || pane isa SynthDocPane) && return :design
+    (pane isa WaveformPane || pane isa SynthDocPane) && return :design
     return :play
 end
 

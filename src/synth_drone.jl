@@ -46,7 +46,7 @@ function _drone_touch!(d::Drone, key::Symbol, v::Float64)
     return
 end
 
-# Le registre est touché par l'interface (pane, D) et par le scheduler
+# Le registre est touché par l'interface (D, le mode MODUL) et par le scheduler
 # (miroir des événements PLAY, sur son propre thread) : tout passe par
 # le verrou, et `drone_list()` rend une copie à parcourir sans lui.
 const _DRONES = Drone[]
@@ -158,8 +158,8 @@ end
 # ── Côté PLAY : un slot qui tient son synth ──────────────────────────
 # `@d1 :acid |> drone() |> lpf("<400 800>")` : le scheduler traduit chaque
 # événement en /ressac/drone/set (SC crée le nœud au premier). Le registre
-# suit ces envois pour que la pane MODULATION montre et module le drone
-# du slot ; changer ou vider le slot relâche le nœud.
+# suit ces envois pour que les réglettes du slot montrent et modulent son
+# drone ; changer ou vider le slot relâche le nœud.
 
 _drone_flag(cm::AbstractDict) = (v = get(cm, :drone, nothing); v isa Real && v != 0)
 
@@ -223,15 +223,4 @@ function _drone_slots_release!()
         d.origin === :slot && drone_stop!(d.id)
     end
     return nothing
-end
-
-# Un pas de modulation. Les grandeurs « fréquence » (positives, défaut
-# ≥ 10) avancent en log, 24 pas par octave ; le reste en linéaire, 24 pas
-# pour la valeur du défaut (au moins 1).
-function drone_step(cur::Float64, default::Float64, steps::Int)
-    if cur > 0 && default >= 10
-        return clamp(cur * 2.0^(steps / 24), 1e-3, 1e6)
-    end
-    unit = max(abs(default), 1.0) / 24
-    return clamp(cur + steps * unit, -1e6, 1e6)
 end

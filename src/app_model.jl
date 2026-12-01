@@ -217,6 +217,8 @@ end
     at_pk::Picker = _picker()
     # Un son à redéfinir quand la main s'arrête de tirer un nombre : (le son, échéance).
     redefine::Union{Nothing,Tuple{Sound,Float64}} = nothing
+    modul::Union{Nothing,ModulState} = nothing            # le mode MODUL (gm) : la réglette tenue
+    modul_hits::Vector{Tuple{Int,Int,Int,String}} = Tuple{Int,Int,Int,String}[]   # (y, x1, x2, adresse) des réglettes à l'écran
     # L'explorateur ouvert sur un slot (app_explore_slot.jl) : le slot et son
     # pattern d'origine, l'essai qui joue à sa place, et le candidat entendu.
     explore_slot::Union{Nothing,Tuple{Symbol,Pattern}} = nothing

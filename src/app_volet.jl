@@ -32,9 +32,8 @@ function _build_volet(m::RessacApp, kind::Symbol)
     elseif kind === :explorer
         return _new_leaf!(wm, _pane_new(:explorer, Dict{String,Any}()))
     elseif kind === :son
-        # La DOC du son (fiche · explication · graphe) ; la MODULATION d'un
-        # drone s'y range en onglet quand on tient le son. Le texte du son,
-        # lui, est dans le texte principal.
+        # La DOC du son (fiche · explication · graphe). Le texte du son et
+        # les réglettes de son drone sont dans le texte principal.
         return _new_leaf!(wm, _pane_new(:synthdoc, Dict{String,Any}()))
     end
     return _new_leaf!(wm, _pane_new(:doc, Dict{String,Any}("follow" => true)))

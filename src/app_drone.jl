@@ -1,6 +1,6 @@
 # src/app_drone.jl
-# Drone depuis l'éditeur de synth : D lance le synth du buffer en drone
-# (variante à porte) et ouvre la pane MODULATION ; T réévalue le drone
+# Drone depuis le texte d'un son : D le lance en drone (variante à porte),
+# ses réglettes s'ouvrent sous le bloc (app_modul.jl) ; T réévalue le drone
 # vivant ; D de nouveau le relâche. Les fermetures, hush et panic
 # relâchent ce qu'il faut.
 
@@ -38,7 +38,7 @@ end
 
 Évalue le buffer avec la capture drone (rien n'est joué), puis démarre
 le nœud avec les valeurs déjà réglées si le drone tournait, ou les
-défauts du synth. Ouvre la pane MODULATION si elle manque.
+défauts du synth. Ses réglettes s'ouvrent sous le bloc.
 """
 function _drone_launch!(m::RessacApp, tab::Sound)
     if _LIVE_SCHEDULER[] === nothing
@@ -72,38 +72,14 @@ function _drone_launch!(m::RessacApp, tab::Sound)
     end
     drone_start!(id, sc_name, SynthDSL.drone_def_name(sc_name), dsrc, names, defaults;
                  values = values, origin = :editor)
-    p = _drone_pane!(m)
-    p === nothing || (p.current = something(findfirst(d -> d.id === id, drone_list()), 1))
+    links_apply_to!(id)               # un lien déjà bougé lui donne sa valeur
+    m.inline = true                   # ses réglettes s'ouvrent sous le bloc
     if prev === nothing
-        _push_app_log!(m, "[INFO] drone $(id) ▶ — MODULATION : j/k choisir, h/l moduler, = saisir · T réévalue · D relâche")
+        _push_app_log!(m, "[INFO] drone $(id) ▶ — gm module ses réglettes (h/l, [ ] le pas, b un bouton) · T réévalue · D relâche")
     else
         _push_app_log!(m, "[INFO] drone $(id) réévalué — les réglages sont gardés")
     end
     return
-end
-
-# La pane MODULATION, ouverte à côté si elle manque (le focus revient à
-# l'éditeur : on module au clavier depuis la pane, on édite depuis le texte).
-function _drone_pane!(m::RessacApp)
-    p = _find_pane(m, DronePane)
-    p !== nothing && return p
-    # Avec la DOC du son à droite, elle s'y range en onglet et passe
-    # devant ; le clavier ne bouge pas.
-    son = get(m.volets, :son, nothing)
-    if son !== nothing && m.volet === :son
-        for leaf in _all_leaves(son)
-            any(t -> t isa SynthDocPane, leaf.tabs) || continue
-            p = _pane_new(:drone, Dict{String,Any}())
-            push!(leaf.tabs, p)
-            leaf.current_tab = length(leaf.tabs)
-            return p
-        end
-    end
-    ed_pane = _focused_pane_impl(m)
-    p = _place_pane!(m, :drone, Dict{String,Any}())
-    p isa DronePane || return nothing
-    ed_pane isa PaneImpl && _focus_pane!(m, ed_pane)
-    return p
 end
 
 """

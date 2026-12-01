@@ -58,6 +58,11 @@ function _active_layers(m::RessacApp)
     m.piano_active  && (push!(L, Layer(:piano, m; exclusive = true)); return L)
     m.tap_recording && (push!(L, Layer(:tap,   m; exclusive = true)); return L)
     m.loop !== nothing && (push!(L, Layer(:loop, m; exclusive = true)); return L)
+    if m.modul !== nothing && m.modal === :none
+        push!(L, Layer(:modul, m; engine = _modul_engine!, exclusive = true, engine_first = true,
+                       after_hit = mm -> (mm.modul === nothing || (mm.modul.count = ""))))
+        return L
+    end
     if _PANE_MODE.active
         push!(L, Layer(:pane_mode, m; exclusive = true, prefix = "Ctrl-w"))
         return L

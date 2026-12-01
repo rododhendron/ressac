@@ -45,6 +45,7 @@ function _mouse_update!(m::RessacApp, evt::TK.MouseEvent)
     # (the explorer rates candidates on scroll); fall back to the general
     # wheel handler (log / editor scroll) when no pane consumes it.
     if evt.button === TK.mouse_scroll_up || evt.button === TK.mouse_scroll_down
+        _modul_wheel!(m, evt) && return                  # sur une réglette : elle se module
         _workspace_scroll_to_pane!(m, evt) || _mouse_wheel!(m, evt)
         return
     end

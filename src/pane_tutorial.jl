@@ -235,9 +235,9 @@ const _TUTO_STEPS = _TutoStep[
         (m, p) -> nothing, "DESIGN"),
     _TutoStep("Tenir le son",
         """
-        `D` tient le son en **drone** : il ne s'arrête plus, et la
-        **MODULATION** passe devant, à droite, avec ses arguments. `j` / `k` en choisissent
-        un, `l` / `h` le modulent pendant que ça sonne.
+        `D` tient le son en **drone** : il ne s'arrête plus, et ses
+        réglettes s'ouvrent sous le bloc. `gm` y entre : `j` / `k` en choisissent
+        une, `l` / `h` la modulent pendant que ça sonne, `Esc` revient au texte.
 
         Appuie sur `D`, joue avec, puis `D` à nouveau pour relâcher.
         """,

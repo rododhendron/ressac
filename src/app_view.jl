@@ -297,6 +297,7 @@ function TK.view(m::RessacApp, f::TK.Frame)
         m.pixel_scene = nothing
         empty!(_PIXEL_HOLES)
         _ROW_GAPS[] = (nothing, Dict{Int,Int}())
+        empty!(m.modul_hits)
         _view!(m, f)
         _pixel_layer!(m, f)           # la grille en pixels, sous le texte
     catch err
@@ -337,6 +338,7 @@ function _view!(m::RessacApp, f::TK.Frame)
     m.modal === :patterns || _patterns_preview_stop!(m)
     _redefine_tick!(m)                # un son dont on a tiré un nombre
     _drone_orphans_tick!(m)           # un drone dont le bloc @synth n'est plus dans le texte
+    _modul_tick!(m)                   # liens et @cc dont la ligne est partie ; le mode MODUL suit ce qui reste
     _explore_slot_tick!(m)            # l'explorateur ouvert sur un slot : le candidat joue dans le pattern
     _audio_tick!(m)                   # SuperCollider vient de répondre : rebrancher les sorties choisies
     _update_live_doc!(m)
@@ -692,11 +694,16 @@ function _render_footer(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     m._keybar_y = area.y
     # À gauche : le mode (pastille de sa couleur), puis où l'on est.
     x = area.x
-    mode = " " * _MODE_LABELS_FR[_current_mode_symbol(m)] * " "
-    TK.set_string!(buf, x, area.y, mode, _chip(_ui_rgb(_mode_color(m)))); x += textwidth(mode) + 2
-    where_ = _surface_label(m)
+    ms = m.modal === :none ? m.modul : nothing
+    mode = ms === nothing ? " " * _MODE_LABELS_FR[_current_mode_symbol(m)] * " " : ms.learn ? " BOUTON " : " MODUL "
+    TK.set_string!(buf, x, area.y, mode, _chip(ms === nothing ? _ui_rgb(_mode_color(m)) : ms.learn ? p.v : p.o)); x += textwidth(mode) + 2
+    where_ = ms === nothing ? _surface_label(m) : ms.target      # en MODUL : l'adresse de la réglette tenue
     TK.set_string!(buf, x, area.y, where_, on(p.tx; bold = true)); x += textwidth(where_) + 2
-    if m.modal === :none && (ed = _active_editor(m)) !== nothing
+    if ms !== nothing
+        for (txt, color, bold) in _modul_status(m)
+            TK.set_string!(buf, x, area.y, txt, on(color; bold = bold)); x += textwidth(txt) + 2
+        end
+    elseif m.modal === :none && (ed = _active_editor(m)) !== nothing
         pos = "$(ed.cursor_row):$(ed.cursor_col + 1)"
         TK.set_string!(buf, x, area.y, pos, on(p.n)); x += textwidth(pos) + 2
         # Sur une ligne vide : ce qu'on peut y créer.

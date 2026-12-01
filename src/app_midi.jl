@@ -57,7 +57,8 @@ const _MIDI_HINTED = Ref(false)
 """
     _midi_tick!(m)
 
-Sert les notes MIDI arrivées depuis la dernière image. Un « note on » de
+Sert les notes et les boutons MIDI arrivés depuis la dernière image (un
+bouton : `_midi_cc!`, app_modul.jl). Un « note on » de
 vélocité 0 est un relâchement (convention MIDI) : ignoré, comme les « off »
 — les sons de Ressac ont leur propre durée.
 """
@@ -65,6 +66,7 @@ function _midi_tick!(m::RessacApp)
     evs = _midi_drain!()
     isempty(evs) && return
     for ev in evs
+        ev.kind === :cc && (_midi_cc!(m, ev); continue)
         (ev.kind === :on && ev.val > 0) || continue
         _midi_note!(m, ev.num)
     end

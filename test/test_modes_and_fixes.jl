@@ -315,8 +315,7 @@ end
         @test length(app.scheduler.osc.sent) > n0
         _mfkey(app, 'D')
         @test Ressac.drone_running(:sketch)
-        # depuis la MODULATION : T réévalue, D relâche (plus de touches propres)
-        Ressac._focus_pane!(app, Ressac._find_pane(app, Ressac.DronePane))
+        # T réévalue le drone, D le relâche
         _mfkey(app, 'T')
         @test Ressac.drone_running(:sketch)
         _mfkey(app, 'D')

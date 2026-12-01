@@ -93,6 +93,9 @@ function live(; host::AbstractString = "127.0.0.1",
     try _leader_user_load!() catch err
         @warn "leader.toml : menu Espace d'origine gardé" err
     end
+    try cc_load!() catch err
+        @warn "midi.toml illisible : aucun bouton lié" err
+    end
     _install_syntax_theme!()   # punctuation/builtins legible on dark bg
     # La disposition du clavier : la table Maj de Tachikoma est QWERTY,
     # on installe celle qui correspond (voir session_keyboard.jl).

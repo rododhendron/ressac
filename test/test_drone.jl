@@ -1,6 +1,6 @@
 include(joinpath(@__DIR__, "helpers.jl"))
 # Drones : variante à porte du DSL, registre + OSC, D / T dans l'éditeur,
-# pane MODULATION (clavier, saisie, molette), hush / panic / fermeture.
+# réglettes sous le bloc et mode MODUL (gm), liens, boutons MIDI, hush / panic.
 using Test
 using Ressac
 using Tachikoma
@@ -75,8 +75,9 @@ const _DR_SRC = "@synth :dronetest (freq=220, cutoff=800, sustain=0.5) saw(:freq
     # pas de modulation : log pour les fréquences, linéaire sinon
     @test Ressac.drone_step(440.0, 220.0, 24) ≈ 880.0
     @test Ressac.drone_step(440.0, 220.0, -24) ≈ 220.0
-    @test Ressac.drone_step(0.5, 0.5, 1) ≈ 0.5 + 1 / 24
-    @test Ressac.drone_step(0.0, 0.0, -1) ≈ -1 / 24
+    @test Ressac.drone_step(0.5, 0.5, 1) ≈ 0.5 + 0.05
+    @test Ressac.drone_step(0.0, 0.0, -1) ≈ -0.05
+    @test Ressac.drone_step(440.0, 220.0, 1; pas = 5) ≈ 880.0 && Ressac.drone_step(0.5, 0.5, 2; pas = 1) ≈ 0.502
 end
 
 @testset "drone — registre et messages OSC" begin
@@ -138,7 +139,7 @@ end
     end
 end
 
-@testset "drone — D / T dans le bloc d'un son, pane MODULATION" begin
+@testset "drone — D / T dans le bloc d'un son, ses réglettes, gm" begin
     mktempdir() do dir
         mkpath(joinpath(dir, "plugins", "user-synths"))
         cd(dir) do
@@ -165,13 +166,10 @@ end
                 @test d !== nothing && d.origin === :editor && d.names == [:freq, :sustain, :gain, :cutoff, :release]
                 @test occursin("drone dronetest ▶", app.logs[end])
 
-                # la pane MODULATION est ouverte, le clavier est resté dans le texte, sur le son
-                p = Ressac._find_pane(app, Ressac.DronePane)
-                @test p isa Ressac.DronePane
-                @test Ressac._focused_role(app) === :synth
+                # ses réglettes s'ouvrent sous le bloc, le clavier est resté dans le texte, sur le son
+                @test app.modul === nothing && Ressac._focused_role(app) === :synth
                 scr = _drscreen(app, tb, frame)
-                @test occursin("MODULATION · dron", scr)   # la pane partage la place du synth : titre abrégé
-                @test occursin(r"▸ freq\s+220\s+─+●─+", scr)
+                @test occursin(r"╰ freq\s+220\s+─+●─+", scr)
                 @test occursin(r"cutoff\s+800", scr)
 
                 # T réévalue le drone (nouveau start, pas d'evalAndPlay), sans rafale
@@ -184,10 +182,10 @@ end
                 @test count(m -> m.address == "/ressac/drone/start", _drmsgs(mock)) == 1
                 d = Ressac.drone_get(:dronetest)      # nouveau nœud, nouvel objet
 
-                # dans la pane : j → cutoff… (freq, sustain, gain, cutoff), l module en log
-                Ressac._focus_pane!(app, p)
+                # gm : j → cutoff… (freq, sustain, gain, cutoff), l module en log
+                _drkey(app, 'g'); _drkey(app, 'm')
                 _drkey(app, 'j'); _drkey(app, 'j'); _drkey(app, 'j')
-                @test p.focus == 4
+                @test app.modul.target == "dronetest.cutoff"
                 empty!(mock.sent)
                 _drkey(app, 'l')
                 m = _drlast(mock, "/ressac/drone/set")
@@ -197,30 +195,22 @@ end
                 _drkey(app, 'L')
                 @test isapprox(d.values[:cutoff], 800 * 2^(7 / 24); rtol = 1e-5)
                 scr = _drscreen(app, tb, frame)
-                @test occursin(r"▸ cutoff\s+979\.", scr)
-
-                # = 1200 ⏎ pose la valeur ; 0 revient au défaut
-                _drkey(app, '='); foreach(c -> _drkey(app, c), "1200"); 
-                scr = _drscreen(app, tb, frame)
-                @test occursin(r"▸ cutoff\s+= 1200▏", scr)
-                _drkey(app, :enter)
-                @test d.values[:cutoff] == 1200.0
-                @test _drlast(mock, "/ressac/drone/set").args[4] == 1200.0f0
-                _drkey(app, '0')
-                @test d.values[:cutoff] == 800.0
+                @test occursin(r"cutoff\s+979 ", scr) && occursin("dronetest.cutoff", scr)
 
                 # k remonte, h en linéaire sur gain
+                _drkey(app, '0')
                 _drkey(app, 'k')
-                @test p.focus == 3
+                @test app.modul.target == "dronetest.gain"
                 _drkey(app, 'h')
-                @test isapprox(d.values[:gain], 0.5 - 1 / 24)
+                @test isapprox(d.values[:gain], 0.5 - 0.05)
 
                 # T depuis le texte du son garde les réglages
+                _drkey(app, :escape)
                 _dr_focus_synth!(app)
                 _drkey(app, 'T')
                 d = Ressac.drone_get(:dronetest)
-                @test isapprox(d.values[:gain], 0.5 - 1 / 24)
-                @test _drpairs(_drlast(mock, "/ressac/drone/start"), 4)[:gain] ≈ Float32(0.5 - 1 / 24)
+                @test isapprox(d.values[:gain], 0.5 - 0.05)
+                @test _drpairs(_drlast(mock, "/ressac/drone/start"), 4)[:gain] ≈ Float32(0.5 - 0.05)
 
                 # D relâche
                 empty!(mock.sent)
@@ -229,7 +219,7 @@ end
                 @test !Ressac.drone_running(:dronetest)
                 @test occursin("relâché", app.logs[end])
                 scr = _drscreen(app, tb, frame)
-                @test occursin("(aucun drone)", scr)
+                @test !occursin("╰ freq", scr)                 # les rangées se referment
 
                 # une erreur de DSL ne lance rien
                 @test Ressac._sound_write!(snd, "@synth :dronetest (freq=220) saw(:freq) |> rlpf(")
@@ -239,14 +229,8 @@ end
                 @test occursin("[ERROR]", app.logs[end])
                 @test Ressac._DRONE_CAPTURE[] === nothing
 
-                # x dans la pane relâche, X relâche tout ; hush et panic aussi
+                # hush et panic relâchent
                 @test Ressac._sound_write!(snd, _DR_SRC)
-                _drkey(app, 'D')
-                @test Ressac.drone_running(:dronetest)
-                Ressac._focus_pane!(app, p)
-                _drkey(app, 'x')
-                @test !Ressac.drone_running(:dronetest)
-                _dr_focus_synth!(app)
                 _drkey(app, 'D')
                 _drkey(app, ',')
                 @test isempty(Ressac.drone_list()) && occursin("1 drone(s) relâché(s)", app.logs[end])
@@ -276,7 +260,7 @@ end
     end
 end
 
-@testset "drone — avec la DOC du son à droite, MODULATION s'y range en onglet" begin
+@testset "drone — avec la DOC du son à droite, rien ne s'ajoute : les réglettes sont dans le texte" begin
     app, tb, frame, mock = _dr_app()
     old = Ressac._LIVE_SCHEDULER[]
     Ressac._LIVE_SCHEDULER[] = app.scheduler
@@ -289,26 +273,22 @@ end
         _drkey(app, 'X')                                     # la DOC du son, à droite ; le clavier reste dans le texte
         sdoc = Ressac._sound_doc(app)
         @test app.volet === :son && sdoc !== nothing && Ressac._focused_role(app) === :synth
-        nleaves = length(collect(Ressac._all_leaves(Ressac.current_workspace(app.workspaces).tree)))
+        leaves() = collect(Ressac._all_leaves(Ressac.current_workspace(app.workspaces).tree))
+        nleaves = length(leaves()); ntabs = sum(l -> length(l.tabs), leaves())
         _drkey(app, 'D')
         @test Ressac.drone_running(:dronetest)
-        p = Ressac._find_pane(app, Ressac.DronePane)
-        leaf = only(l for l in Ressac._all_leaves(Ressac.current_workspace(app.workspaces).tree) if any(t -> t === sdoc, l.tabs))
-        @test p isa Ressac.DronePane && any(t -> t === p, leaf.tabs)      # un onglet à côté de la DOC, pas une pane de plus
-        @test leaf.tabs[leaf.current_tab] === p                           # et elle passe devant
-        @test length(collect(Ressac._all_leaves(Ressac.current_workspace(app.workspaces).tree))) == nleaves
+        @test length(leaves()) == nleaves && sum(l -> length(l.tabs), leaves()) == ntabs   # ni pane ni onglet de plus
         @test Ressac._focused_role(app) === :synth                        # le clavier n'a pas bougé
-        @test occursin("MODULATION", _drscreen(app, tb, frame))
-        # X ramène la DOC devant
-        _drkey(app, 'X')
-        @test leaf.tabs[leaf.current_tab] === sdoc && sdoc.mode === :explain
+        scr = _drscreen(app, tb, frame)
+        @test !occursin("MODULATION", scr)
+        @test occursin(r"╰ freq\s+220\s+─+●─+", scr)                      # sous le bloc, dans le texte
     finally
         Ressac._LIVE_SCHEDULER[] = old
         empty!(Ressac._DRONES)
     end
 end
 
-@testset "drone — souris dans la pane MODULATION" begin
+@testset "réglettes — la molette module celle qu'on survole" begin
     app, tb, frame, mock = _dr_app()
     old = Ressac._LIVE_SCHEDULER[]
     Ressac._LIVE_SCHEDULER[] = app.scheduler
@@ -317,30 +297,291 @@ end
         names = [:freq, :cutoff, :release]
         defs = Dict(:freq => 220.0, :cutoff => 800.0, :release => 0.1)
         # Un drone d'éditeur vit tant que son bloc @synth est dans le texte.
-        Tachikoma.set_text!(Ressac._patterns_editor(app), "@synth :mouse (freq=220, cutoff=800, release=0.1) saw(:freq)\n@synth :second (freq=220) saw(:freq)")
+        Tachikoma.set_text!(Ressac._patterns_editor(app), "@synth :mouse (freq=220, cutoff=800, release=0.1) saw(:freq)\n")
         d = Ressac.drone_start!(:mouse, :mouse, :mouse_drone, "", names, defs)
-        p = Ressac._place_pane!(app, :drone, Dict{String,Any}())
-        @test p isa Ressac.DronePane
         _drscreen(app, tb, frame)
-        @test length(p.rows) == 3
-        (y2, x2, _) = p.rows[2]
-        Tachikoma.update!(app, Tachikoma.MouseEvent(x2 + 3, y2, Tachikoma.mouse_left, Tachikoma.mouse_press, false, false, false))
-        @test p.focus == 2
-        Tachikoma.update!(app, Tachikoma.MouseEvent(x2 + 3, y2, Tachikoma.mouse_scroll_up, Tachikoma.mouse_press, false, false, false))
+        @test [h[4] for h in app.modul_hits] == ["mouse.freq", "mouse.cutoff", "mouse.release"]
+        (y, x1, x2, _) = app.modul_hits[2]
+        wheel(x, y, b) = Tachikoma.update!(app, Tachikoma.MouseEvent(x, y, b, Tachikoma.mouse_press, false, false, false))
+        wheel(x1 + 3, y, Tachikoma.mouse_scroll_up)
         @test isapprox(d.values[:cutoff], 800 * 2^(1 / 24); rtol = 1e-5)
-        (y1, x1, _) = p.rows[1]
-        Tachikoma.update!(app, Tachikoma.MouseEvent(x1 + 3, y1, Tachikoma.mouse_scroll_down, Tachikoma.mouse_press, false, false, false))
-        @test p.focus == 1 && isapprox(d.values[:freq], 220 * 2^(-1 / 24); rtol = 1e-5)
-        # deux drones : Tab passe de l'un à l'autre
-        Ressac.drone_start!(:second, :second, :second_drone, "", names, defs)
-        Ressac._focus_pane!(app, p)
-        _drkey(app, :tab)
-        @test p.current == 2
-        scr = _drscreen(app, tb, frame)
-        @test occursin("MODULATION · second ▶ second  (2/2 ⇥)", scr)
+        @test app.modul === nothing                                       # sans entrer dans le mode
+        (y, x1, x2, _) = app.modul_hits[1]
+        wheel(x1, y, Tachikoma.mouse_scroll_down)
+        @test isapprox(d.values[:freq], 220 * 2^(-1 / 24); rtol = 1e-5)
+        @test d.values[:release] == 0.1
     finally
         Ressac._LIVE_SCHEDULER[] = old
         empty!(Ressac._DRONES)
+    end
+end
+
+@testset "MODUL — plusieurs drones, le pas, le compte" begin
+    app, tb, frame, mock = _dr_app()
+    old = Ressac._LIVE_SCHEDULER[]
+    Ressac._LIVE_SCHEDULER[] = app.scheduler
+    empty!(Ressac._DRONES); empty!(Ressac._PAS)
+    try
+        ed = Ressac._patterns_editor(app)
+        # rien à moduler : gm le dit et n'entre pas
+        Tachikoma.set_text!(ed, "@synth :un (freq=220, cutoff=800) saw(:freq)\n\n@synth :deux (freq=110, amp=0.5) saw(:freq)\n")
+        _drkey(app, 'g'); _drkey(app, 'm')
+        @test app.modul === nothing && occursin("rien à moduler", app.logs[end])
+        d1 = Ressac.drone_start!(:un, :un, :un_drone, "", [:freq, :cutoff], Dict(:freq => 220.0, :cutoff => 800.0))
+        d2 = Ressac.drone_start!(:deux, :deux, :deux_drone, "", [:freq, :amp], Dict(:freq => 110.0, :amp => 0.5))
+        ed.cursor_row = 1
+        scr = _drscreen(app, tb, frame)
+        # les deux drones montrent leurs réglettes en même temps, chacun sous son bloc
+        @test occursin(r"╰ freq\s+220 ", scr) && occursin(r"╰ freq\s+110 ", scr) && occursin(r"amp\s+0\.5", scr)
+        _drkey(app, 'g'); _drkey(app, 'm')
+        @test app.modul !== nothing && app.modul.target == "un.freq"
+        scr = _drscreen(app, tb, frame)
+        @test occursin(" MODUL ", scr) && occursin("un.freq", split(scr, "\n")[end - 1] * split(scr, "\n")[end])
+        @test occursin("▸50 cents◂", scr)                                 # le pas, sous le drone tenu
+        # j traverse les drones : un.freq → un.cutoff → deux.freq → deux.amp → un.freq
+        _drkey(app, 'j'); @test app.modul.target == "un.cutoff"
+        _drkey(app, 'j'); @test app.modul.target == "deux.freq"
+        @test ed.cursor_row == 3                                          # le curseur du texte suit le groupe
+        _drkey(app, 'j'); @test app.modul.target == "deux.amp"
+        _drkey(app, 'j'); @test app.modul.target == "un.freq"
+        _drkey(app, 'k'); @test app.modul.target == "deux.amp"
+        _drkey(app, :tab); @test app.modul.target == "un.freq"
+        # l : un cran de 50 cents ; ] : un ton ; [ [ [ : un cent
+        _drkey(app, 'j')
+        empty!(mock.sent)
+        _drkey(app, 'l')
+        @test isapprox(d1.values[:cutoff], 800 * 2^(50 / 1200); rtol = 1e-6)
+        @test _drlast(mock, "/ressac/drone/set").args[1:3] == Any["un", "un_drone", "cutoff"]
+        _drkey(app, '0'); @test d1.values[:cutoff] == 800.0
+        _drkey(app, ']'); _drkey(app, 'l')
+        @test isapprox(d1.values[:cutoff], 800 * 2^(200 / 1200); rtol = 1e-6)
+        @test occursin("▸1 ton◂", _drscreen(app, tb, frame))
+        _drkey(app, '0'); foreach(_ -> _drkey(app, '['), 1:5)             # borné au plus fin
+        @test Ressac.arg_pas("un.cutoff") == 1
+        _drkey(app, 'l')
+        @test isapprox(d1.values[:cutoff], 800 * 2^(1 / 1200); rtol = 1e-8)
+        # le pas est retenu par réglette : deux.amp est resté au sien
+        @test Ressac.arg_pas("deux.amp") == 3
+        # 8l : huit crans ; le compte ne survit pas à la touche
+        _drkey(app, '0'); _drkey(app, ']'); _drkey(app, ']')              # 50 cents
+        _drkey(app, '8'); @test app.modul.count == "8"
+        _drkey(app, 'l')
+        @test isapprox(d1.values[:cutoff], 800 * 2^(8 * 50 / 1200); rtol = 1e-6) && app.modul.count == ""
+        _drkey(app, 'h')
+        @test isapprox(d1.values[:cutoff], 800 * 2^(7 * 50 / 1200); rtol = 1e-6)
+        # un argument linéaire : 0.05 × le défaut (au moins 1)
+        _drkey(app, 'j'); _drkey(app, 'j'); @test app.modul.target == "deux.amp"
+        _drkey(app, 'L')
+        @test isapprox(d2.values[:amp], 0.5 + 6 * 0.05)
+        # = 0.2 ⏎ pose la valeur
+        _drkey(app, '='); foreach(c -> _drkey(app, c), "0.2")
+        @test occursin("=0.2▏", _drscreen(app, tb, frame))
+        _drkey(app, :enter)
+        @test d2.values[:amp] == 0.2 && !app.modul.value_edit
+        # le mode est exclusif : e n'évalue rien, : n'ouvre pas la ligne de commande
+        _drkey(app, ':'); @test !Ressac.is_active(app.command_line)
+        # un drone relâché : le mode passe à ce qui reste ; plus rien : il se ferme
+        Ressac.drone_stop!(:deux); _drscreen(app, tb, frame)
+        @test app.modul !== nothing && app.modul.target == "un.freq"
+        Ressac.drone_stop!(:un); _drscreen(app, tb, frame)
+        @test app.modul === nothing && occursin("plus rien à moduler", app.logs[end])
+        # Esc rend le clavier au texte
+        Ressac.drone_start!(:un, :un, :un_drone, "", [:freq, :cutoff], Dict(:freq => 220.0, :cutoff => 800.0))
+        _drkey(app, 'g'); _drkey(app, 'm'); @test app.modul !== nothing
+        _drkey(app, :escape); @test app.modul === nothing
+        @test occursin(" NORMAL ", _drscreen(app, tb, frame))
+    finally
+        Ressac._LIVE_SCHEDULER[] = old
+        empty!(Ressac._DRONES); empty!(Ressac._PAS)
+    end
+end
+
+@testset "@link — une réglette en pilote plusieurs" begin
+    app, tb, frame, mock = _dr_app()
+    old = Ressac._LIVE_SCHEDULER[]
+    Ressac._LIVE_SCHEDULER[] = app.scheduler
+    empty!(Ressac._DRONES); empty!(Ressac._LINKS); empty!(Ressac._PAS)
+    try
+        ed = Ressac._patterns_editor(app)
+        Tachikoma.set_text!(ed, "@link :ouv 0:0.1:1 un.cutoff => (x -> 400 + 1000x) deux.amp => (x -> 1 - x) deux.freq\n\n@synth :un (freq=220, cutoff=800) saw(:freq)\n\n@synth :deux (freq=110, amp=0.5) saw(:freq)\n")
+        d1 = Ressac.drone_start!(:un, :un, :un_drone, "", [:freq, :cutoff], Dict(:freq => 220.0, :cutoff => 800.0))
+        d2 = Ressac.drone_start!(:deux, :deux, :deux_drone, "", [:freq, :amp], Dict(:freq => 110.0, :amp => 0.5))
+        ed.cursor_row = 1
+        _drkey(app, 'e')                                       # la ligne s'évalue comme le reste du texte
+        l = Ressac.link_get(:ouv)
+        @test l !== nothing && length(l.domain) == 11 && l.targets == [(:un, :cutoff), (:deux, :amp), (:deux, :freq)]
+        @test l.pos == 1 && !l.moved
+        @test d1.values[:cutoff] == 800.0                      # rien n'est envoyé avant le premier geste
+        scr = _drscreen(app, tb, frame)
+        @test occursin(r"╰ ouv\s+0\s+●─+\s+1/11", scr)
+        @test occursin(r"cutoff\s+800\s+─+●─+ ∞", scr)         # une réglette liée porte ∞
+        _drkey(app, 'g'); _drkey(app, 'm')
+        @test app.modul.target == "ouv"
+        # un cran = une position ; chaque cible reçoit sa fonction de la valeur
+        _drkey(app, 'l'); _drkey(app, 'l'); _drkey(app, 'l')
+        @test l.pos == 4 && l.moved
+        @test d1.values[:cutoff] ≈ 400 + 1000 * 0.3
+        @test d2.values[:amp] ≈ 0.7 && d2.values[:freq] ≈ 0.3  # sans fonction : la valeur telle quelle
+        # ] : deux positions par cran ; les bornes tiennent
+        _drkey(app, ']'); _drkey(app, 'l'); @test l.pos == 6
+        _drkey(app, '9'); _drkey(app, 'l'); @test l.pos == 11
+        _drkey(app, '0'); @test l.pos == 1
+        # = 0.52 ⏎ : la position la plus proche
+        _drkey(app, '='); foreach(c -> _drkey(app, c), "0.52"); _drkey(app, :enter)
+        @test l.pos == 6 && d1.values[:cutoff] ≈ 900.0
+        scr = _drscreen(app, tb, frame)
+        @test occursin("ouv", split(scr, "\n")[end - 1]) && occursin("6/11", split(scr, "\n")[end - 1])
+        # réévaluer la ligne garde la position ; un drone qui démarre après reçoit la valeur du lien
+        _drkey(app, :escape); ed.cursor_row = 1; _drkey(app, 'e')
+        @test Ressac.link_get(:ouv).pos == 6
+        Ressac.drone_stop!(:un)
+        Ressac.drone_start!(:un, :un, :un_drone, "", [:freq, :cutoff], Dict(:freq => 220.0, :cutoff => 800.0))
+        Ressac.links_apply_to!(:un)
+        @test Ressac.drone_get(:un).values[:cutoff] ≈ 900.0
+        # la ligne quitte le texte : le lien s'en va
+        Tachikoma.set_text!(ed, "@synth :un (freq=220, cutoff=800) saw(:freq)\n")
+        _drscreen(app, tb, frame)
+        @test Ressac.link_get(:ouv) === nothing && occursin("lien ouv retiré", app.logs[end])
+    finally
+        Ressac._LIVE_SCHEDULER[] = old
+        empty!(Ressac._DRONES); empty!(Ressac._LINKS); empty!(Ressac._PAS)
+    end
+end
+
+@testset "@link — plage, vecteur, tableau ; les refus" begin
+    old = Ressac._LIVE_SCHEDULER[]
+    Ressac._LIVE_SCHEDULER[] = nothing
+    empty!(Ressac._DRONES); empty!(Ressac._LINKS)
+    try
+        d = Ressac.drone_start!(:a, :a, :a_drone, "", [:freq, :amp], Dict(:freq => 220.0, :amp => 0.5))
+        # sans plage : 0:0.01:1
+        l = Ressac.@link :x a.amp
+        @test length(l.domain) == 101 && l.table[1, 51] ≈ 0.5
+        # un vecteur : ses valeurs sont les positions
+        l = Ressac.@link :v [110, 165, 220] a.freq a.amp => f -> f / 440
+        @test l.domain == [110.0, 165.0, 220.0] && !l.matrix
+        Ressac.link_move!(l, 2)
+        @test d.values[:freq] == 165.0 && d.values[:amp] ≈ 165 / 440
+        # un tableau : une ligne par variable, une colonne par position
+        l = Ressac.@link :m [110 220 440; 0.1 0.5 0.9] a.freq a.amp
+        @test l.matrix && length(l.domain) == 3
+        Ressac.link_move!(l, 3)
+        @test d.values[:freq] == 440.0 && d.values[:amp] == 0.9
+        Ressac.link_move!(l, 99); @test l.pos == 3              # borné
+        # la forme à parenthèses
+        l = Ressac.@link(:p, 0:0.5:1, a.amp => x -> 2x)
+        @test l.table == [0.0 1.0 2.0]
+        # les refus disent quoi écrire
+        @test_throws "2 ligne(s) pour 1 variable(s)" Ressac.link_define!(:bad, [1 2; 3 4], Any[(:a, :amp, nothing)])
+        @test_throws "doit rendre un nombre" Ressac.link_define!(:bad, 0:1, Any[(:a, :amp, x -> "non")])
+        @test_throws "la plage doit être" Ressac.link_define!(:bad, "0..1", Any[(:a, :amp, nothing)])
+        @test Ressac.link_get(:bad) === nothing
+        @test_throws "il manque les variables" @macroexpand Ressac.@link :vide 0:1
+        @test_throws "n'est pas une variable" @macroexpand Ressac.@link :mal 0:1 a.amp 42
+        # une cible qui ne vit pas est ignorée
+        l = Ressac.@link :fant fantome.freq a.amp
+        Ressac.link_move!(l, 11); @test d.values[:amp] ≈ 0.1
+    finally
+        Ressac._LIVE_SCHEDULER[] = old
+        empty!(Ressac._DRONES); empty!(Ressac._LINKS)
+    end
+end
+
+@testset "boutons MIDI — @cc, midi.toml, lier au geste" begin
+    app, tb, frame, mock = _dr_app()
+    old = Ressac._LIVE_SCHEDULER[]
+    Ressac._LIVE_SCHEDULER[] = app.scheduler
+    empty!(Ressac._DRONES); empty!(Ressac._LINKS); empty!(Ressac._PAS)
+    empty!(Ressac._CC_FILE); empty!(Ressac._CC_TEXT)
+    cc(num, val) = (Ressac._handle_midi!(Any["cc", num, val, 0]); _drscreen(app, tb, frame))
+    try
+        ed = Ressac._patterns_editor(app)
+        # (une liaison @cc vit tant que sa ligne est dans le texte)
+        Tachikoma.set_text!(ed, "@link :ouv 0:0.1:1 un.cutoff => (x -> 400 + 1000x)\n@synth :un (freq=220, cutoff=800, amp=0.5) saw(:freq)\n" *
+                                "@cc 21 un.cutoff\n@cc 22 un.amp pot 0:1\n@cc 23 un.cutoff enc\n@cc 24 un.cutoff enc 400:1000\n@cc 7 ouv\n")
+        d = Ressac.drone_start!(:un, :un, :un_drone, "", [:freq, :cutoff, :amp], Dict(:freq => 220.0, :cutoff => 800.0, :amp => 0.5))
+        ed.cursor_row = 1; _drkey(app, 'e')
+        l = Ressac.link_get(:ouv)
+        # un bouton lié à rien : un mot, une fois
+        Ressac._CC_HINTED[] = false
+        cc(99, 10)
+        @test occursin("cc 99 reçu", app.logs[end])
+        # un potentiomètre sans plage : une octave autour du défaut, en log
+        Ressac.@cc 21 un.cutoff
+        cc(21, 0);   @test d.values[:cutoff] ≈ 400.0
+        cc(21, 127); @test d.values[:cutoff] ≈ 1600.0
+        # avec sa plage ; linéaire pour une grandeur linéaire
+        Ressac.@cc 22 un.amp pot 0:1
+        cc(22, 127); @test d.values[:amp] ≈ 1.0
+        cc(22, 0);   @test d.values[:amp] ≈ 0.0
+        # un encodeur : un clic = un cran, au pas de la réglette ; 127 = un clic vers le bas
+        Ressac.@cc 23 un.cutoff enc
+        Ressac.drone_set!(d, :cutoff, 800.0)
+        cc(23, 1);   @test isapprox(d.values[:cutoff], 800 * 2^(50 / 1200); rtol = 1e-6)
+        cc(23, 127); @test isapprox(d.values[:cutoff], 800.0; rtol = 1e-6)
+        Ressac._PAS["un.cutoff"] = 5
+        cc(23, 2);   @test isapprox(d.values[:cutoff], 3200.0; rtol = 1e-6)
+        # un encodeur borné par sa plage
+        Ressac.@cc 24 un.cutoff enc 400:1000
+        cc(24, 1);   @test d.values[:cutoff] == 1000.0
+        # plusieurs boutons sur la même réglette : la rangée les montre
+        @test [b.num for b in Ressac.cc_for("un.cutoff")] == [21, 23, 24]
+        # un bouton sur un lien : 0–127 balaie ses positions, et il pilote tout ce que le lien tient
+        Ressac.@cc 7 ouv
+        cc(7, 127);  @test l.pos == 11 && d.values[:cutoff] ≈ 1400.0
+        cc(7, 0);    @test l.pos == 1 && d.values[:cutoff] ≈ 400.0
+        scr = _drscreen(app, tb, frame)
+        @test occursin("◉ cc 7 pot", scr)
+        # les refus
+        @test_throws "pot` (potentiomètre" Ressac.cc_define!(1, "un.amp", :fader, NaN, NaN)
+        @test_throws "le numéro du contrôleur" @macroexpand Ressac.@cc un.amp 21
+        # le fichier : écrit, relu ; une ligne @cc du texte passe devant pour ce numéro
+        empty!(Ressac._CC_TEXT)
+        @test Ressac.cc_learn!(30, "un.amp")
+        @test !Ressac.cc_learn!(30, "un.amp")                   # déjà lié
+        push!(Ressac._CC_FILE, Ressac.CCBinding(31, -1, "un.cutoff", :enc, 200.0, 4000.0)); Ressac.cc_save!()
+        empty!(Ressac._CC_FILE)
+        @test Ressac.cc_load!() == 2
+        @test Ressac._CC_FILE[2] == Ressac.CCBinding(31, -1, "un.cutoff", :enc, 200.0, 4000.0)
+        Tachikoma.set_text!(ed, "@cc 30 un.cutoff pot 100:200\n@synth :un (freq=220, cutoff=800, amp=0.5) saw(:freq)\n")
+        ed.cursor_row = 1; _drkey(app, 'e')
+        @test [(b.num, b.target) for b in Ressac.cc_bindings()] == [(30, "un.cutoff"), (31, "un.cutoff")]
+        cc(30, 127); @test d.values[:cutoff] == 200.0 && d.values[:amp] == 0.0
+        # la ligne quitte le texte : le fichier reprend la main
+        Tachikoma.set_text!(ed, "@synth :un (freq=220, cutoff=800, amp=0.5) saw(:freq)\n")
+        _drscreen(app, tb, frame)
+        @test isempty(Ressac._CC_TEXT)
+        cc(30, 127); @test d.values[:amp] ≈ 1.0
+        # une entrée mal formée du fichier est ignorée
+        write(Ressac._cc_path(), "[[cc]]\nnum = 300\ntarget = \"un.amp\"\n\n[[cc]]\nnum = 5\ntarget = \"un.amp\"\nkind = \"enc\"\n")
+        @test (@test_logs (:warn,) Ressac.cc_load!()) == 1
+        @test Ressac._CC_FILE[1].kind === :enc
+        # lier au geste : gm, b, on bouge le bouton
+        empty!(Ressac._CC_FILE)
+        ed.cursor_row = 1
+        _drkey(app, 'g'); _drkey(app, 'm'); _drkey(app, 'j')
+        @test app.modul.target == "un.cutoff"
+        _drkey(app, 'b')
+        @test app.modul.learn
+        scr = _drscreen(app, tb, frame)
+        @test occursin(" BOUTON ", scr) && occursin("bouge un bouton", scr)
+        cc(40, 64)
+        @test !app.modul.learn && [b.num for b in Ressac.cc_for("un.cutoff")] == [40]
+        @test occursin("cc 40 lié à un.cutoff", app.logs[end])
+        @test occursin("num = 40", read(Ressac._cc_path(), String))
+        @test occursin(r"cutoff\s+\S+\s+[─┼●]+ ◉", _drscreen(app, tb, frame))
+        # b t : en encodeur ; b x : délié ; b Esc : annulé, on reste dans le mode
+        _drkey(app, 'b'); _drkey(app, 't')
+        @test Ressac._CC_FILE[1].kind === :enc && !app.modul.learn
+        _drkey(app, 'b'); _drkey(app, :escape)
+        @test app.modul !== nothing && !app.modul.learn
+        _drkey(app, 'b'); _drkey(app, 'x')
+        @test isempty(Ressac._CC_FILE) && occursin("délié", app.logs[end])
+    finally
+        Ressac._LIVE_SCHEDULER[] = old
+        empty!(Ressac._DRONES); empty!(Ressac._LINKS); empty!(Ressac._PAS)
+        empty!(Ressac._CC_FILE); empty!(Ressac._CC_TEXT)
+        rm(Ressac._cc_path(); force = true)
     end
 end
 
@@ -433,7 +674,7 @@ end
     end
 end
 
-@testset "MODULATION — ce que le pattern fait au drone, en direct" begin
+@testset "réglettes — ce que le pattern fait au drone, en direct" begin
     app, tb, frame, mock = _dr_app()
     old = Ressac._LIVE_SCHEDULER[]
     Ressac._LIVE_SCHEDULER[] = app.scheduler
@@ -454,17 +695,17 @@ end
         @test Ressac.drone_driven(d, :cutoff) && !Ressac.drone_driven(d, :freq)
         @test d.trail[:cutoff] == [400.0, 800.0, 1600.0]
         @test Ressac._dr_sparkline(d.trail[:cutoff], 12) == "▁▃█"
-        p = Ressac._place_pane!(app, :drone, Dict{String,Any}())
+        # le drone d'un slot montre ses réglettes sous le slot ; ce que le pattern pose est vert
+        ed = Ressac._patterns_editor(app)
+        Tachikoma.set_text!(ed, "@d2 :livedrone |> drone() |> set(:cutoff, \"<400 800 1600>\")\n")
+        Ressac._active_editor(app).mode = :normal
+        @test [g.name for g in Ressac._modul_groups(app, ed)] == [:d2]
+        ed.cursor_row = 1
+        _drkey(app, 'g'); _drkey(app, 'm')
+        while app.modul.target != "d2.cutoff"; _drkey(app, 'j'); end
         scr = _drscreen(app, tb, frame)
-        @test occursin("MODULATION · d2 ▶ livedrone ┄ piloté par @d2", scr)
-        @test occursin(r"cutoff\s+1600.*≈ ▁▃█", scr)
-        # un tirage manuel sur un argument piloté : on prévient
-        Ressac._focus_pane!(app, p)
-        p.focus = findfirst(==(:cutoff), d.names)
-        _drkey(app, 'l')
-        @test occursin("piloté par @d2", p.note)
-        scr = _drscreen(app, tb, frame)
-        @test occursin("le pattern reprend la main", scr)
+        @test occursin(r"cutoff\s+1600", scr) && occursin("≈ ▁▃█", scr)
+        _drkey(app, :escape)
         # une seconde plus tard sans événement : plus piloté, la trace disparaît
         now[] += 2.0
         @test !Ressac.drone_driven(d, :cutoff)

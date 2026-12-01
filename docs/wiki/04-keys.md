@@ -78,41 +78,6 @@ Une touche descend les couches actives — transitoire (saisie, leader, mode pan
 | `j / ↓` | moins de couloirs de percussion |
 | `k / ↑` | plus de couloirs de percussion |
 
-### Modulation (drones)
-
-**Naviguer**
-
-| Touche | Action |
-|---|---|
-| `j / ↓` | argument suivant |
-| `k / ↑` | argument précédent |
-| `Tab` | drone suivant |
-| `S-Tab` | précédent (groupe) |
-
-**Éditer**
-
-| Touche | Action |
-|---|---|
-| `l / →` | moduler + |
-| `h / ←` | moduler − |
-| `L` | moduler + (grand pas) |
-| `H` | moduler − (grand pas) |
-| `=` | saisir une valeur |
-| `0` | revenir au défaut |
-
-**Jouer / écouter**
-
-| Touche | Action |
-|---|---|
-| `x` | relâcher ce drone |
-| `Ctrl-x` | relâcher tous les drones |
-
-**Sous-modes (touches une fois dedans)**
-
-| Touche | Action |
-|---|---|
-| `Enter / Esc / Bksp` | saisie de valeur : valider / annuler / effacer |
-
 ### Pane patterns
 
 **Jouer / écouter**
@@ -120,6 +85,7 @@ Une touche descend les couches actives — transitoire (saisie, leader, mode pan
 | Touche | Action |
 |---|---|
 | `g K` | écouter le mot sous le curseur |
+| `g m` | moduler : les réglettes des drones et des liens |
 
 **Évaluer**
 
@@ -228,6 +194,45 @@ Une touche descend les couches actives — transitoire (saisie, leader, mode pan
 | `[ / ]` | octave − / + |
 | `Enter` | valider l'enregistrement |
 | `Esc` | quitter |
+
+### Moduler (gm) : drones, liens, boutons
+
+**Éditer**
+
+| Touche | Action |
+|---|---|
+| `l / →` | moduler + (8l : huit crans) |
+| `h / ←` | moduler − |
+| `L` | moduler + (six crans) |
+| `H` | moduler − (six crans) |
+| `]` | un cran plus gros ([ : plus fin) |
+| `[` | un cran plus fin |
+| `=` | saisir une valeur |
+| `0` | revenir au défaut (un lien : à sa première position) |
+
+**Naviguer**
+
+| Touche | Action |
+|---|---|
+| `j / ↓` | réglette suivante (à travers tous les drones) |
+| `k / ↑` | réglette précédente |
+| `Tab` | drone ou lien suivant |
+| `S-Tab` | drone ou lien précédent |
+| `Esc` | rendre le clavier au texte (ou annuler la liaison) |
+
+**Jouer / écouter**
+
+| Touche | Action |
+|---|---|
+| `b` | lier un bouton MIDI : b, puis bouge le bouton |
+| `x` | délier les boutons de cette réglette (midi.toml) |
+| `t` | ses boutons : potentiomètre ⟷ encodeur |
+
+**Sous-modes (touches une fois dedans)**
+
+| Touche | Action |
+|---|---|
+| `Enter / Bksp` | saisie de valeur : valider / effacer |
 
 ### Sons (samples, instruments, synths)
 
@@ -486,41 +491,6 @@ Une touche descend les couches actives — transitoire (saisie, leader, mode pan
 |---|---|
 | `e` | ouvrir ce son dans l'éditeur |
 
-### Modulation (drones)
-
-**Naviguer**
-
-| Touche | Action |
-|---|---|
-| `j / ↓` | argument suivant |
-| `k / ↑` | argument précédent |
-| `Tab` | drone suivant |
-| `S-Tab` | précédent (groupe) |
-
-**Éditer**
-
-| Touche | Action |
-|---|---|
-| `l / →` | moduler + |
-| `h / ←` | moduler − |
-| `L` | moduler + (grand pas) |
-| `H` | moduler − (grand pas) |
-| `=` | saisir une valeur |
-| `0` | revenir au défaut |
-
-**Jouer / écouter**
-
-| Touche | Action |
-|---|---|
-| `x` | relâcher ce drone |
-| `Ctrl-x` | relâcher tous les drones |
-
-**Sous-modes (touches une fois dedans)**
-
-| Touche | Action |
-|---|---|
-| `Enter / Esc / Bksp` | saisie de valeur : valider / annuler / effacer |
-
 ### Doc du synth (doc · explication · graphe)
 
 **Naviguer**
@@ -571,6 +541,12 @@ Une touche descend les couches actives — transitoire (saisie, leader, mode pan
 |---|---|
 | `g w` | ouvrir le wiki, à droite |
 | `g x` | ouvrir l'explorateur de sons |
+
+**Jouer / écouter**
+
+| Touche | Action |
+|---|---|
+| `g m` | moduler : les réglettes des drones et des liens |
 
 ### & + … (atelier, dans un son)
 
@@ -658,6 +634,45 @@ Une touche descend les couches actives — transitoire (saisie, leader, mode pan
 | `Esc` | sortir des trous |
 | `i` | remplir le trou (insertion) |
 | `u` | annuler le snippet |
+
+### Moduler (gm) : drones, liens, boutons
+
+**Éditer**
+
+| Touche | Action |
+|---|---|
+| `l / →` | moduler + (8l : huit crans) |
+| `h / ←` | moduler − |
+| `L` | moduler + (six crans) |
+| `H` | moduler − (six crans) |
+| `]` | un cran plus gros ([ : plus fin) |
+| `[` | un cran plus fin |
+| `=` | saisir une valeur |
+| `0` | revenir au défaut (un lien : à sa première position) |
+
+**Naviguer**
+
+| Touche | Action |
+|---|---|
+| `j / ↓` | réglette suivante (à travers tous les drones) |
+| `k / ↑` | réglette précédente |
+| `Tab` | drone ou lien suivant |
+| `S-Tab` | drone ou lien précédent |
+| `Esc` | rendre le clavier au texte (ou annuler la liaison) |
+
+**Jouer / écouter**
+
+| Touche | Action |
+|---|---|
+| `b` | lier un bouton MIDI : b, puis bouge le bouton |
+| `x` | délier les boutons de cette réglette (midi.toml) |
+| `t` | ses boutons : potentiomètre ⟷ encodeur |
+
+**Sous-modes (touches une fois dedans)**
+
+| Touche | Action |
+|---|---|
+| `Enter / Bksp` | saisie de valeur : valider / effacer |
 
 ### Atelier (o · O · cim dans un son)
 

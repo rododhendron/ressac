@@ -73,26 +73,78 @@ chaîne, tenue tant que `gate` vaut 1, relâchée en `release` secondes.
 C'est lui qu'on entend en drone, et chaque argument du `@synth` devient un
 knob vivant.
 
-Depuis l'éditeur de synth :
+Dans le texte d'un son :
 
 | Touche | Effet |
 |---|---|
-| `D` | lance le synth en drone et ouvre la pane MODULATION à côté ; `D` de nouveau le relâche |
+| `D` | lance le son en drone : ses réglettes s'ouvrent sous le bloc ; `D` de nouveau le relâche |
 | `T` | pendant qu'un drone tourne : réévalue le texte, nouveau nœud, réglages gardés |
 | `:note c4` | la hauteur de départ du drone (comme pour T) |
+| `gm` | entre dans le mode **MODUL** |
 
-Dans la pane MODULATION (un argument par ligne, `●` = la valeur, `┼` = le
-défaut du synth) :
+Chaque drone tenu montre ses réglettes sous son bloc `@synth`, tous en même
+temps (`●` = la valeur, `┼` = le défaut du son). Une réglette a une adresse,
+`son.argument` — `rezzbass.depth` — et c'est elle que la ligne du bas affiche,
+qu'un lien liste et qu'un bouton vise.
+
+Dans le mode MODUL :
 
 | Touche | Effet |
 |---|---|
-| `j` / `k` | argument suivant / précédent |
-| `h` / `l` | moduler − / + (24 pas par octave pour les fréquences, linéaire sinon) ; `H` / `L` par grands pas |
+| `j` / `k` | réglette suivante / précédente, d'un drone à l'autre ; `Tab` saute au drone suivant |
+| `h` / `l` | moduler − / + d'un cran ; `H` / `L` six crans ; `8l` huit crans |
+| `[` / `]` | le pas : un cran plus fin / plus gros |
 | `=` puis `⏎` | saisir une valeur exacte |
 | `0` | revenir au défaut |
-| `Tab` | drone suivant quand plusieurs tournent |
-| `x` / `X` | relâcher ce drone / tous |
-| molette | module l'argument survolé ; clic le focalise |
+| `b` | lier un bouton MIDI (voir plus bas) |
+| `Esc` | rendre le clavier au texte |
+| molette | module la réglette survolée, dans le mode ou non |
+
+**Le pas** se choisit sur cinq crans, dans l'unité de la réglette : 1 cent,
+10 cents, 50 cents, 1 ton, une octave pour une fréquence ; 0.001, 0.01, 0.05,
+0.25 et 1 fois le défaut pour le reste. Il est retenu par réglette.
+
+### Un lien : une réglette qui en pilote plusieurs
+
+```julia
+@link :ouverture 0:0.01:1  rezzbass.depth => (x -> 500 + 3500x)  softpad.cutoff => (x -> 400 * 8^x)  softpad.air => (x -> 1 - x)
+```
+
+C'est une ligne du texte : `e` l'évalue, et la réglette `ouverture` s'ouvre
+dessous. Elle parcourt sa plage ; chaque variable reçoit la valeur, ou ce que
+sa fonction en fait. La plage est `0:0.01:1` si tu n'en donnes pas, un
+vecteur (`[110, 165, 220]`), ou un tableau à deux dimensions — une ligne par
+variable, une colonne par position :
+
+```julia
+@link :accord [110 165 220; 220 330 440]  basse.freq  nappe.freq
+```
+
+Rien n'est envoyé avant le premier geste. Les réglettes liées portent `∞`.
+Le lien s'en va quand sa ligne quitte le texte.
+
+### Les boutons MIDI
+
+`b` sur une réglette (ou sur un lien), puis bouge le bouton : il est lié, et
+c'est écrit dans `midi.toml` (dossier de configuration). Une réglette peut
+avoir plusieurs boutons ; un bouton sur un lien module plusieurs drones.
+`b` puis `t` passe ses boutons de potentiomètre (`pot`) à encodeur (`enc`),
+`b` puis `x` les délie. Le type et la plage se règlent dans le fichier :
+
+```toml
+[[cc]]
+num = 21
+target = "rezzbass.depth"
+kind = "pot"            # ou "enc" : un encodeur sans fin, un clic = un cran
+range = [200, 4000]     # facultatif
+```
+
+Pour un morceau, une ligne du texte passe devant le fichier :
+
+```julia
+@cc 21 rezzbass.depth pot 200:4000
+@cc 7 ouverture
+```
 
 Un drone **tient** le son pour qu'on le règle : l'enveloppe de note écrite à
 la main (`|> env_perc(…)`, `|> env_adsr(…)` — celle qui termine la note) est
@@ -102,8 +154,8 @@ joué par un pattern, lui, garde son enveloppe.
 
 Dans un pattern, `drone()` marque un slot : le premier événement crée le nœud,
 les suivants le **modulent** au lieu de déclencher une voix. Le pattern est
-alors une automation du son vivant, et le slot apparaît dans la pane
-MODULATION où on peut aussi le régler à la main.
+alors une automation du son vivant, et ses réglettes s'ouvrent sous le slot :
+on peut aussi le régler à la main (ce que le pattern pose est en vert).
 
 ```julia
 @d1 :acid |> drone() |> lpf("<400 800 1600>") |> set(:freq, "<55 110>")

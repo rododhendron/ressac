@@ -159,8 +159,10 @@ function _deserialize_tree(d::AbstractDict, wm::WorkspaceManager)
         cur == 0 && return PaneLeaf(leaf_id, PaneImpl[], 0)
         saved = get(d, "panes", nothing)
         if saved isa AbstractVector && !isempty(saved)
+            # (« drone » : la pane MODULATION d'avant — les réglettes sont dans le texte)
             panes = PaneImpl[_pane_new(Symbol(get(p, "kind", "editor")), as_state(get(p, "state", nothing)))
-                             for p in saved]
+                             for p in saved if get(p, "kind", "editor") != "drone"]
+            isempty(panes) && return PaneLeaf(leaf_id, PaneImpl[], 0)
             return PaneLeaf(leaf_id, panes, clamp(cur, 1, length(panes)))
         end
         # Un fichier d'avant : une seule pane par feuille.

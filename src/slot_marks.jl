@@ -259,11 +259,23 @@ function _render_slot_marks!(m::RessacApp, pane::EditorPane, rect::TK.Rect, buf:
             under[l.slot] = (knobs, view)
         end
     end
+    # …et sous les drones tenus et les liens : leurs réglettes (app_modul.jl).
+    mods = Tuple{ModGroup,Int}[]
+    modx = body.x + gw + 2
+    if m.inline
+        for g in _modul_groups(m, ed)
+            n = _modul_rows(m, g, right - modx + 1)
+            n > 0 || continue
+            push!(mods, (g, get(gaps, g.row, 0)))
+            gaps[g.row] = get(gaps, g.row, 0) + n
+        end
+    end
     _ROW_GAPS[] = (ed, gaps)
     _shift_rows!(buf, body, ed)
     rowy(r) = body.y + (r - 1 - ed.scroll_offset) + _gap_before(ed, r)
     # Le curseur poussé hors de la vue par les rangées : la vue descend.
-    over = rowy(ed.cursor_row) - bottom
+    # (en MODUL, les réglettes sous sa ligne comptent : c'est elles qu'on regarde)
+    over = rowy(ed.cursor_row) + (m.modul === nothing ? 0 : get(gaps, ed.cursor_row, 0)) - bottom
     over > 0 && (ed.scroll_offset += over)
     cursor_y = (ed.focused && m.modal === :none) ? rowy(ed.cursor_row) : 0
     text_end(row) = body.x + gw + max(length(ed.lines[row]) - ed.h_scroll, 0)   # première colonne libre après le texte
@@ -449,6 +461,8 @@ function _render_slot_marks!(m::RessacApp, pane::EditorPane, rect::TK.Rect, buf:
             _tint_cell!(buf, hx, y, TK.color_lerp(cur isa TK.NoColor ? p.bg : _ui_rgb(cur), p.o, 0.32))
         end
     end
+    # Les réglettes passent devant la grille : elles prennent toute la largeur.
+    isempty(mods) || _render_modul_rows!(m, buf, ed, mods, rowy, modx, right, body.y, bottom)
     return nothing
 end
 

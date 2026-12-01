@@ -149,7 +149,7 @@ end
     end
     # knob_nav
     knobs = Set(["j", "k", "h", "l", "→", "←", "=", "Tab", "S-Tab"])
-    @test knobs ⊆ keys(:drone) && "0" in keys(:drone) && "L" in keys(:drone)
+    @test knobs ⊆ keys(:modul) && "0" in keys(:modul) && "L" in keys(:modul) && "[" in keys(:modul) && "b" in keys(:modul)
     # un mixin sur un scope de test
     Ressac.clear_scope!(:t_mix)
     mutable struct _TMix; sp::Tachikoma.ScrollPane; end
