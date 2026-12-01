@@ -8,7 +8,7 @@
 # solarized, dracula, outrun, zenburn, iceberg, paper, latte, solaris,
 # sakura, ayu, gruvbox, frost, meadow, dune, lavender, horizon,
 # overcast, dusk.
-theme = "neuromancer"
+theme = "cyberpunk"
 fps   = 60
 
 [input]
