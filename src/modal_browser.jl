@@ -177,6 +177,37 @@ function _browser_insert!(m::RessacApp, entry::_BrowserEntry)
     _push_app_log!(m, "[INFO] $(entry.kind) $name inséré")
 end
 
+# Ce qu'on peut écrire dans le texte : un synth qui a son `@synth`, ou qui
+# y est déjà.
+function _browser_has_dsl(m::RessacApp, entry::_BrowserEntry)
+    entry.kind === :synth || return false
+    name = String(entry.name)
+    _sound_has_dsl(name) && return true
+    ed = _patterns_editor(m)
+    return ed !== nothing && _sound_block_named(ed.lines, name) !== nothing
+end
+
+"""
+    _browser_open_dsl!(m)
+
+`o` sur un synth : son bloc `@synth` s'écrit dans le texte, sous le bloc du
+curseur (`Entrée` n'écrit que son nom). Un sample, un instrument ou un synth
+sans texte : on le dit, la liste reste ouverte.
+"""
+function _browser_open_dsl!(m::RessacApp)
+    e = _browser_cur(m)
+    e === nothing && return
+    if !_browser_has_dsl(m, e)
+        _push_app_log!(m, e.kind === :synth ?
+            "[INFO] « $(e.name) » ($(e.plugin)) n'a pas de texte @synth — Entrée écrit son nom" :
+            "[INFO] « $(e.name) » est un $(e.kind === :sample ? "sample" : "instrument") : seul un synth a un texte — Entrée écrit son nom")
+        return
+    end
+    m.modal = :none
+    _open_sound!(m, String(e.name))
+    return
+end
+
 function _render_browser_modal!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     entries = _browser_entries(m)
     n = length(entries)
@@ -225,7 +256,8 @@ function _render_browser_modal!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     # Détail de la sélection (le résumé ne tient pas dans une case).
     if 1 <= m.browser_cursor <= n
         e = entries[m.browser_cursor]
-        detail = "$(e.kind) $(e.name)  ·  $(e.plugin)" * (isempty(e.summary) ? "" : "  ·  $(e.summary)")
+        detail = "$(e.kind) $(e.name)  ·  $(e.plugin)" * (isempty(e.summary) ? "" : "  ·  $(e.summary)") *
+                 (_browser_has_dsl(m, e) ? "  ·  o écrit son @synth" : "")
         TK.set_string!(buf, inner.x, inner.y + inner.height - 1,
                        first(rpad(detail, inner.width), inner.width), TK.tstyle(:text_dim))
     end
@@ -235,8 +267,10 @@ end
 #    doivent exister au moment du bind!) ──
 _browser_cur(m::RessacApp) = (e = _browser_entries(m); 1 <= m.browser_cursor <= length(e) ? e[m.browser_cursor] : nothing)
 scope!(:modal_browse, "Sons (samples, instruments, synths)"; layer = :modal, modes = (:play, :design))
-bind!(:modal_browse, "Enter", "insérer dans le pattern"; short = "insérer", group = :edit,
+bind!(:modal_browse, "Enter", "insérer son nom dans le pattern"; short = "nom", group = :edit,
       action = m -> (e = _browser_cur(m); e === nothing || _browser_insert!(m, e); m.modal = :none))
+bind!(:modal_browse, "o", "écrire son @synth dans le texte"; short = "@synth", group = :edit,
+      action = _browser_open_dsl!)
 bind!(:modal_browse, ["K", "Space"], "écouter"; group = :audio,
       action = m -> (e = _browser_cur(m); e === nothing || _browser_preview!(m, e)))
 bind!(:modal_browse, "Tab", "catégorie suivante"; group = :nav,

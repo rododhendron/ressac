@@ -240,7 +240,8 @@ Une touche descend les couches actives — transitoire (saisie, leader, mode pan
 
 | Touche | Action |
 |---|---|
-| `Enter` | insérer dans le pattern |
+| `Enter` | insérer son nom dans le pattern |
+| `o` | écrire son @synth dans le texte |
 | `Bksp` | effacer le filtre |
 
 **Jouer / écouter**
@@ -701,7 +702,8 @@ Une touche descend les couches actives — transitoire (saisie, leader, mode pan
 
 | Touche | Action |
 |---|---|
-| `Enter` | insérer dans le pattern |
+| `Enter` | insérer son nom dans le pattern |
+| `o` | écrire son @synth dans le texte |
 | `Bksp` | effacer le filtre |
 
 **Jouer / écouter**

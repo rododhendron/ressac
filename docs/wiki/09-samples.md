@@ -46,8 +46,13 @@ et fin. `Tab` change de catégorie (tous, instruments, samples, synths).
 
 `/` lance une recherche : tout ce que tu tapes filtre la liste, `Entrée`
 valide et rend la navigation, `Échap` efface. `K` ou `Espace` écoute le
-son sélectionné, `Entrée` l'insère dans le pattern. La ligne du bas
+son sélectionné, `Entrée` écrit son nom dans le pattern. La ligne du bas
 donne le détail du son sous le curseur.
+
+Sur un synth qui a son texte (un son rangé, une recette de la librairie),
+`o` écrit son bloc `@synth` entier sous le bloc du curseur, prêt à être
+retravaillé ; la ligne du bas le signale (« o écrit son @synth »). Un synth
+de SuperDirt n'a pas de texte : `o` le dit et n'écrit rien.
 
 ## Un son de la librairie de synths
 

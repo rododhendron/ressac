@@ -138,7 +138,8 @@ insertion, après un Espace-leader, dans un modal…).
 - `:tutorial` — le tutoriel pas à pas (il suit ce que tu fais)
 - `:tap` — tape un rythme avec Espace ; Ressac détecte la période, règle
   le cps et écrit la ligne `@dN "…"`
-- `:browse` — tous les samples / instruments / synths, avec recherche
+- `:browse` — tous les samples / instruments / synths, avec recherche ;
+  `Entrée` écrit le nom du son, `o` écrit le bloc `@synth` d'un synth
 - `:réserve` — tout ce qu'on a rangé, en quatre onglets (`Tab`) : les sons
   (`:lib`), les motifs, les sessions (`:sessions`), les recettes (`:snip`).
   `Espace k` y range la ligne `@dN` du curseur.

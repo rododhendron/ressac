@@ -435,3 +435,49 @@ end
     _bkey(app3, 'i'); _bkey(app3, :escape)
     @test Ressac._active_editor(app3).mode === :normal && !app3.quit
 end
+
+@testset ":browse — o écrit le @synth d'un synth dans le texte, Entrée son nom" begin
+    _in_sandbox() do
+        app, tb, frame = _br_app()
+        write(joinpath(pwd(), "plugins", "user-synths", "brdsl.jl"),
+              "# un son rangé\n@synth :brdsl (freq=220, sustain=0.5) saw(:freq) |> lpf(900)\n")
+        meta() = Dict{String,Any}("description" => "", "tags" => String[])
+        Ressac.register_synth!(Ressac.SynthEntry(:brdsl, "user-synths", meta()); update = true)
+        Ressac.register_synth!(Ressac.SynthEntry(:brsuper, "superdirt-synths", meta()); update = true)
+        Ressac.register_sample!(Ressac.SampleEntry(:brsample, "test", "", String[], Dict{String,Any}()))
+        pick(name) = (app.browser_cursor = findfirst(e -> String(e.name) == name, Ressac._browser_entries(app)))
+        try
+            before = _bwhole(app)
+            # un synth rangé : o écrit son bloc, la liste se ferme, le curseur est dessus
+            _bex(app, "browse"); pick("brdsl")
+            @test occursin("o écrit son @synth", _bscreen(app, tb, frame))
+            _bkey(app, 'o')
+            @test app.modal === :none
+            @test occursin("@synth :brdsl (freq=220, sustain=0.5) saw(:freq) |> lpf(900)", _bwhole(app))
+            @test _bsound(app) !== nothing && _bsound(app).name == "brdsl"
+            # un synth sans texte (SuperDirt) : rien n'est écrit, on le dit, la liste reste
+            withdsl = _bwhole(app)
+            _bex(app, "browse"); pick("brsuper")
+            @test !occursin("o écrit son @synth", _bscreen(app, tb, frame))
+            _bkey(app, 'o')
+            @test app.modal === :browse && _bwhole(app) == withdsl
+            @test occursin("n'a pas de texte @synth", app.logs[end])
+            # un sample non plus
+            pick("brsample"); _bkey(app, 'o')
+            @test app.modal === :browse && _bwhole(app) == withdsl
+            @test occursin("sample", app.logs[end])
+            # Entrée écrit toujours le nom seul
+            pick("brsuper"); _bkey(app, :enter)
+            @test app.modal === :none && occursin("brsuper", _bwhole(app))
+            @test !occursin("@synth :brsuper", _bwhole(app))
+            # gs / :synth sur un synth sans texte ne pose pas de point de départ à sa place
+            _bex(app, "synth brsuper")
+            @test !occursin("@synth :brsuper", _bwhole(app))
+            @test occursin("n'a pas de texte @synth", app.logs[end])
+            @test before != _bwhole(app)
+        finally
+            for n in (:brdsl, :brsuper); delete!(Ressac._SYNTH_REGISTRY, n); end
+            delete!(Ressac._SAMPLE_REGISTRY, :brsample)
+        end
+    end
+end

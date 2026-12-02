@@ -49,6 +49,12 @@ function _open_sound!(m::RessacApp, name::AbstractString)
         entry = _synthlib_builtin_entry(name)
         entry === nothing || return _instantiate_synth_entry!(m, entry)
     end
+    # Un synth qui n'a pas de texte (SuperDirt, un plugin en SuperCollider) :
+    # écrire un point de départ sous son nom le remplacerait.
+    if !_sound_has_dsl(name) && _synth_without_text(name)
+        _push_app_log!(m, "[WARN] « $name » vient de $(synth_info(Symbol(name)).plugin) : il n'a pas de texte @synth à écrire")
+        return
+    end
     origin = "ouvert"
     src = if isfile(dsl_path)
         read(dsl_path, String)
@@ -302,6 +308,23 @@ function _word_under_cursor_plain(m::RessacApp)
     isempty(chars) && return ""
     w = _word_under_cursor_chars(chars, clamp(ed.cursor_col + 1, 1, length(chars)))
     return String(lstrip(String(w), ':'))
+end
+
+"""
+    _sound_has_dsl(name) -> Bool
+
+Le son `name` a un texte `@synth` qu'on peut écrire dans le texte principal :
+un fichier de la réserve (`.jl`, ou `.scd` à convertir) ou une recette de la
+librairie.
+"""
+_sound_has_dsl(name::AbstractString) =
+    isfile(_app_synth_path(name; mode = :dsl)) || isfile(_app_synth_path(name; mode = :sc)) ||
+    _synthlib_builtin_entry(name) !== nothing
+
+# Enregistré par un plugin qui ne l'écrit pas en DSL (SuperDirt, un `.scd`).
+function _synth_without_text(name::AbstractString)
+    e = synth_info(Symbol(name))
+    return e !== nothing && !(e.plugin in ("user-dsl", "user-synths"))
 end
 
 _is_known_synth(name::AbstractString) =
