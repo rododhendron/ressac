@@ -68,6 +68,13 @@
           '';
         };
       in {
+        # Le shell de la CI (.github/workflows/CI.yml, job « nix ») : le même
+        # Julia que le shell de travail, sans SuperCollider ni les ~250 Mo de
+        # Dirt-Samples, inutiles aux tests.
+        devShells.ci = pkgs.mkShell {
+          packages = [ pkgs.julia-bin pkgs.git ];
+        };
+
         devShells.default = pkgs.mkShell {
           packages = [
             pkgs.julia-bin

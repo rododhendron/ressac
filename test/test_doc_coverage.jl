@@ -12,6 +12,8 @@ const _DOC_EXEMPT = Set{String}([
     "SampleEntry", "InstrumentEntry", "SynthEntry", "ControlMap", "ControlPattern", "Scale",
     "@p_str",
     "encode", "send_osc", "start!", "stop!",
+    # coutures des tests de frontière (test/test_frontieres.jl), plomberie sans fiche
+    "decode_message", "decode_packet", "step_to!",
     "load_plugin", "parse_manifest", "discover_plugins", "default_plugin_path",
     "register_section_handler!", "unregister_section_handler!", "get_section_handler",
 ])

@@ -160,6 +160,26 @@ function decode_message(bytes::Vector{UInt8})
     return OSCMessage(address, args)
 end
 
+"""
+    decode_packet(bytes) -> Vector{OSCMessage}
+
+Les messages d'un paquet OSC : le message lui-même, ou ceux d'un bundle
+(`#bundle`, bundles imbriqués compris). L'horodatage est ignoré.
+"""
+function decode_packet(bytes::Vector{UInt8})
+    if length(bytes) >= 16 && bytes[1:8] == UInt8['#', 'b', 'u', 'n', 'd', 'l', 'e', 0x00]
+        out = OSCMessage[]
+        i = 17                                   # « #bundle\0 » puis 8 octets d'horodatage
+        while i + 3 <= length(bytes)
+            n = Int(ntoh(reinterpret(Int32, bytes[i:i+3])[1]))
+            append!(out, decode_packet(bytes[i+4:i+3+n]))
+            i += 4 + n
+        end
+        return out
+    end
+    return [decode_message(bytes)]
+end
+
 function _read_osc_string!(io::IO)
     bytes = UInt8[]
     while !eof(io)

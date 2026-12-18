@@ -28,8 +28,8 @@ coupées.
 
 | Étape | Sujet | Critère de fin (fitness function) | Taille |
 |---|---|---|---|
-| A0 | CI verte, fitness functions en place | CI verte sur 1.10 et `1` ; `test_architecture.jl` dans la suite | en cours |
-| A1 | Tests de frontière | 9 tests listés plus bas, verts ; FF-RELOAD et FF-SANDBOX écrites | moyenne |
+| A0 | CI verte, fitness functions en place | CI verte sur 1.10 et `1` ; `test_architecture.jl` dans la suite | fait (2026-12-18) |
+| A1 | Tests de frontière | 9 tests listés plus bas, verts ; FF-RELOAD et FF-SANDBOX écrites | fait (2026-12-18), voir le bilan plus bas |
 | A2 | Le chemin chaud ne remonte plus | FF-COUCHES : 0 entrée depuis `io_*.jl` ; cycle scheduler ↔ drones coupé | moyenne |
 | A3 | L'état du scope et les fils | FF-TÂCHES sans `app_transport.jl` ni `pane_synthdoc.jl`, `Timer` justifiés ; plus aucune écriture sans verrou depuis le listener | petite |
 | A4 | `SynthDSL` sans paramètres cachés | FF-COUCHES : 0 entrée depuis `synth_*.jl` ; `_AUDITION_ARGS`, `_DRONE_CAPTURE`, `_INSTALLING_SYNTH` sortent de FF-GLOBAUX | moyenne |
@@ -81,6 +81,25 @@ Ils n'utilisent que l'API publique, et protègent tout ce qui suit.
    `d1` est réévalué.
 9. **Erreur du joueur (FF-SANDBOX).** Un pattern qui lève sur un slot :
    les autres slots jouent toutes leurs fenêtres (pas de tick perdu).
+
+**Bilan au 2026-12-18.** Les neuf tests sont dans `test/test_frontieres.jl`
+(le golden de 1 dans `test/golden/texte_osc.txt`). Deux coutures publiques
+ont été ajoutées : `step_to!(s, now)` (avancer un scheduler sans horloge)
+et `decode_packet(bytes)` (ouvrir un bundle OSC). Le test 6 est
+`@test_broken`, comme prévu. Ce que l'écriture des tests a appris :
+
+- **Un vrai bug, corrigé** : la seconde charge de précompilation de
+  `src/Ressac.jl` laissait trois sons (`kick`, `pluck`, `warm_synth`, en
+  « user-dsl ») dans l'image : `list_synths()` les montrait dès
+  `using Ressac`, jusqu'au premier `restart_live!`. Test 5c.
+- **Une spécification fausse** : le test 2 prévoyait les paramètres d'un
+  instrument « dans l'ordre du TOML ». Le code ne le fait pas : le TOML
+  est lu dans un `Dict`, et l'ordre suit son hachage. SuperDirt lit les
+  clés par leur nom, donc rien n'est faux à l'oreille ; le test vérifie
+  `s` en premier et les bonnes clés.
+- `restart_live!` dépend du répertoire courant (`default_plugin_path()`
+  part de `pwd()`) : dans un autre dossier, il repart de registres vides.
+  Le test passe par `RESSAC_PLUGIN_PATH`.
 
 ## A2 — Le chemin chaud ne remonte plus
 

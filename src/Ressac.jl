@@ -223,8 +223,8 @@ export duck, avoid, band, slot_band, fan, declash, clashes
 export slot
 export range_pat, rand_pat
 export parse_minino, @p_str
-export OSCMessage, OSCBundle, OSCClient, encode, send_osc
-export Scheduler, start!, stop!, set_pattern!, unset_pattern!, set_cps!, hush!, schedule_pattern!
+export OSCMessage, OSCBundle, OSCClient, encode, send_osc, decode_message, decode_packet
+export Scheduler, start!, stop!, set_pattern!, unset_pattern!, set_cps!, hush!, schedule_pattern!, step_to!
 export live, start_live!, stop_live!, restart_live!, d!, unset!, hush_all!, cps!
 export register_section_handler!, unregister_section_handler!, get_section_handler
 export load_plugin, parse_manifest, discover_plugins, default_plugin_path
@@ -795,6 +795,10 @@ end
         # Best-effort : un raté de précompile ne coûte que de la latence.
     end
     finally
+        # Les sons que la charge a créés (kick, pluck, warm_synth, en
+        # « user-dsl ») ne doivent pas finir dans l'image précompilée : ils
+        # apparaissaient dans `list_synths()` dès `using Ressac`.
+        _reset_registries!()
         cd(_wl_pwd)
         _wl_cfg === nothing ? delete!(ENV, "RESSAC_CONFIG_DIR") : (ENV["RESSAC_CONFIG_DIR"] = _wl_cfg)
         rm(_wl_dir; recursive = true, force = true)
