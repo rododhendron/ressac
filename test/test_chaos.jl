@@ -13,7 +13,9 @@ include(joinpath(@__DIR__, "helpers.jl"))
         Ressac._load_plugins([fixtures])
         @test isdefined(Main, :Chaos)
         @test isdefined(Main, :chaos)
-        @test Main.chaos === Main.Chaos
+        # Lu au monde le plus récent : le testset vient de recharger le module,
+        # et une lecture compilée plus tôt garderait l'ancien `Chaos`.
+        @test Core.eval(Main, :(chaos === Chaos))
     end
 
     @testset "lorenz: returns a Pattern{Float64}" begin

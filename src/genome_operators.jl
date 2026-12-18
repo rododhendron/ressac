@@ -320,6 +320,10 @@ function op_duplicate_subgraph!(g::Genome, rng::AbstractRNG)
     isempty(ids) && return g
     root = rand(rng, ids)
     sub = collect(_subtree_ids(g, root))
+    # Les edges du graphe EXISTANT, relevées avant le clonage : un Mix posé
+    # dans le clone bouclerait sur sa propre racine (cycle) et laisserait le
+    # clone détaché de la sortie — repair! le casserait puis l'élaguerait.
+    edges = _signal_slot_edges(g)
     remap = Dict{Int,Int}()
     for old in sub
         remap[old] = g.next_id; g.next_id += 1
@@ -332,7 +336,6 @@ function op_duplicate_subgraph!(g::Genome, rng::AbstractRNG)
     end
     # Mixe le clone en parallèle sur une edge signal (le clone et
     # l'existant se superposent → épaississement / détune).
-    edges = _signal_slot_edges(g)
     if !isempty(edges)
         (nid, i) = rand(rng, edges)
         existing = g.nodes[nid].args[i]

@@ -144,13 +144,17 @@ end
     end
 
     @testset "op_duplicate_subgraph! clones a group + stays valid" begin
-        rng = MersenneTwister(30)
-        g = _g(); n0 = length(g.nodes)
-        Ressac.op_duplicate_subgraph!(g, rng)
-        Ressac.repair!(g)
-        @test length(g.nodes) > n0          # grew (clone + Mix)
-        @test isempty(Ressac.validate(g))
-        @test Ressac.genome_is_audible(g)
+        # Plusieurs graines : le tirage d'UNE graine dépend de la version de
+        # Julia (flux MersenneTwister, ordre des Dict) — le clone et son Mix
+        # doivent survivre à repair! à chaque fois, pas seulement par chance.
+        for seed in 1:50
+            g = _g(); n0 = length(g.nodes)
+            Ressac.op_duplicate_subgraph!(g, MersenneTwister(seed))
+            Ressac.repair!(g)
+            @test length(g.nodes) >= n0 + 2     # grew (clone ≥ 1 nœud + Mix)
+            @test isempty(Ressac.validate(g))
+            @test Ressac.genome_is_audible(g)
+        end
     end
 
     @testset "duplication stays bounded (safety guard, overflow allowed)" begin

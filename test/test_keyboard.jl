@@ -40,12 +40,25 @@ end
     @test Ressac.detect_keyboard_layout(; env = env(RESSAC_KEYBOARD = "us")) == (:qwerty, "RESSAC_KEYBOARD")
     @test Ressac.detect_keyboard_layout(; env = env(), cfg = :azerty) == (:azerty, "ressac.toml")
     @test Ressac.detect_keyboard_layout(; env = env(XKB_DEFAULT_LAYOUT = "fr")) == (:azerty, "XKB_DEFAULT_LAYOUT")
+    # Les commandes système sont simulées : la vraie réponse dépend de la
+    # machine (sur la CI GitHub, `localectl` répond une disposition QWERTY,
+    # `us` probablement, qui passe avant LANG).
+    sorties(d) = args -> get(d, args[1], "")
+    rien = sorties(Dict{String,String}())
+    us = sorties(Dict("localectl" => "   X11 Layout: us\n"))
     # sans commande système ni indice : LANG, puis le défaut
-    r = Ressac.detect_keyboard_layout(; env = env(LANG = "fr_FR.UTF-8"))
-    @test r[1] === :azerty && r[2] in ("localectl", "LANG")
-    r = Ressac.detect_keyboard_layout(; env = env(LANG = "C"))
-    @test r[2] in ("localectl", "défaut")
+    @test Ressac.detect_keyboard_layout(; env = env(LANG = "fr_FR.UTF-8"), cmd_output = rien) == (:azerty, "LANG")
+    @test Ressac.detect_keyboard_layout(; env = env(LANG = "C"), cmd_output = rien) == (:qwerty, "défaut")
+    # localectl passe avant LANG : « us » l'emporte sur LANG=fr ; XKB_DEFAULT_LAYOUT passe avant localectl
+    @test Ressac.detect_keyboard_layout(; env = env(LANG = "fr_FR.UTF-8"), cmd_output = us) == (:qwerty, "localectl")
+    @test Ressac.detect_keyboard_layout(; env = env(LANG = "C"), cmd_output = sorties(Dict("localectl" => "X11 Layout: fr\n"))) == (:azerty, "localectl")
+    @test Ressac.detect_keyboard_layout(; env = env(XKB_DEFAULT_LAYOUT = "fr"), cmd_output = us) == (:azerty, "XKB_DEFAULT_LAYOUT")
+    # setxkbmap seulement sous X11 (DISPLAY sans WAYLAND_DISPLAY)
+    x = sorties(Dict("setxkbmap" => "layout:     fr\n"))
+    @test Ressac.detect_keyboard_layout(; env = env(DISPLAY = ":0"), cmd_output = x) == (:azerty, "setxkbmap")
+    @test Ressac.detect_keyboard_layout(; env = env(DISPLAY = ":0", WAYLAND_DISPLAY = "wayland-0"), cmd_output = x) == (:qwerty, "défaut")
     @test Ressac._cmd_output(["commande-qui-nexiste-pas-xyz"]) == ""
+    @test Ressac._cmd_output(["sh", "-c", "echo 'X11 Layout: us'; exit 1"]) == ""   # en échec
     @test Ressac._cmd_output(["sleep", "5"]; timeout = 0.2) == ""       # borné
 end
 

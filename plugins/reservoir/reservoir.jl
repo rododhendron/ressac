@@ -163,7 +163,9 @@ end
 end # module Reservoir
 
 # JS-style namespace alias so `reservoir.adex(...)` works at top level.
-const reservoir = Reservoir
+# Pas `const`, comme `chaos` (plugins/chaos/chaos.jl) : sous Julia 1.10, un
+# rechargement levait ici et le `using` ci-dessous ne tournait plus.
+reservoir = Reservoir
 
 # Auto-import exported names so users don't have to type
 # `Reservoir.spike_burst(...)` or `using Main.Reservoir: drive_*` in

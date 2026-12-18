@@ -90,23 +90,27 @@ function _cmd_output(args::Vector{String}; timeout::Real = 1.5)
 end
 
 """
-    detect_keyboard_layout(; env = ENV, cfg = :auto) -> (layout, source)
+    detect_keyboard_layout(; env = ENV, cfg = :auto, cmd_output = _cmd_output) -> (layout, source)
 
 La disposition, et d'où on la tient. Dans l'ordre : `RESSAC_KEYBOARD`,
 la config, `XKB_DEFAULT_LAYOUT`, `localectl status` (la vraie source
 sous systemd, y compris sous Wayland), `setxkbmap -query` (X11 ; sous
 Wayland il ment souvent), puis `LANG` (fr, be). Sinon QWERTY.
+
+`cmd_output(args)` lance les commandes système et rend leur sortie (""
+si rien) : les tests en passent une fausse pour ne pas dépendre de la
+machine.
 """
-function detect_keyboard_layout(; env = ENV, cfg::Symbol = :auto)
+function detect_keyboard_layout(; env = ENV, cfg::Symbol = :auto, cmd_output = _cmd_output)
     v = get(env, "RESSAC_KEYBOARD", "")
     isempty(v) || (l = _layout_from_xkb(v); l === nothing || return (l, "RESSAC_KEYBOARD"))
     cfg === :auto || return (cfg, "ressac.toml")
     v = get(env, "XKB_DEFAULT_LAYOUT", "")
     isempty(v) || (l = _layout_from_xkb(v); l === nothing || return (l, "XKB_DEFAULT_LAYOUT"))
-    l = _parse_localectl(_cmd_output(["localectl", "status"]))
+    l = _parse_localectl(cmd_output(["localectl", "status"]))
     l === nothing || return (l, "localectl")
     if !isempty(get(env, "DISPLAY", "")) && isempty(get(env, "WAYLAND_DISPLAY", ""))
-        l = _parse_setxkbmap(_cmd_output(["setxkbmap", "-query"]))
+        l = _parse_setxkbmap(cmd_output(["setxkbmap", "-query"]))
         l === nothing || return (l, "setxkbmap")
     end
     lang = lowercase(get(env, "LC_ALL", get(env, "LANG", "")))

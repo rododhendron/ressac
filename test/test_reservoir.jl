@@ -12,7 +12,8 @@ include(joinpath(@__DIR__, "helpers.jl"))
         Ressac._load_plugins([fixtures])
         @test isdefined(Main, :Reservoir)
         @test isdefined(Main, :reservoir)
-        @test Main.reservoir === Main.Reservoir
+        # Lu au monde le plus récent, comme dans test_chaos.jl.
+        @test Core.eval(Main, :(reservoir === Reservoir))
     end
 
     # ── AdEx ────────────────────────────────────────────────────────

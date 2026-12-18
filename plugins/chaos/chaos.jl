@@ -237,4 +237,8 @@ register_chaos!(:standard, standard)
 end # module Chaos
 
 # `chaos.lorenz()` JS-style namespace alias for the lowercase preference.
-const chaos = Chaos
+# Pas `const` : recharger le plugin (`restart_live!`, un second `live()`)
+# remplace le module, et Julia 1.10 refuse qu'une constante change de module
+# (« invalid redefinition of constant Main.chaos ») — l'alias restait sur
+# l'ancien. Une globale suit le nouveau, comme la constante depuis 1.12.
+chaos = Chaos
