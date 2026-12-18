@@ -135,8 +135,8 @@ l'ordre et les critères de fin : `docs/journal/20261218_plan_architecture.md`.
 Une case se coche quand sa fitness function le dit (`test/test_architecture.jl`).
 
 - [x] A0a — Fitness functions statiques en place : 12 mesures, dont 9 cliquets sur une baseline au 2026-12-18 (`test/architecture/`).
-- [ ] A0b — CI verte sur Julia 1.10 et `1`.
-- [ ] A1 — Tests de frontière : texte → OSC, plugin → registres, rechargement idempotent (FF-RELOAD), touches → état visible, cascade, erreur du joueur (FF-SANDBOX).
+- [x] A0b — CI verte sur Julia 1.10 et `1` (PR #2, 2026-12-18).
+- [x] A1 — Tests de frontière (`test/test_frontieres.jl`, 2026-12-18) : texte → OSC, plugin → registres, rechargement idempotent (FF-RELOAD), touches → état visible, cascade, erreur du joueur (FF-SANDBOX).
 - [ ] A2 — Le chemin chaud ne remonte plus : routeur et observateurs injectés dans le scheduler, `live_scheduler()`, cycle scheduler ↔ drones coupé (FF-COUCHES : 0 depuis `io_*`).
 - [ ] A3 — L'état du scope possédé et sous verrou, listener arrêté avec la session, plus d'`@async` hors `_background!` (FF-TÂCHES).
 - [ ] A4 — `SynthDSL` sans paramètres cachés ni dépendance aux registres (FF-COUCHES : 0 depuis `synth_*`).

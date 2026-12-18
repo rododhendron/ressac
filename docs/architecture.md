@@ -199,8 +199,9 @@ capacité (« ce type se visualise dans le scope », « cette commande existe
 d'un plugin vit dans **son** module, et le recharger donne le même état
 que le charger une fois.
 
-*Mesure :* **FF-PLUGIN-NOMMÉ** ; à venir **FF-RELOAD** (charger deux fois
-le même plugin = mêmes registres, mêmes liaisons). *État :* 13 entrées
+*Mesure :* **FF-PLUGIN-NOMMÉ** ; **FF-RELOAD** (charger deux fois le
+même plugin, ou `restart_live!`, donne les mêmes registres et les mêmes
+liaisons ; `test/test_frontieres.jl`, tests 5 à 5c). *État :* 13 entrées
 gelées (`plugin_name_refs`). Décision :
 [`20261218_plugins_bac_a_sable_decision.md`](journal/20261218_plugins_bac_a_sable_decision.md).
 
@@ -213,8 +214,9 @@ sort pas de son slot.
 
 *Mesure :* **FF-MAIN** (sites `Core.eval(Main, …)`, `include(Main, …)`,
 `Main.eval`, `@eval Main`) ;
-à venir **FF-SANDBOX** (une erreur ou une boucle longue du joueur ne fait
-pas perdre de tick). *État :* 9 fichiers gelés (`main_eval_sites`).
+**FF-SANDBOX** (un slot qui lève ne prive les autres d'aucune fenêtre ;
+`test/test_frontieres.jl`, test 9). Pas encore mesuré : une boucle longue
+du joueur, qui bloque tout le tick. *État :* 9 fichiers gelés (`main_eval_sites`).
 
 ### R11 — Les tests parlent à l'API
 
@@ -294,8 +296,8 @@ qui note la variance d'un job à l'autre).
 | FF-TESTS-PRIVÉS | R11 | noms privés de Ressac atteints par `test/` | regex | statique | CI | **en place**, 476 gelés |
 | FF-DOUBLONS | R1 | noms définis dans deux couches (ils échappent à FF-COUCHES) | parse | statique | CI | **en place**, 5 gelés |
 | FF-CARTE | R12 | la carte du wiki nomme tout `src/`, rien de fantôme | regex | statique | CI | **en place** |
-| FF-RELOAD | R9 | charger un plugin deux fois = même état | test de comportement | dynamique | CI | à écrire (plan A1) |
-| FF-SANDBOX | R10 | une erreur du joueur ne fait perdre aucun tick | injection d'erreur, `_step!` | dynamique | CI | à écrire (plan A1) |
+| FF-RELOAD | R9 | charger un plugin deux fois, ou `restart_live!` = même état ; `using Ressac` part de registres vides | test de comportement | dynamique | CI | **en place** (`test_frontieres.jl`) |
+| FF-SANDBOX | R10 | une erreur du joueur ne fait perdre aucune fenêtre aux autres slots | injection d'erreur, `step_to!` | dynamique | CI | **en place** pour l'erreur ; la boucle longue reste à mesurer |
 | FF-VUE | R8 | `view` ne modifie pas l'app | comparaison avant/après un rendu sur `TestBackend` | dynamique | CI | à écrire (plan A7) |
 | FF-ALLOC | R5 | zéro allocation par tick après chauffe | `@allocated`, puis [AllocCheck.jl](https://julialang.github.io/AllocCheck.jl/dev) | dynamique + statique | CI | à écrire (plan A11) |
 | FF-GIGUE | R5, § 1 | retard des ticks sur l'échéance (p99, max, part en retard) | harnais sans terminal, 10⁵ ticks | dynamique | nightly | à écrire (plan A11) |

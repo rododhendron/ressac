@@ -469,6 +469,18 @@ bounds the catch-up.
 _step!(s::Scheduler, now::Float64) = _advance!(s, () -> now, Inf)
 
 """
+    step_to!(s::Scheduler, now::Real)
+
+Avance `s` jusqu'à `now` secondes après son départ, sans lire l'horloge :
+la même fenêtre que la boucle live (tous les événements dont l'attaque
+tombe avant `now + lookahead`), de façon déterministe. C'est la couture
+publique des tests de frontière (`test/test_frontieres.jl`) : un scheduler
+dont la sortie est un puits OSC, avancé à la main, rend exactement ce que
+la session enverrait à SuperDirt.
+"""
+step_to!(s::Scheduler, now::Real) = _step!(s, Float64(now))
+
+"""
     _tick!(s::Scheduler)
 
 Un pas de la boucle live. L'heure est lue **sous le verrou**, en même temps

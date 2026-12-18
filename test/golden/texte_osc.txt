@@ -1,0 +1,42 @@
+# @d1 p"bd sn"
+/dirt/play s bd cps 0.5 cycle 0.0 delta 1.0 orbit 0
+/dirt/play s sn cps 0.5 cycle 0.5 delta 1.0 orbit 0
+/dirt/play s bd cps 0.5 cycle 1.0 delta 1.0 orbit 0
+/dirt/play s sn cps 0.5 cycle 1.5 delta 1.0 orbit 0
+# @d2 p"bd*2 [~ sn] hh:3" |> gain(0.8)
+/dirt/play s bd gain 0.8 cps 0.5 cycle 0.0 delta 0.3333 orbit 1
+/dirt/play s bd gain 0.8 cps 0.5 cycle 0.1667 delta 0.3333 orbit 1
+/dirt/play s sn gain 0.8 cps 0.5 cycle 0.5 delta 0.3333 orbit 1
+/dirt/play s hh gain 0.8 n 3 cps 0.5 cycle 0.6667 delta 0.6667 orbit 1
+/dirt/play s bd gain 0.8 cps 0.5 cycle 1.0 delta 0.3333 orbit 1
+/dirt/play s bd gain 0.8 cps 0.5 cycle 1.1667 delta 0.3333 orbit 1
+/dirt/play s sn gain 0.8 cps 0.5 cycle 1.5 delta 0.3333 orbit 1
+/dirt/play s hh gain 0.8 n 3 cps 0.5 cycle 1.6667 delta 0.6667 orbit 1
+# @d3 p"bd(3,8)"
+/dirt/play s bd cps 0.5 cycle 0.0 delta 0.25 orbit 2
+/dirt/play s bd cps 0.5 cycle 0.375 delta 0.25 orbit 2
+/dirt/play s bd cps 0.5 cycle 0.75 delta 0.25 orbit 2
+/dirt/play s bd cps 0.5 cycle 1.0 delta 0.25 orbit 2
+/dirt/play s bd cps 0.5 cycle 1.375 delta 0.25 orbit 2
+/dirt/play s bd cps 0.5 cycle 1.75 delta 0.25 orbit 2
+# @d4 every(2, fast(2), p"hh cp")
+/dirt/play s hh cps 0.5 cycle 0.0 delta 0.5 orbit 3
+/dirt/play s cp cps 0.5 cycle 0.25 delta 0.5 orbit 3
+/dirt/play s hh cps 0.5 cycle 0.5 delta 0.5 orbit 3
+/dirt/play s cp cps 0.5 cycle 0.75 delta 0.5 orbit 3
+/dirt/play s hh cps 0.5 cycle 1.0 delta 1.0 orbit 3
+/dirt/play s cp cps 0.5 cycle 1.5 delta 1.0 orbit 3
+# @d5 n(p"0 3 7") |> s(p"superpiano")
+/dirt/play s superpiano n 0 cps 0.5 cycle 0.0 delta 0.6667 orbit 4
+/dirt/play s superpiano n 3 cps 0.5 cycle 0.3333 delta 0.6667 orbit 4
+/dirt/play s superpiano n 7 cps 0.5 cycle 0.6667 delta 0.6667 orbit 4
+/dirt/play s superpiano n 0 cps 0.5 cycle 1.0 delta 0.6667 orbit 4
+/dirt/play s superpiano n 3 cps 0.5 cycle 1.3333 delta 0.6667 orbit 4
+/dirt/play s superpiano n 7 cps 0.5 cycle 1.6667 delta 0.6667 orbit 4
+# @d6 note(p"c e g") |> s(p"supersaw") |> lpf(800)
+/dirt/play s supersaw cutoff 800 note 0 cps 0.5 cycle 0.0 delta 0.6667 orbit 5
+/dirt/play s supersaw cutoff 800 note 4 cps 0.5 cycle 0.3333 delta 0.6667 orbit 5
+/dirt/play s supersaw cutoff 800 note 7 cps 0.5 cycle 0.6667 delta 0.6667 orbit 5
+/dirt/play s supersaw cutoff 800 note 0 cps 0.5 cycle 1.0 delta 0.6667 orbit 5
+/dirt/play s supersaw cutoff 800 note 4 cps 0.5 cycle 1.3333 delta 0.6667 orbit 5
+/dirt/play s supersaw cutoff 800 note 7 cps 0.5 cycle 1.6667 delta 0.6667 orbit 5
