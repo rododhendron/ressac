@@ -1,5 +1,7 @@
 # Sous-projet — Ciblage par usage & descripteurs acoustiques (analyse NRT)
 
+> **Statut au 2026-12-18 :** implémenté (`synth_roles.jl`, `ga_targeting.jl`), malgré la mention « en revue » plus bas. Index des décisions en vigueur : `docs/architecture.md` § 5.
+
 **Date :** 2026-06-03
 **Statut :** design en revue
 **Dépend de :** explorateur GA (20260602) + fondation énergie/diversité chaotique (commits cc4d2a1, b6ddd33)

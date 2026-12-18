@@ -3,6 +3,13 @@
 Comment une touche devient du son, et quel fichier possède quoi. Utile
 pour contribuer, déboguer un pattern qui ne joue pas, ou par curiosité.
 
+Cette page **décrit** le code tel qu'il est. Les règles auxquelles il doit
+se conformer, l'architecture visée et les écarts connus sont dans
+[`docs/architecture.md`](../architecture.md). Un test
+(`test/test_architecture.jl`, FF-CARTE) vérifie que cette page nomme
+chaque fichier de `src/` quelque part, et aucun fichier `.jl` qui n'existe
+pas.
+
 ## La version en 30 secondes
 
 ```
@@ -10,8 +17,9 @@ ta touche
       ↓
 boucle terminal Tachikoma (~/.julia/packages/Tachikoma)
       ↓ KeyEvent
-src/app_input.jl :: TK.update!(m, evt)
-      ↓ mute l'éditeur / le scheduler
+src/app_key_engines.jl :: TK.update!(m, evt)
+      ↓ src/app_layers.jl :: _resolve_key! — la pile des couches de touches
+      ↓ l'action mute l'éditeur / le scheduler
 src/io_scheduler.jl :: _tick! (tâche de fond, toutes les lookahead/2 s)
       ↓ interroge les patterns, construit les bundles OSC
 src/io_osc.jl :: encode → datagramme UDP
@@ -21,153 +29,251 @@ SuperCollider / SuperDirt (port 57120)
 tes enceintes
 ```
 
-Tout Ressac vit dans **un seul module Julia** nommé `Ressac`. Pas de
-frontière de module à l'intérieur : les fichiers s'`include`nt dans
-l'ordre fixé par `src/Ressac.jl`, qui est **l'unique table des
-includes** et donc la meilleure table des matières. Le découpage suit la
-responsabilité, pas la visibilité.
+Tout Ressac vit dans **un seul module Julia** nommé `Ressac` (plus le
+sous-module `SynthDSL`, dans `synth_dsl.jl`). Les fichiers s'`include`nt
+dans l'ordre fixé par `src/Ressac.jl`, qui est **l'unique table des
+includes**. `Ressac.jl` contient aussi les exports, la charge de
+précompilation (`_precompile_tour!`) et `__init__`.
+
+Les fichiers sont rangés en **couches** (`test/architecture/layers.toml`) :
+`base` → `core` → `io` → `synth` → `plugin` → `live` → `ui`. Un fichier ne
+devrait dépendre que de sa couche et des couches plus basses ; les
+exceptions d'aujourd'hui sont listées et gelées (voir
+[`docs/architecture.md`](../architecture.md) § 3).
 
 ## Qui possède quoi
 
 ```
 src/
-  Ressac.jl                ★ racine du module : ordre d'include + exports
+  Ressac.jl                ★ racine : ordre d'include, exports, précompilation, __init__
+
+  ── base ──
   paths.jl                   où Ressac écrit : _config_dir / _cache_dir / _project_dir
 
-  ── Domaine pur (aucune I/O) ──
+  ── core : le domaine pur (aucune I/O) ──
   core_patterns.jl         ★ Pattern{T}, Event{T} — requête d'attaque, requête de
                              tenue (_held), hasard déterministe (_u01)
   core_mininotation.jl       le parseur de p"…"
-  core_combinators.jl        fast/slow/jux/every/sometimes/…
-  core_algebra.jl            stack/cat/mask
-  core_tuning.jl             Scale, registre des gammes
+  core_combinators.jl        fast/slow/jux/every/sometimes/…, signaux continus
+  core_algebra.jl            opérateurs arithmétiques sur patterns
+  core_tuning.jl             Scale, registre des gammes (_SCALES)
   core_controls.jl           gain/lpf/hpf/pan/n/… (les |> )
+  core_tidal.jl              le reste du vocabulaire Tidal (fix, bite, ur, …)
+  core_maths.jl              courbes, lois de probabilité, suites, hauteurs
+  mix_helpers.jl             duck / avoid / band / fan / declash / clashes, slot(n)
 
-  ── I/O ──
+  ── io : OSC et temps réel ──
   io_notices.jl              threads de fond → journal de l'app (_notify!)
-  io_osc.jl                  format OSC (encode/decode, pas de réseau)
+  io_osc.jl                  format OSC (encode/decode) et client UDP
   io_scheduler.jl          ★ la boucle temps réel — le chemin chaud.
                              Voir « discipline de verrou » plus bas.
+  io_scope.jl                écoute OSC 57121 : scope, mètres, MIDI, réponses SC
 
-  ── Session live ──
-  live_boot.jl               _LIVE_SCHEDULER, start_live!, live()
-  live_api.jl                @d1..@d64, hush_all!, cps!, _route_to_slot!
-
-  ── Plugins ──
-  plugin_registry.jl       ★ _SAMPLE/_INSTRUMENT/_SYNTH_REGISTRY + loader
-  plugin_handlers.jl         [samples] [instruments] [synths] [julia]
-  extension_registry.jl      docs + snippets apportés par les plugins
-
-  ── Synthèse ──
-  synth_dsl.jl               SynthDSL : Julia → SC à la compilation
+  ── synth : sons, génome, explorateur ──
+  synth_dsl.jl               module SynthDSL : Julia → SC, @synth, wrappers d'UGens
   synth_library.jl           recettes DSL intégrées (kick, acid303, …)
-  genome*.jl, ga_*.jl        explorateur GA : génome, validité, rendu,
-                             opérateurs, moteur, ciblage, analyse
-  nrt_analysis.jl            descripteurs acoustiques hors-ligne
-  synth_roles.jl             rôles d'usage (bass/kick/…) + adéquation
+  synth_drone.jl             drones tenus par SC : registre + OSC start/set/stop
+  synth_audition.jl          écoute des candidats de l'explorateur (OSC)
   synth_explainer.jl         « pourquoi ça sonne comme ça » + genome_from_dsl
-  synth_audition.jl          écoute des candidats (OSC)
+  synth_roles.jl             rôles d'usage (bass/kick/…) + adéquation
+  sc_expr_parse.jl           expression SC → Genome (inverse de genome_render)
+  sc_synthdef.jl             SynthDef SC écrit à la main → DSL (:todsl)
+  genome.jl                  Genome (DAG d'UGens) + catalogue UGEN_CATALOG
+  genome_validity.jl         validate + repair!
+  genome_render.jl           render_synthdef + render_dsl
+  genome_prune.jl            élagage : indices statiques + impact mesuré par nœud
   genome_edit.jl             retirer un nœud (court-circuit), greffer un modulateur
+  genome_archetypes.jl       sérialisation JSON + graines
+  genome_operators.jl        mutation + croisement
+  genome_moves.jl            « bons coups » + guidage directionnel
+  ga_engine.jl               population, sélection, génération suivante
+  ga_targeting.jl            grand pool → top-k (ciblage par rôle)
+  ga_analysis.jl             distance génétique, clustering
+  nrt_analysis.jl            descripteurs acoustiques hors-ligne (sclang headless)
 
-  ── Panes (workspace) ──
+  ── plugin ──
+  plugin_registry.jl       ★ découverte, ordre, _SAMPLE/_INSTRUMENT/_SYNTH_REGISTRY
+  plugin_handlers.jl         sections [julia] [samples] [synthdefs] [instruments] [synths]
+  extension_registry.jl      sections [docs] [snippets] [wiki] [scales]
+
+  ── live : la session de jeu ──
+  live_boot.jl               _LIVE_SCHEDULER, start_live!, live() (racine de la TUI),
+                             d!, hush_all!, cps! (par _check_live)
+  live_api.jl                @d1..@d64, _route_to_slot! (par _check_live)
+  mod_links.jl               adresses « son.argument », le pas, @link, @cc, midi.toml
+
+  ── ui : panes et workspace ──
   pane_interface.jl        ★ contrat PaneImpl + register_pane_kind!
-  workspace_manager.jl       arbre de splits, focus, floats, workspaces
+  workspace_manager.jl       arbre de splits, focus, floats
   workspace_commands.jl      cmd_split!/cmd_close!/cmd_focus!/…
-  workspace_keymap.jl        mode pane (Ctrl-w …)
-  workspace_persistence.jl   :layout-save / :layout-load
-  pane_editor.jl             EditorPane (patterns et synth)
-  pane_log.jl, pane_doc.jl, pane_scope.jl, pane_tuning.jl
-  pane_synth_explorer.jl     :explorer (GA)
-  pane_waveform.jl           :waveform (l'onde complète d'un son)
+  workspace_resize.jl        proportions des panes : clavier (mode pane) et souris
+  workspace_keymap.jl        mode pane (Ctrl-w), état _PANE_MODE
+  workspace_persistence.jl   :layout save / :layout load
+  pane_editor.jl             EditorPane (le texte des patterns, celui d'un son)
+  pane_log.jl                le journal
+  pane_doc.jl                la fiche (DOC)
+  pane_scope.jl              le scope dans une pane
+  pane_tuning.jl             accordage, notes jouées (_LAST_NOTES)
+  pane_synth_explorer.jl     l'explorateur génétique (SynthExplorerPane)
+  pane_waveform.jl           l'onde complète d'un son, zoomable
+  pane_synthdoc.jl           DOC d'un son : doc · explication · graphe
+  pane_wiki.jl               le wiki à côté des patterns
+  pane_tutorial.jl           le tutoriel pas à pas
+  pane_notes.jl              visualiseur de notes (piano-roll défilant)
   snippet_panes.jl           panes créées par :snippet
   command_line.jl            la barre `:` / `/` (widget indépendant)
+  genome_graph_view.jl       le graphe d'un son en cellules de texte
+  tk_scroll.jl               ScrollPane partagé : défilement, molette, barre
+  tk_picker.jl               saisie de filtre + liste
+  tk_patches.jl              correctifs de Tachikoma 2.1.0 appliqués à l'exécution
 
-  ── L'application (chaque fichier prend un m::RessacApp) ──
-  app_model.jl             ★ RessacApp + accesseurs (_active_editor,
-                             _focused_pane_impl…)
-  app_volet.jl             ★ l'écran unique : les patterns à gauche, le volet
-                             qu'on échange à droite (fiche, wiki, son, explorateur)
-  slot_state.jl / app_slots.jl  les blocs @dN du texte et l'état de chaque ligne
-  slot_marks.jl              signes de marge, ligne éclairée, piste d'un cycle
-  app_sound.jl               un son vit dans le texte : bloc @synth, :save
-  app_son.jl                 la DOC d'un son (à droite), élagage
-  atelier.jl / editor_links.jl  travailler un son dans son texte : maillons (objet
-                             texte m), propositions qui s'entendent, préfixe &
-  app_explore_slot.jl        gx : les candidats de l'explorateur joués dans un slot
-  app_offgrid.jl             Entrée = maintenant (phase d'un slot), la boucle libre
-  audio_outputs.jl / modal_outputs.jl  les sorties PipeWire, le routage, le casque (:sorties)
+  ── ui : contenu, configuration, style ──
+  content_markdown.jl        rendu markdown partagé (wiki, fiches)
+  content_glossary.jl        glossaire : index des termes, bulles
+  content_livedoc.jl         docs des UGens SC, guide du DSL
+  content_sccode.jl          client HTTP sccode.org
+  content_wiki.jl            chargement de docs/wiki/*.md
+  session_config.jl          RessacConfig, _load_ressac_config!
+  session_keyboard.jl        disposition du clavier (azerty/qwerty, détection)
+  session_themes.jl          thèmes, _apply_theme!
+  ui_style.jl                la palette, les fonds, les bandes, la dernière passe du rendu
+  audio_outputs.jl           les sorties PipeWire : graphe, plan de routage (pur)
+  keymap.jl                  registre de touches (pur) : scopes, couches, aide
+  editor_fuzzy.jl            complétion : score flou, contexte du curseur, candidats
+
+  ── ui : l'application (chaque fichier prend un m::RessacApp) ──
+  app_model.jl             ★ RessacApp + accesseurs (_active_editor, _focused_pane_impl…)
+  app_jobs.jl                travail lent hors de la tâche UI (_background!, _drain_jobs!)
+  app_hover.jl               bulle de glossaire au survol
   app_layers.jl            ★ la pile des couches de touches et le résolveur
   app_key_engines.jl         TK.update! clavier : les moteurs (frappe, vim, leader…)
-  app_input.jl               TK.update! souris, routage vers la pane, drains
+  app_input.jl               TK.update! souris, routage vers la pane, _drain_requests!
+  app_keymap.jl              les touches de l'app (global, éditeur, leader…)
+  app_modes.jl               _workspace_mode et son libellé (plus d'écrans PLAY/DESIGN/EXPLORE)
+  app_editor.jl              motions vim, nudge des nombres, raccourcis
+  editor_edit.jl             la seule porte d'écriture : _edit_text!, _load_text!
+  editor_pattern.jl          playhead, zoom/shift/subdivise dans p"…"
+  editor_snippets.jl         Space-leader : templates + placeholders
+  editor_autocomplete.jl     Tab : identifiants, ghost, commandes
+  editor_vim_ops.jl          opérations texte pures (mots, lignes)
+  editor_comment.jl          gcc / gc + mouvement, :format
+  editor_links.jl            le maillon, objet texte : dam · yam · cim
+  app_tap_piano.jl           tap / piano / bpm
+  app_volet.jl             ★ l'écran unique : les patterns à gauche, le volet à droite
+  slot_state.jl              blocs @dN du texte et état de chaque ligne (pur)
+  app_slots.jl               l'état des lignes lu sur l'app (scheduler, erreurs)
+  slot_marks.jl              signes de marge, ligne éclairée, piste d'un cycle
+  row_layout.jl              rangées sous les slots : réglages, visuels
+  pixel_types.jl             PixelNote, PixelLane, PixelScene
+  pixel_layer.jl             la grille du cycle en pixels, derrière le texte (kitty)
+  usage.jl                   ce qui a été joué : classement, « pas encore essayé »
+  app_sessions.jl            sessions : :w :e :enew, état d'un lancement à l'autre
+  app_patterns.jl            mute/solo, preview, eval @dN + cascade (graphe de calcul)
+  app_offgrid.jl             Entrée = maintenant (phase d'un slot), la boucle libre
+  app_explore_slot.jl        gx : les candidats de l'explorateur joués dans un slot
+  atelier_types.jl           LinkSpan, AtelierItem, AtelierState
+  atelier.jl                 travailler un son dans son texte : o / O / cim, préfixe &
+  synth_format.jl            mise en forme d'un son : pipes en tête, nombres courts
+  app_sound.jl               un son vit dans le texte : bloc @synth, :keep
+  app_son.jl                 le volet d'un son : texte ⟷ DOC, élagage, :todsl
+  app_synth.jl               ouvrir / sauver / tester un son
+  app_drone.jl               D : drone depuis l'éditeur
+  app_modul.jl               gm : le mode MODUL, les réglettes sous les drones
+  app_midi.jl                entrée MIDI : les notes du clavier branché
+  app_scope.jl               :scope + rendu des vues
+  app_transport.jl           rec / export / panic / hush
   app_ex_registry.jl         commandes ex : tables, enregistrement, dispatch, historique
   app_commands.jl            les commandes ex et leurs handlers
+  app_command_docs.jl        une ligne par commande : palette et complétion
   app_livedoc.jl             :doc, K, la pane DOC qui suit le curseur
-  app_modes.jl               le contexte de touches, lu sur la pane focalisée
-  app_editor.jl              motions vim, nudge des nombres, raccourcis
-  app_patterns.jl            mute/solo, preview, eval @dN + cascade
-  app_scope.jl               :scope + rendu des 12 vues
-  app_synth.jl               panes synth : ouvrir/fermer/sauver/tester
-  app_transport.jl           rec / export / panic / hush
-  app_commands.jl            tables ex (littéral/regex/spécial) + commandes
-  app_modal.jl               infra modaux + guide/tutoriel/explain
-  app_view.jl              ★ TK.view : chrome + arbre de panes + modal
-  editor_pattern.jl      playhead, zoom/shift/subdivise dans p"…"
-  editor_snippets.jl     Space-leader : templates + placeholders
-  editor_autocomplete.jl        Tab : identifiants, ghost, commandes
-  editor_vim_ops.jl          opérations texte pures
-  app_tap_piano.jl         tap / piano / bpm
-  editor_fuzzy.jl               candidats de complétion
-  content_livedoc.jl             docs UGen/params, _GUIDE_LINES
-  io_scope.jl               écoute OSC des scopes, _APP_SCOPE_*
-  modal_*.jl                 browse, mixer, lib, wiki, snip, sccode
-
-  ── Contenu / configuration ──
-  session_config.jl, session_themes.jl, content_sccode.jl, content_wiki.jl
+  app_modal.jl               infra des modales + guide/tutoriel/explain
+  modal_browser.jl           :browse
+  modal_reserve.jl           la réserve : sons · motifs · sessions · recettes
+  modal_mixer.jl             :mixer
+  modal_outputs.jl           :sorties — routage, casque
+  modal_synth_library.jl     :lib
+  modal_wiki.jl              :wiki
+  modal_snippets.jl          :snip
+  modal_patterns.jl          sélecteur de patterns rangés
+  modal_evolve.jl            modale « variations »
+  modal_palette.jl           palette universelle (Ctrl-p)
+  modal_sccode.jl            :sccode
+  pattern_library.jl         patterns rangés sur disque
+  pattern_evolve.jl          variations de patterns (mutation, croisement)
+  app_view.jl              ★ TK.view : chrome + arbre de panes + modale
 ```
 
 ★ = à lire en premier pour comprendre la mécanique.
 
+Préfixes trompeurs (le plan du 2026-12-18 propose de les renommer) :
+`synth_format.jl` et `genome_graph_view.jl` sont rangés dans l'UI malgré
+leur préfixe `synth_`/`genome_`, et `mod_links.jl` est rangé dans la
+couche live. Le rangement qui fait foi est `test/architecture/layers.toml`.
+
 ## Globals — qui écrit, qui lit
 
-Ressac a une poignée de globals mutables au niveau du module.
+Ressac tient beaucoup d'état au niveau du module : 188 conteneurs mutables
+ou globaux non constants (`Ref`, `Dict`, `Set`, `T[]`…) au 2026-12-18, dont
+une partie sont des tables constantes en pratique. La liste exacte, fichier
+par fichier, est `mutable_globals` dans `test/architecture/baseline.toml` ;
+FF-GLOBAUX refuse d'en ajouter un. La cible est de les ramener dans des
+objets possédés (`docs/journal/20261218_etat_possede_decision.md`). Les plus
+importants :
 
 ```
 _LIVE_SCHEDULER :: Ref{Union{Nothing,Scheduler}}    live_boot.jl
   Écrit par : start_live! / stop_live!
-  Lu par : app_* (mute / panic / preview / kill voice…), live_api.jl,
-           les callbacks de pattern sur le thread du scheduler.
+  Lu par : 21 autres fichiers (hors Ressac.jl, qui l'écrit) — app_*,
+           live_api.jl par _check_live(), et depuis le thread du
+           scheduler (core_tidal.jl, mix_helpers.jl, synth_drone.jl).
 
-_SAMPLE_REGISTRY / _INSTRUMENT_REGISTRY / _SYNTH_REGISTRY
+_SAMPLE_REGISTRY / _INSTRUMENT_REGISTRY / _SYNTH_REGISTRY / _SYNTH_ALIASES
                                                      plugin_registry.jl
   Écrits par : register_sample! / register_instrument! / register_synth!
            (plugin_handlers.jl au chargement ; :import-wav, :w à chaud,
-           adoption d'un candidat de l'explorateur).
-  Lus par : browse, complétion, ghost, snippets, event_to_osc.
+           adoption d'un candidat de l'explorateur), sous _REGISTRY_LOCK.
+  Lus par : browse, complétion, ghost, snippets, event_to_osc (thread du
+           scheduler, par les lecteurs verrouillés).
 
-_APP_SCOPE_TYPE, _APP_SCOPE_DATA, _APP_SPECTROGRAM_HISTORY   io_scope.jl
-  Écrits par : le listener OSC (/ressac/scope/*), déclenché par :scope.
-  Lus par : _render_app_scope (app_scope.jl) à chaque frame.
+_APP_SCOPE_*, _APP_ORBIT_*, _APP_SPECTROGRAM_HISTORY, _AUDIO_IN_*   io_scope.jl
+  Écrits par : le listener OSC (/ressac/scope/*, /ressac/rms…), sur son
+           thread ; seul le spectrogramme est sous verrou. _APP_SCOPE_TYPE
+           est écrit par la tâche UI (_app_scope_set!).
+  Lus par : le rendu (app_scope.jl, pane_scope.jl, pixel_layer.jl, mixer).
+
+_DRONES (+ _DRONES_LOCK)                             synth_drone.jl
+  Les drones tenus par SC ; le scheduler les relâche quand leur slot part.
+
+_AUDITION_ARGS / _DRONE_CAPTURE / _INSTALLING_SYNTH  plugin_registry.jl
+  Paramètres implicites de SynthDSL.play_synth, posés et restaurés à la
+  main par les appelants (app_drone, app_synth, app_sound, atelier…).
 
 _GHOST_USAGE                                         editor_autocomplete.jl
-  Fréquence d'usage des complétions, persistée dans
-  ~/.config/ressac/ghost_usage.json.
+  Fréquence d'usage des complétions, persistée dans usage.toml (écriture
+  synchrone, _save_ghost_usage!).
 
 _LEADER_SNIPPETS / _LEADER_ACTIONS / _LEADER_LABELS  editor_snippets.jl
-  Constantes, lues par le dispatcher Space-leader et le footer.
+  Le menu Espace ; _LEADER_SNIPPETS est complété par la table du joueur
+  (app_keymap.jl).
 
-_EVAL_MODE                                           live_api.jl
-  Écrit par _eval_pattern_blocks! (:freeze) ; lu par _route_to_slot!.
+_EVAL_MODE / _SLOT_PHASE / _ROUTE_CAPTURE            live_api.jl
+  Contexte de l'évaluation en cours, posé par la tâche UI.
 
 _APP_MUTED_PATTERNS                                  app_patterns.jl
-  Écrit par mute/solo ; lu par unmute et le mixer.
+  Écrit par mute/solo ; lu par unmute, le mixer et l'état des lignes.
 
-_PANE_MODE                                           workspace_keymap.jl
-  État du mode pane (Ctrl-w). Les tests le remettent à false.
+_APP_LOG                                             pane_log.jl
+  Alias de m.logs, re-pointé par _ensure_default_workspace!.
+
+_PANE_MODE :: PaneModeState                          workspace_keymap.jl
+  État du mode pane (Ctrl-w) ; les tests remettent .active à false.
 
 _EXPLORER_EXPORT_REQUEST / _EXPLORER_WAVEFORM_REQUEST / _EXPLORER_SCULPT_REQUEST
                                                      pane_synth_explorer.jl
-  « Seams » : une pane poste une requête, app_input.jl la draine au
-  prochain update! (une pane ne connaît pas RessacApp).
+_WIKI_POSE_REQUEST                                   pane_wiki.jl
+  « Seams » : une pane poste une requête, _drain_requests! la draine
+  après la touche suivante (une pane ne connaît pas RessacApp). Les
+  drains sont dans app_input.jl, app_son.jl (sculpt) et app_volet.jl (wiki).
 ```
 
 ## Deux questions à un pattern (core_patterns.jl)
@@ -215,12 +321,25 @@ l'audio.
 Si tu ajoutes de l'état au scheduler, garde la même discipline :
 snapshot + avance + relâche avant tout travail long.
 
-Trois autres états sont partagés avec ce thread, chacun sous son verrou :
+D'autres états sont partagés entre threads, chacun sous son verrou :
 les registres de sons (`_REGISTRY_LOCK` — toute lecture et écriture passe
 par `sample_info` / `synth_info` / `register_*!`…), les notes jouées de la
-pane d'accordage, et les destinataires OSC éphémères. Un thread de fond ne
-touche **jamais** au journal de l'app : il dépose une ligne avec
-`_notify!`, que la vue verse à la frame suivante.
+pane d'accordage (`_LAST_NOTES_LOCK`), les destinataires OSC éphémères
+(`_OSC_AD_HOC_LOCK`), le spectrogramme (`_SPECTROGRAM_LOCK`), les notices
+(`_NOTICE_LOCK`), les travaux de fond (`_JOB_LOCK`), les drones
+(`_DRONES_LOCK`) et le MIDI entrant (`_MIDI_LOCK`). S'y ajoutent des
+verrous portés par un objet : celui du `Scheduler`, des patterns à état
+(`core_patterns.jl`, `core_tidal.jl` : `_with_onset_rank`), des chaînes
+`_CycleChain` (`core_maths.jl`) et de `SynthDocPane` (`pane_synthdoc.jl`).
+
+Le reste de l'état du scope est écrit par le listener sans verrou.
+`_APP_SCOPE_DATA` est remplacé en entier, ce qui est sûr ; les
+`_APP_ORBIT_*` s'écrivent case par case, et `io_scope.jl` fait un `empty!`
+sur un vecteur déjà publié : écarts connus, voir `docs/architecture.md`
+(R4).
+
+Un thread de fond ne touche **jamais** au journal de l'app : il dépose une
+ligne avec `_notify!`, que la vue verse à la frame suivante.
 
 ## Routage OSC
 
@@ -282,12 +401,14 @@ Symptôme classique : un helper aller-retour Julia (`_sc_meta_roundtrip`,
 `_handle_sc_discover`…) expire à chaque fois alors que le log SC montre
 que le handler a tourné.
 
-### Le listener démarre à la demande
+### Le listener démarre au boot
 
 `_ensure_app_scope_listener!()` ouvre le socket de réception et lance la
-boucle de dispatch. Appelé à la demande : premier `:scope`, premier
-`:audio-in`, premier handler sc-autodiscover. Tout code qui envoie un
-paquet OSC en attendant une réponse doit l'appeler d'abord.
+boucle de dispatch. `live()` l'appelle au démarrage (`live_boot.jl`) et
+journalise une erreur si le port est pris. La fonction est idempotente :
+`:scope`, `:audio-in` et les handlers sc-autodiscover la rappellent, et
+tout code qui envoie un paquet OSC en attendant une réponse doit
+l'appeler d'abord (utile hors de `live()`, dans les tests par exemple).
 
 ## Flux de rendu
 
@@ -302,43 +423,86 @@ configuré (120 par défaut). Il :
 3. peint par-dessus la pane des patterns : les marques de chaque ligne
    @dN (signe, fond, piste — slot_marks.jl), le flash d'éval, la sélection
    visuelle, le jeton en cours, la complétion fantôme ;
-4. rend le chrome : status line, barre de touches ou de commande, journal ;
-5. rend le modal par-dessus tout, en laissant la dernière ligne à la
-   barre de commande persistante.
+4. rend le chrome : status line, barre de touches ou de commande, journal,
+   puis le popup which-key ;
+5. rend le modal par-dessus, en laissant la dernière ligne à la barre de
+   commande persistante ;
+6. rend la bulle de survol, puis `_ui_finish!` (`ui_style.jl`) pose les
+   fonds et les couleurs exactes.
 
 Le playhead et le flash peignent APRÈS l'éditeur, donc par-dessus les
-cellules sans rien savoir de l'état de l'éditeur.
+cellules sans rien savoir de l'état de l'éditeur. Tout cela se passe dans
+`_view!` ; seule la couche pixel (`pixel_layer.jl`, la grille du cycle
+sous le texte dans kitty) passe après, dans `TK.view`.
+
+`view` n'est pas une fonction pure de l'état : avant de dessiner, elle
+vide les notices, les travaux de fond et le MIDI, incrémente `m.tick`,
+appelle les `*_tick!` des modes, envoie le ping SC, et publie pendant le
+rendu des caches et des zones cliquables (`playhead_cache`, `lane_cache`,
+`modul_hits`…). La cible est de séparer `tick!` (effets) de `view`
+(lecture seule) : voir `docs/architecture.md`.
 
 ## Routage d'une touche
 
-`TK.update!(m, ::KeyEvent)` (app_input.jl), dans cet ordre :
+`TK.update!(m, ::KeyEvent)` (app_key_engines.jl) normalise la touche puis
+appelle `_resolve_key!` (app_layers.jl). Celui-ci construit **la pile des
+couches** du moment (`_active_layers`) et la descend jusqu'à la première
+couche qui connaît la touche. Une couche a un scope du registre de touches
+(keymap.jl) et/ou un moteur ; une couche `exclusive` arrête la descente.
+Dans l'ordre de priorité :
 
-1. barre de commande active → elle prend tout ;
-2. `!` → panic, depuis n'importe où (sauf saisie de texte) ;
-3. `Ctrl-w` mode pane (persistant) ;
-4. modal ouvert → `_handle_modal_key!` ;
-5. pane focalisée non-patterns → `PaneImpl.handle_key!` ;
-6. flux patterns : leader Space, `?`, `e`/`E`, `m`, `K`, nudge, puis
-   le CodeEditor Tachikoma.
+1. la bulle de survol (hover), si elle est ouverte ;
+2. la barre de commande active → elle prend tout ;
+3. `_pre_engine!` : `!` (panic) et Ctrl-f, depuis n'importe où (sauf saisie) ;
+4. les états exclusifs : pause, piano, tap, boucle (`loop`), puis le mode
+   MODUL, seulement si aucune modale n'est ouverte ;
+5. le mode pane (`Ctrl-w`) ;
+6. l'ouverture d'un transitoire (`Ctrl-w`, `:`, `/`) ;
+7. la modale ouverte ;
+8. le leader Espace en attente ;
+9. une pane focalisée qui n'est pas l'éditeur → ses touches, puis le mode,
+   puis le global ;
+10. l'éditeur. En mode normal : le visuel, les attentes (`f`/`t`, `gc`,
+    objet texte, `&`), puis les couches du registre (le rôle
+    patterns/synth, le mode, `:editor`, `:global`), puis les moteurs
+    vim et enfin celui du CodeEditor Tachikoma. En insertion : la couche
+    `:insert` et son moteur, exclusive.
 
-Une pane ne connaît pas `RessacApp` : quand elle a besoin de l'app
-(ouvrir un son, exporter), elle poste une requête dans un
+Après chaque touche (et seulement alors), `_drain_requests!`
+(app_input.jl, appelé par app_key_engines.jl) vide les requêtes postées
+par les panes. Une pane ne connaît pas `RessacApp` : quand elle a
+besoin de l'app (ouvrir un son, exporter), elle poste une requête dans un
 `Ref` global que `update!` draine (« seams », voir globals).
+
+Les modes sont aujourd'hui une quinzaine de champs indépendants de
+`RessacApp` (`paused`, `piano_active`, `pending_*`…) ; la cible est un seul
+champ `mode` (`docs/journal/20261218_mode_unique_decision.md`).
 
 ## Tâches de fond
 
 ```
 boucle scheduler        io_scheduler.jl::start! — Threads.@spawn,
                         toutes les lookahead/2 s (25 ms par défaut).
+listener OSC            io_scope.jl::_ensure_app_scope_listener! —
+                        Threads.@spawn, port 57121, lancé par live() ;
+                        jamais arrêté.
 moniteur stdin          Tachikoma — réveille la boucle de rendu.
 mesure d'impact (P)     pane_synthdoc.jl — Threads.@spawn, résultat
                         déposé sous verrou, jeté si le son a changé.
-sauvegarde ghost usage  écriture asynchrone de ghost_usage.json.
-travaux de fond         app_jobs.jl::_background! — requêtes sccode, mesure
-                        d'impact de :prune ; le résultat revient à la tâche
-                        UI par une file que la vue vide (_drain_jobs!).
-fetch sccode            synchrone (bloque le modal).
+export d'un son         app_transport.jl::_export_current_synth! — @async ;
+                        touche m.recording et le journal hors de la tâche
+                        UI (écart connu).
+travaux de fond         app_jobs.jl::_background! — requêtes et pages
+                        sccode, mesure d'impact de :prune, graphe audio de
+                        :sorties (modal_outputs.jl) ; le résultat revient
+                        à la tâche UI par une file que la vue vide
+                        (_drain_jobs!). C'est LE patron à suivre.
+minuteries             Timer à rappel dans nrt_analysis.jl et
+                        session_keyboard.jl.
 ```
+
+FF-TÂCHES (test/test_architecture.jl) refuse un nouveau `@async`,
+`Threads.@spawn`, `Task(…)` ou `Timer(f, …)` en dehors de ceux-ci.
 
 ## Le registre de touches
 

@@ -1,5 +1,7 @@
 # Sub-project 9 — Split-pane UI (zellij-inspired workspaces + N-ary containers + tabs + floats)
 
+> **Statut au 2026-12-18 :** en partie. L'arbre de panes, les onglets et les floats restent ; les workspaces multiples sont remplacés par l'écran unique (`20261117_ecran_unique_plan.md`). Index des décisions en vigueur : `docs/architecture.md` § 5.
+
 Status: approved 2026-05-29.
 
 ## Goal

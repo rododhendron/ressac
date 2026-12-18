@@ -1,0 +1,375 @@
+# Architecture de Ressac : les règles
+
+Ce document est **normatif** : il dit à quoi le code doit se conformer.
+La visite guidée du code tel qu'il est vit dans
+[`docs/wiki/10-architecture.md`](wiki/10-architecture.md) ; le chemin pour
+passer de l'un à l'autre est dans
+[`docs/journal/20261218_plan_architecture.md`](journal/20261218_plan_architecture.md).
+
+Chaque règle a une **fitness function** : un test qui la mesure
+(`test/test_architecture.jl`). Une règle que le code ne respecte pas
+encore a ses écarts **gelés** dans `test/architecture/baseline.toml` : on
+n'en ajoute pas, et chaque écart corrigé sort de la liste dans le même
+commit. Changer une règle, c'est écrire une décision dans le journal
+(§ 5) puis modifier ce document, le test et la baseline ensemble.
+
+Rédigé le 2026-12-18, sur `main` @ `6e76746`.
+
+---
+
+## 1. Ce qu'on protège
+
+Par ordre de priorité, et c'est l'ordre qui tranche quand deux règles
+tirent dans des sens opposés :
+
+1. **Le son ne s'arrête pas.** La boucle du scheduler n'attend personne :
+   ni l'interface, ni un plugin, ni le code du joueur (ROADMAP, phase 1).
+2. **Le code se lit dans un sens.** Pour comprendre une couche, on n'a
+   besoin que des couches en dessous.
+3. **Un état a un propriétaire.** On sait qui l'écrit, depuis quel fil,
+   sous quel verrou.
+4. **Le joueur peut tout évaluer sans casser l'app.** Ni ses noms, ni ses
+   erreurs, ni ses plugins ne fuient dans le reste.
+
+## 2. Les couches
+
+Du plus bas au plus haut. La table qui range chaque fichier est
+[`test/architecture/layers.toml`](../test/architecture/layers.toml) ; elle
+fait foi.
+
+| Couche | Rôle | Fichiers (aujourd'hui) | Ne connaît pas |
+|---|---|---|---|
+| `base` | où Ressac écrit sur le disque | `paths.jl` | tout le reste |
+| `core` | le domaine pur : patterns, mini-notation, combinateurs, gammes | `core_*.jl`, `mix_helpers.jl` | le temps réel, l'OSC, les sons, l'UI |
+| `io` | OSC, scheduler temps réel, écoute des retours de SC | `io_*.jl` | les sons, les plugins, la session, l'UI |
+| `synth` | DSL de synthèse, parseur SC, génome, explorateur génétique, NRT | `synth_*`, `sc_*`, `genome*`, `ga_*`, `nrt_analysis.jl` | les plugins, la session, l'UI |
+| `plugin` | chargement des plugins, registres qu'ils remplissent | `plugin_*.jl`, `extension_registry.jl` | la session, l'UI |
+| `live` | la session de jeu : démarrage, `@dN`, liens de modulation | `live_*.jl`, `mod_links.jl` | l'UI |
+| `ui` | l'application, tout ce qui se dessine ou se tape | `app_*`, `pane_*`, `modal_*`, `editor_*`, `workspace_*`… | — |
+
+`src/Ressac.jl` est la **racine de composition** : il inclut tout, exporte
+l'API et a le droit de tout connaître. C'est aussi le seul endroit où une
+couche basse reçoit un comportement d'une couche haute (un *hook*, voir
+R1).
+
+**Cible** (décision [`20261218_couches_decision.md`](journal/20261218_couches_decision.md)) :
+chaque couche devient un sous-module Julia (`Ressac.Core`, `Ressac.IO`,
+`Ressac.Synth`, `Ressac.Plugins`, `Ressac.Live`, `Ressac.UI`). Un module
+ne peut faire `using ..X` que vers une couche plus basse ; une flèche vers
+le haut devient une erreur de chargement au lieu d'une ligne de baseline.
+
+## 3. Les règles
+
+Chaque règle : l'énoncé, pourquoi, comment elle se mesure, où on en est.
+
+### R1 — Les dépendances descendent
+
+Un fichier n'utilise que des noms de sa couche ou des couches plus basses.
+Quand une couche basse a besoin d'un comportement d'en haut (le scheduler
+qui doit relâcher un drone, l'écoute OSC qui reçoit une note MIDI), elle
+expose un **hook** (un callback ou une interface) que la racine ou la
+couche haute remplit.
+
+*Pourquoi :* aujourd'hui le scheduler (couche `io`) appelle directement
+les drones (`synth`), les registres de plugins et la pane d'accordage
+(`ui`) depuis son thread temps réel. Comprendre ou tester le chemin chaud
+demande donc de connaître toute l'app.
+
+*Mesure :* **FF-COUCHES**. Le test parse chaque fichier, relève les noms
+qu'il appelle ou lit, et signale ceux qui sont définis dans une couche plus
+haute.
+
+*État :* 41 dépendances vers le haut, gelées (`layer_violations` dans la
+baseline). Les principales : `io_scheduler.jl` → `synth_drone.jl`,
+`plugin_registry.jl`, `pane_tuning.jl` ; `io_scope.jl` → `app_midi.jl`,
+`synth_audition.jl` ; `live_boot.jl` → 15 fonctions de l'UI et le type `RessacApp` ;
+`synth_dsl.jl` → registres de `plugin_registry.jl` ; et
+`_LIVE_SCHEDULER` (défini dans `live_boot.jl`) lu depuis des couches plus
+basses : `core_tidal.jl`, `mix_helpers.jl`, `synth_drone.jl`,
+`synth_dsl.jl`, `plugin_handlers.jl`, `io_scope.jl`. En tout, 21 fichiers
+le lisent hors de `live_boot.jl` et de `Ressac.jl`.
+
+### R2 — Chaque fichier a une place
+
+Chaque fichier de `src/` est inclus une seule fois par `Ressac.jl`, et
+`layers.toml` le range dans une couche. Le préfixe d'un fichier dit sa
+couche ; un fichier mal préfixé se renomme ou se range explicitement dans
+`layers.toml` (c'est le cas de `synth_format.jl` et de
+`genome_graph_view.jl`, qui sont de l'UI).
+
+*Mesure :* **FF-INCLUDES**, **FF-RANGEMENT**. *État :* respectée.
+
+### R3 — Un état a un propriétaire
+
+Pas de nouvel état mutable au niveau du module. Un état appartient à un
+objet de sa couche (`Scheduler`, un registre, un `ScopeState`, une
+sous-structure de l'app) et se passe en argument. Les tables constantes
+s'écrivent avec des types immuables (tuples, `NamedTuple`), pas avec des
+`Dict` que n'importe qui peut modifier.
+
+*Pourquoi :* l'état partagé entre threads a déjà produit des bugs
+(ROADMAP L11, L12 ; « Vector cannot be resized concurrently »,
+`docs/journal/20261120_todo_usage.md`). Un global se lit et s'écrit de
+partout ; un objet passé en argument dit qui y a accès.
+
+*Mesure :* **FF-GLOBAUX** (conteneurs mutables `Ref`/`Dict`/`Set`/`T[]`/
+`IOBuffer`/`Condition`…, y compris construits dans un `let`, et globaux non
+constants ; les verrous ne comptent pas). Limites au § 4.3.
+
+*État :* 188 entrées gelées (`mutable_globals`), dont une partie sont des
+tables constantes en pratique. Décision :
+[`20261218_etat_possede_decision.md`](journal/20261218_etat_possede_decision.md).
+
+### R4 — Les fils ne se marchent pas dessus
+
+- Seule la tâche UI touche `RessacApp` (règle déjà écrite dans
+  `src/app_jobs.jl`).
+- Un travail lent passe par `_background!` / `_drain_jobs!` ; un thread
+  de fond parle au journal par `_notify!`. Pas d'autre `@async` ni
+  `Threads.@spawn`.
+- Une donnée lue par deux fils est soit immuable (on remplace la `Ref`
+  entière par une valeur neuve), soit atomique, soit sous un verrou
+  nommé, propriété de l'objet qui la porte.
+
+*Mesure :* **FF-TÂCHES** (sites `@async` / `@spawn` / `@threads` sous
+toutes leurs formes, `Task(f)`, `Timer(f, délai)`). *État :* 7 fichiers
+gelés : le scheduler et le listener OSC (légitimes), `app_jobs.jl`
+(le patron), `app_transport.jl` (un `@async` dans
+`_export_current_synth!`, qui écrit aussi le journal : écart),
+`pane_synthdoc.jl` (écrit sous verrou, lu sans : écart), et deux `Timer`
+à rappel (`nrt_analysis.jl`, `session_keyboard.jl`).
+
+Les données du scope : `_APP_SCOPE_DATA` est remplacé en entier par le
+listener, ce que la règle permet. Les écarts sont ailleurs : les
+`_APP_ORBIT_*` s'écrivent case par case sans verrou, `io_scope.jl:252`
+fait un `empty!` sur un vecteur déjà publié, et `_APP_SCOPE_TYPE` s'écrit
+depuis la tâche UI par `_app_scope_set!`. Écarts connus, traités par le
+plan (étape A3).
+
+### R5 — Le chemin chaud reste court
+
+La boucle du scheduler (`_tick!`, `src/io_scheduler.jl`) : prend son
+verrou seulement le temps d'une copie, interroge les patterns hors verrou,
+isole chaque slot (un slot qui lève est muté, les autres jouent), et
+n'appelle que des fonctions de sa couche ou des hooks. Elle ne fait aucune
+I/O autre que l'envoi UDP.
+
+*Mesure :* FF-COUCHES pour les appels ; à venir **FF-ALLOC** (zéro
+allocation par tick après chauffe) et **FF-GIGUE** (retard sur l'échéance,
+p99 et max), voir § 4.
+
+### R6 — Un seul mode à la fois
+
+L'état de saisie de l'app est **un** champ `mode` d'un type somme (normal,
+pause, piano, tap, boucle, MODUL, mode pane, modale, attente d'une touche),
+plus une éventuelle superposition liée à un buffer (visuel, placeholders).
+Une combinaison impossible ne doit pas être représentable.
+
+*Mesure :* **FF-MODES** (les champs de `RessacApp` qui encodent un mode).
+*État :* 17 champs gelés (`app_mode_fields`), cible 1. Décision :
+[`20261218_mode_unique_decision.md`](journal/20261218_mode_unique_decision.md).
+
+### R7 — L'app est faite de parties
+
+`RessacApp` ne gagne plus de champ. Un nouvel état va dans une
+sous-structure qui a un nom et un responsable (l'état d'une modale, du
+piano, du tap, de l'atelier…).
+
+*Mesure :* **FF-APP** (`fieldcount(RessacApp)`). *État :* 142, gelé.
+
+### R8 — Dessiner ne change rien
+
+`TK.view` et les `render!` lisent l'état ; ils ne le modifient pas. Les
+effets (vider les files, avancer les modes, envoyer le ping SC) passent
+dans un `tick!` appelé avant `view`. Les zones cliquables calculées au
+rendu sont rendues comme une valeur (une *HitMap*), pas écrites dans
+l'app.
+
+*Mesure :* à venir, **FF-VUE**. *État :* non respectée : `view` vide les
+files, incrémente `m.tick`, appelle les `*_tick!` et publie des caches
+(`src/app_view.jl`).
+
+### R9 — Le cœur ne connaît pas les plugins par leur nom
+
+Un plugin apporte ce qu'il veut par les sections de son `plugin.toml` et
+les registres. Le cœur n'écrit jamais `Main.Reservoir`,
+`Main.ScDiscoverer` ni un nom de dossier de plugin : s'il a besoin d'une
+capacité (« ce type se visualise dans le scope », « cette commande existe
+»), il la demande à un registre que le plugin remplit. Le code `[julia]`
+d'un plugin vit dans **son** module, et le recharger donne le même état
+que le charger une fois.
+
+*Mesure :* **FF-PLUGIN-NOMMÉ** ; à venir **FF-RELOAD** (charger deux fois
+le même plugin = mêmes registres, mêmes liaisons). *État :* 13 entrées
+gelées (`plugin_name_refs`). Décision :
+[`20261218_plugins_bac_a_sable_decision.md`](journal/20261218_plugins_bac_a_sable_decision.md).
+
+### R10 — Le code du joueur s'évalue dans un bac à sable
+
+Ce que le joueur écrit (blocs `@dN`, prélude, cascade, variations)
+s'évalue dans un module de session dédié, pas dans `Main`. Ses noms ne
+masquent ni ceux des plugins ni ceux de Ressac ; une erreur de son code ne
+sort pas de son slot.
+
+*Mesure :* **FF-MAIN** (sites `Core.eval(Main, …)`, `include(Main, …)`,
+`Main.eval`, `@eval Main`) ;
+à venir **FF-SANDBOX** (une erreur ou une boucle longue du joueur ne fait
+pas perdre de tick). *État :* 9 fichiers gelés (`main_eval_sites`).
+
+### R11 — Les tests parlent à l'API
+
+Un test vérifie un comportement par l'API publique : texte → événements
+OSC, touches → état visible, plugin chargé → registres. Les tests
+boîte blanche (`Ressac._x`) restent permis pour un algorithme, mais leur
+nombre ne grandit plus : ce sont eux qui cassent à chaque refonte.
+
+*Mesure :* **FF-TESTS-PRIVÉS** (noms privés atteints par `Ressac._x` ou
+`using Ressac: _x`, dans tout `test/`). *État :* 476 noms, gelés un à un.
+
+### R12 — La doc dit vrai
+
+La carte des fichiers du wiki nomme chaque fichier de `src/` et rien qui
+n'existe pas. Toute décision d'architecture s'écrit dans le journal
+(`docs/journal/AAAAMMJJ_sujet_decision.md`) et entre dans l'index du § 5.
+
+*Mesure :* **FF-CARTE**. *État :* respectée.
+
+## 4. Les fitness functions
+
+Une fitness function est « tout mécanisme qui donne une évaluation
+objective de l'intégrité d'une caractéristique d'architecture » (Ford,
+Parsons, Kua, *Building Evolutionary Architectures*, 2e éd., O'Reilly
+2022, cités par [InfoQ, 2025](https://www.infoq.com/articles/fitness-functions-architecture/)).
+Le Thoughtworks Technology Radar l'a rangée en *Trial* en novembre 2017
+et mai 2018 ; elle n'est plus dans l'édition actuelle
+([Radar](https://www.thoughtworks.com/radar/techniques/architectural-fitness-function),
+consulté le 2026-12-18).
+
+### 4.1 Le principe ici : des cliquets
+
+Les mesures en place sont **gelées** : la baseline contient la liste
+exacte des écarts d'aujourd'hui. L'idée vient du `FreezingArchRule`
+d'ArchUnit, qui n'échoue que sur les nouvelles violations et retire
+**de lui-même** du « violation store » celles qui sont corrigées
+([ArchUnit User Guide](https://www.archunit.org/userguide/html/000_Index.html),
+§ Freezing Arch Rules). Ici, une entrée corrigée fait au contraire
+échouer le test tant qu'on ne l'a pas retirée de la baseline : c'est le
+comportement par défaut (`error`) de l'option
+`unmatched_ignore_imports_alerting` d'import-linter, qui signale une
+exception de `ignore_imports` qui ne correspond plus à rien
+([import-linter, contract types](https://github.com/seddonym/import-linter/blob/v1.10.0/docs/contract_types.rst)).
+
+Concrètement, dans `test/test_architecture.jl` :
+
+- une entrée **nouvelle** échoue : c'est une régression ; on la corrige,
+  ou on change la règle par une décision ;
+- une entrée **disparue** échoue aussi : le progrès s'acte en baissant
+  la baseline dans le même commit
+  (`RESSAC_FITNESS_UPDATE=1 julia --project=. test/test_architecture.jl`,
+  puis relire le diff de `baseline.toml`).
+
+*Analyse :* on aurait pu tolérer silencieusement les entrées disparues.
+Les faire échouer coûte une commande, mais garantit que la baseline ne
+garde pas de place libre pour une régression future.
+
+### 4.2 Le catalogue
+
+Les mesures statiques et déterministes bloquent la CI. Les mesures de
+temps sont bruitées sur des runners partagés : elles ne bloquent qu'en
+nightly, avec une tolérance (voir le fil d'annonce
+d'[AirspeedVelocity.jl](https://discourse.julialang.org/t/easy-github-benchmarking-with-new-airspeedvelocity-jl/129327),
+qui note la variance d'un job à l'autre).
+
+| Id | Règle | Ce qui est mesuré | Comment | Type | Où | État |
+|---|---|---|---|---|---|---|
+| FF-INCLUDES | R2 | chaque fichier inclus une fois, pas d'include fantôme | parse de `Ressac.jl` | statique, atomique | CI | **en place** |
+| FF-RANGEMENT | R2 | chaque fichier a une couche | `layers.toml` | statique | CI | **en place** |
+| FF-COUCHES | R1 | noms utilisés venant d'une couche plus haute | parse des fichiers, propriétaire de chaque nom | statique, holiste | CI | **en place**, 41 gelées |
+| FF-GLOBAUX | R3 | conteneurs mutables et globaux non constants | parse | statique | CI | **en place**, 188 gelés |
+| FF-TÂCHES | R4 | sites `@async` / `@spawn` / `Task` / `Timer(f, …)`, par fichier | parse | statique | CI | **en place**, 7 fichiers gelés |
+| FF-MODES | R6 | champs de mode de `RessacApp` | `fieldnames` | statique | CI | **en place**, 17 gelés |
+| FF-APP | R7 | nombre de champs de `RessacApp` | `fieldcount` | statique | CI | **en place**, 142 |
+| FF-PLUGIN-NOMMÉ | R9 | `Main.X` et noms de dossiers de plugins dans `src/` | parse | statique | CI | **en place**, 13 gelés |
+| FF-MAIN | R10 | `Core.eval(Main, …)`, `include(Main, …)`, `@eval Main`, par fichier | parse | statique | CI | **en place**, 9 fichiers gelés |
+| FF-TESTS-PRIVÉS | R11 | noms privés de Ressac atteints par `test/` | regex | statique | CI | **en place**, 476 gelés |
+| FF-DOUBLONS | R1 | noms définis dans deux couches (ils échappent à FF-COUCHES) | parse | statique | CI | **en place**, 5 gelés |
+| FF-CARTE | R12 | la carte du wiki nomme tout `src/`, rien de fantôme | regex | statique | CI | **en place** |
+| FF-RELOAD | R9 | charger un plugin deux fois = même état | test de comportement | dynamique | CI | à écrire (plan A1) |
+| FF-SANDBOX | R10 | une erreur du joueur ne fait perdre aucun tick | injection d'erreur, `_step!` | dynamique | CI | à écrire (plan A1) |
+| FF-VUE | R8 | `view` ne modifie pas l'app | comparaison avant/après un rendu sur `TestBackend` | dynamique | CI | à écrire (plan A7) |
+| FF-ALLOC | R5 | zéro allocation par tick après chauffe | `@allocated`, puis [AllocCheck.jl](https://julialang.github.io/AllocCheck.jl/dev) | dynamique + statique | CI | à écrire (plan A11) |
+| FF-GIGUE | R5, § 1 | retard des ticks sur l'échéance (p99, max, part en retard) | harnais sans terminal, 10⁵ ticks | dynamique | nightly | à écrire (plan A11) |
+| FF-RENDU | R8 | temps d'une frame 120×40 | BenchmarkTools, AirspeedVelocity | dynamique | PR informatif, nightly bloquant | à écrire (plan A11) |
+| FF-AQUA | hygiène | ambiguïtés, piraterie, dépendances obsolètes, compat, tâches persistantes | [Aqua.jl](https://juliatesting.github.io/Aqua.jl/dev) `test_all` | statique | CI | à brancher (plan A10) |
+| FF-IMPORTS | R1 | imports explicites et accès qualifiés publics entre sous-modules | [ExplicitImports.jl](https://juliatesting.github.io/ExplicitImports.jl/stable/api) | statique | CI (Julia ≥ 1.11 pour `*_are_public`) | après les sous-modules (A10) |
+| FF-JET | R5 | dispatch dynamique sur le chemin chaud | [JET.jl](https://aviatesk.github.io/JET.jl/dev) `@test_opt` | statique | CI, job Julia `1` seulement | à brancher (A11) |
+
+*Analyse :* pourquoi des tests maison plutôt qu'un outil. Julia n'a pas
+d'équivalent d'ArchUnit ou d'import-linter (pas trouvé dans la recherche
+du 2026-12-18). Tant que tout vit dans un seul module, ExplicitImports ne
+voit pas de frontière à vérifier : c'est le parse des fichiers qui en tient
+lieu. Une fois les sous-modules en place, FF-IMPORTS remplace FF-COUCHES
+pour les flèches entre modules.
+
+### 4.3 Les limites connues des mesures
+
+- **FF-COUCHES** relève les noms définis dans **un seul** fichier : une
+  fonction générique étendue dans plusieurs fichiers (`render!`,
+  `handle_key!`) ne crée pas d'arête. Pour qu'on ne contourne pas la règle
+  en redéfinissant un nom dans une seconde couche, **FF-DOUBLONS** gèle
+  les noms définis dans deux couches. Un nom local qui porte le même nom
+  qu'une fonction d'une autre couche peut donner un faux positif ; les
+  41 entrées actuelles ont été vérifiées une à une le 2026-12-18.
+- Le parse ne distingue pas les modules : `saw`, `square`, `tri` de
+  `SynthDSL` (des UGens) et ceux de `core_*.jl` comptent comme un même nom
+  dans deux couches. C'est un faux positif de FF-DOUBLONS, gelé tel quel.
+- **FF-GLOBAUX** ne voit pas une instance de struct mutable ni une table
+  littérale `const X = [a, b]`, et compte une table `Dict` constante comme
+  un global mutable (c'en est un : rien ne l'empêche d'être modifiée).
+- **FF-TÂCHES** et **FF-MAIN** comptent par fichier : un site déplacé d'une
+  fonction à l'autre du même fichier ne se voit pas.
+- **FF-MAIN** ne voit pas l'évaluation dans `SynthDSL` : 8 sites
+  `Core.eval(SynthDSL, …)` / `include_string(SynthDSL, …)` y posent le
+  code `@synth` du joueur, ce qui va aussi contre R10. Ils sont listés par
+  le plan (étape A9), pas encore mesurés.
+- **FF-TESTS-PRIVÉS** lit le texte : un nom cité en commentaire compte.
+- JET n'a pas d'effet sous Julia 1.10 (avec la série 0.13, qui couvre
+  Julia 1.12 à 1.14,
+  [JET docs](https://aviatesk.github.io/JET.jl/dev)) : à ne brancher que
+  sur le job `1`, en vérifiant `JET.JET_AVAILABLE` pour éviter un faux
+  vert.
+
+## 5. Les décisions en vigueur
+
+Les décisions d'architecture vivent dans `docs/journal/`, une par fichier
+`AAAAMMJJ_sujet_decision.md` : contexte, décision, conséquences, statut,
+règles touchées. Le journal ne se réécrit pas : une décision remplacée
+reçoit une ligne de statut qui renvoie à celle qui la remplace.
+
+| Décision | Règles | Statut |
+|---|---|---|
+| [`20261218_couches_decision.md`](journal/20261218_couches_decision.md) | R1, R2 | en vigueur |
+| [`20261218_etat_possede_decision.md`](journal/20261218_etat_possede_decision.md) | R3, R4, R7, R8 | en vigueur |
+| [`20261218_mode_unique_decision.md`](journal/20261218_mode_unique_decision.md) | R6 | en vigueur |
+| [`20261218_plugins_bac_a_sable_decision.md`](journal/20261218_plugins_bac_a_sable_decision.md) | R9, R10 | en vigueur |
+| [`20261218_fitness_functions_decision.md`](journal/20261218_fitness_functions_decision.md) | § 4, R11, R12 | en vigueur |
+
+Les designs plus anciens qui portent encore des décisions en vigueur :
+
+| Document | Ce qui reste en vigueur |
+|---|---|
+| `20260520_plugin_architecture_design.md` | le contrat `plugin.toml`, les sections et leurs handlers (noms de fichiers périmés) |
+| `20260520_sample_banks_design.md`, `20260520_instruments_design.md` | `[samples]`, `[instruments]` |
+| `20260522_dsl_extensions_design.md` | la sémantique de `\|>` (noms de fichiers périmés) |
+| `20260527_extension_registry_design.md` | `[docs]`, `[snippets]` |
+| `20260529_sc_autodiscover_design.md` | l'autodécouverte SC, le plugin `sc-discoverer` |
+| `20260529_split_pane_design.md`, `20260530_split_pane_integration_design.md` | l'arbre de panes, les floats (pas les workspaces multiples) |
+| `20260601_microtonal_design.md` | gammes et accordage |
+| `20260602_synth_explorer_ga_design.md`, `20260603_synth_role_targeting_design.md` | l'explorateur génétique, le ciblage par rôle |
+| `20260921_ui_ux_refonte_design.md` | le registre de touches (§ 3.1), le chrome (§ 3.2), l'UI en français |
+| `20261117_ecran_unique_plan.md` | l'écran unique et ses « règles du chantier » |
+| `20261119_refonte_visuelle.md`, `20261201_modulation.md` | le langage visuel, le mode MODUL |
+
+Remplacés : `20260519_multiline_tui_design.md`,
+`20260612_waveform_sculpt_design.md`, et les « workspaces » de
+`20260921_ui_ux_refonte_design.md` § 3.3.

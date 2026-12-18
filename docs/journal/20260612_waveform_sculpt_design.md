@@ -1,5 +1,7 @@
 # Sous-projet — Sculpter l'onde (manipulation des paramètres dans la vue d'onde)
 
+> **Statut au 2026-12-18 :** remplacé. Le studio sculpt a été retiré (ROADMAP E5) ; il reste la pane `:waveform` (`pane_waveform.jl`). Index des décisions en vigueur : `docs/architecture.md` § 5.
+
 **Date :** 2026-06-12
 **Statut :** design en revue
 **Dépend de :** viewer d'onde NRT (`pane_waveform.jl`), explainer (`synth_explainer.jl`),

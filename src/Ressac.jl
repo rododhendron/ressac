@@ -154,7 +154,7 @@ include("app_transport.jl")      # rec / export / panic / hush
 include("app_ex_registry.jl")    # commandes ex : tables, enregistrement, dispatch, historique
 include("app_commands.jl")       # les commandes ex et leurs handlers
 include("app_livedoc.jl")        # :doc, K, la pane DOC qui suit le curseur
-include("app_modes.jl")          # PLAY / DESIGN / EXPLORE : scopes et commandes par mode
+include("app_modes.jl")          # le contexte de touches et son libellé (plus d'écrans PLAY/DESIGN/EXPLORE)
 include("app_modal.jl")          # infra modaux + guide/tutorial/explain
 include("modal_browser.jl")      # :browse
 include("modal_reserve.jl")      # la réserve : sons · motifs · sessions · recettes, en onglets

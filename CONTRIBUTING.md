@@ -34,10 +34,34 @@ unless the change is small enough that the diff IS the explanation.
 For larger features, a short design discussion in the issue saves
 both sides time.
 
+## Architecture rules
+
+The rules the code must follow live in
+[`docs/architecture.md`](docs/architecture.md) (in French): seven layers
+(`base` → `core` → `io` → `synth` → `plugin` → `live` → `ui`), owned state
+instead of module-level globals, one input mode at a time, plugins reached
+through registries, user code kept out of `Main`. Each rule is checked by
+`test/test_architecture.jl` against a frozen baseline
+(`test/architecture/baseline.toml`):
+
+- a **new** entry fails (a new upward dependency, global, `@async`,
+  `RessacApp` field, `Core.eval(Main, …)`…): fix it, or, if the rule
+  should change, record a decision in
+  `docs/journal/AAAAMMJJ_sujet_decision.md`, update the rule in
+  `docs/architecture.md`, then regenerate the baseline;
+- an entry that **disappeared** also fails: lower the baseline in the
+  same commit with
+  `RESSAC_FITNESS_UPDATE=1 julia --project=. test/test_architecture.jl`,
+  and read the `baseline.toml` diff before committing.
+
+The plan that brings the code to these rules is
+`docs/journal/20261218_plan_architecture.md`.
+
 ## Code style
 
-This repo is organised around **local files with clear
-responsibilities** rather than a tight module hierarchy. The
+Files are grouped by **layer** (the prefix usually says which one; a few
+files don't match their prefix, and `test/architecture/layers.toml` is
+the reference), then by **local responsibility**. The
 top-level rules:
 
 - **One concern per file** — `modal_*.jl` per modal, `editor_pattern.jl`
@@ -101,7 +125,8 @@ The mental flow that works in this codebase:
 1. **Sketch the user-facing surface first.** What does the user type?
    What do they see in response? Write it down in the issue, then
    code to that.
-2. **Find the right file.** New modal → `modal_<name>.jl`. New
+2. **Find the right file** — and its layer: a lower layer never calls a
+   higher one (`docs/architecture.md`, R1). New modal → `modal_<name>.jl`. New
    pattern op → `editor_pattern.jl`. New control → `core_controls.jl`. New
    combinator → `core_combinators.jl` (or `core_tidal.jl` for the Tidal
    vocabulary). New DSL UGen → `synth_dsl.jl`. New snippet or starter → a
@@ -127,46 +152,29 @@ large into its own file. The pattern that worked:
    location so load order stays identical.
 4. Run `just test`. If green, commit. If not, the include is in the
    wrong place — Julia load order is the only thing that can break.
+5. If the move removed an architecture violation, `test_architecture.jl`
+   tells you: lower the baseline in the same commit.
 
 This pattern keeps the diff small per commit (1 file extracted at a
 time) and the risk near zero.
 
 ## Where things live
 
-Quick map:
+The file map is [`docs/wiki/10-architecture.md`](docs/wiki/10-architecture.md)
+(« Qui possède quoi »), grouped by layer. A test (FF-CARTE) checks that it
+names every file in `src/`, so it stays the one map to trust. In short:
 
 ```
-src/
-  Ressac.jl                include order + exports (the only file map)
-  core_*.jl                Pattern{T}, mini-notation, combinators, controls, tuning
-  io_osc.jl / io_scheduler.jl   OSC encoding · the real-time loop
-  io_scope.jl              OSC listener (UDP 57121): scope, meters, SC replies
-  live_boot.jl / live_api.jl    start_live!, live(), @dN, cps!
-  plugin_*.jl / extension_registry.jl   plugins, docs and snippets registries
-  synth_dsl.jl             Julia → SuperCollider DSL
-  synth_library.jl         built-in synth recipes
-  genome_*.jl, ga_*.jl     the GA explorer: genome, validity, render, export, prune
-  wave_sculpt.jl           knobs and structural edits on a genome
-  pane_*.jl                one file per pane kind (editor, log, doc, waveform, drone…)
-  modal_*.jl               one file per modal (browser, mixer, palette…)
-  workspace_*.jl           split tree, commands, resize, persistence, pane mode
-  keymap.jl                the key registry: scopes, layers, mixins, help sections
-  app_model.jl             RessacApp and its accessors
-  app_layers.jl            the key stack (transient → modal → pane → mode → global)
-  app_key_engines.jl       the key engines (typing, vim, leader, piano, tap…)
-  app_input.jl             mouse, routing to the focused pane, request drains
-  app_ex_registry.jl       ex-command tables, registration, dispatch, history
-  app_commands.jl          the ex commands themselves
-  app_livedoc.jl           :doc, K, the DOC pane that follows the cursor
-  app_modes.jl             PLAY / DESIGN / EXPLORE: commands per mode
-  app_keymap.jl            the app's bindings (global, editor, modes, leader…)
-  app_view.jl              TK.view: chrome, tree, modal, hover
-  app_*.jl (others)        one concern each: patterns, synth, drone, sculpt, scope…
-  editor_*.jl              the text editor: pattern ops, snippets, autocomplete, vim ops, fuzzy
-  content_*.jl             markdown, glossary, wiki pages, livedoc tables
-  tk_*.jl                  Tachikoma helpers (scroll panes, pickers, patches)
-scripts/                  live.jl, build_sysimage.jl, sc-setup.scd
-test/                     one test_<area>.jl per area + helpers.jl (shared sandbox and helpers)
+src/Ressac.jl             include order, exports, precompile workload, __init__
+src/core_*.jl             the pure pattern domain
+src/io_*.jl               OSC, the real-time scheduler, the OSC listener
+src/synth_*.jl, sc_*.jl, genome*.jl, ga_*.jl   synthesis and the GA explorer
+src/plugin_*.jl           plugins and the registries they fill
+src/live_*.jl             the live session (start_live!, @dN)
+src/app_*.jl, pane_*.jl, modal_*.jl, editor_*.jl, workspace_*.jl   the TUI
+scripts/                  live.jl, build_sysimage.jl, superdirt-startup.scd
+test/                     one test_<area>.jl per area + helpers.jl;
+                          test/architecture/ holds the fitness functions
 ```
 
 ## License

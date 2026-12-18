@@ -1,5 +1,7 @@
 # Refonte UI/UX + structure du code — design
 
+> **Statut au 2026-12-18 :** en partie. En vigueur : le registre de touches (§ 3.1), le chrome (§ 3.2), l'UI en français. Remplacés : les trois workspaces (§ 3.3, voir l'écran unique) et sculpt en pane ; les fichiers de § 3.5 (`app_update.jl`, `app_eval.jl`, `app_synth_tabs.jl`) n'ont jamais été créés. Index des décisions en vigueur : `docs/architecture.md` § 5.
+
 Date : 2026-09-21. État de départ : commit `0e62127` (sculpt bricks 2-7,
 modal extrait), suite verte (3145 tests).
 

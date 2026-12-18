@@ -1,5 +1,7 @@
 # Multi-line TUI — Design
 
+> **Statut au 2026-12-18 :** remplacé. Le modèle `@dN` et les touches vim restent ; les fichiers visés (`src/tui.jl`…) n'existent plus. Index des décisions en vigueur : `docs/architecture.md` § 5.
+
 > Successor to the M4 v1 TUI. Adds a vim-style modal editor with a
 > pipe-friendly slot API, deferred-eval timing, and minimal-chrome activity
 > feedback. Drop-in replacement for `src/tui.jl`.

@@ -1,5 +1,7 @@
 # Sub-project 7 — Extension registry: docs + snippets as plugin-discoverable data
 
+> **Statut au 2026-12-18 :** en vigueur (`[docs]`, `[snippets]`, `extension_registry.jl`). Index des décisions en vigueur : `docs/architecture.md` § 5.
+
 Status: approved 2026-05-27.
 
 ## Goal

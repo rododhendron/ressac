@@ -1,5 +1,7 @@
 # Sub-project 6 — Visual UX: hints, autocomplete, interactive guide
 
+> **Statut au 2026-12-18 :** en partie. Le ghost et l'autocomplétion restent (`editor_autocomplete.jl`) ; les fichiers `tui_hints` / `tui_overlay` ont disparu, le langage visuel est celui de `20261119_refonte_visuelle.md`. Index des décisions en vigueur : `docs/architecture.md` § 5.
+
 Status: approved 2026-05-22.
 
 ## Goal
