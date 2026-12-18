@@ -45,3 +45,21 @@ jobs:
           delete-old-caches: 'false'
       - uses: julia-actions/julia-buildpkg@e3eb439fad4f9aba7da2667e7510e4a46ebc46e1 # v1.7.0
       - uses: julia-actions/julia-runtest@e89ac6c957d7c4d7e0cb3162f12d8290a008f9d1 # v1.13.0
+
+  # Le Julia du flake (nixpkgs épinglé par flake.lock), celui du shell de
+  # travail. Nix sur Ubuntu : vérifie le flake et cette version de Julia,
+  # pas les particularités de NixOS (chemins hors FHS).
+  nix:
+    name: Julia du flake (nix develop .#ci)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # L'action vérifie la somme SHA-256 du script d'installation de Nix.
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Version de Julia
+        run: nix develop .#ci --command julia --version
+      - name: Tests
+        run: nix develop .#ci --command julia --project=. --startup-file=no -e 'using Pkg; Pkg.test()'
