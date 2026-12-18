@@ -340,7 +340,7 @@ end
 simultanées, bandes qui se recouvrent, avec la correction à essayer.
 """
 function _clash_report!(m::RessacApp)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     if sched === nothing || isempty(sched.patterns)
         _push_app_log!(m, "[INFO] :clash — rien ne joue pour l'instant")
         return
@@ -596,7 +596,7 @@ place during the delete — if discovery fails halfway, the user
 still has the old docs to fall back on.
 """
 function _sc_rediscover_command!(m::RessacApp)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     if sched === nothing
         _push_app_log!(m,
             "[ERROR] :sc-rediscover demande une session SC active — lance d'abord le live")
@@ -771,7 +771,7 @@ function _reload_config_action(m::RessacApp)
 end
 function _safety_toggle(m::RessacApp, mt::RegexMatch)
     on = mt.captures[1] == "on"
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     if sched !== nothing
         send_osc(sched.osc, encode(OSCMessage("/ressac/safety", Any[Int32(on ? 1 : 0)])))
     end
@@ -979,7 +979,7 @@ function _import_wav!(m::RessacApp, src_path::AbstractString,
     register_sample!(SampleEntry(sym, "user-samples", dest_dir, variants,
         Dict{String,Any}("description" => "imported via :import")); update = true)
     # Tell SuperDirt to load the (new or extended) folder.
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched !== nothing && send_osc(sched.osc,
         encode(OSCMessage("/dirt/loadSampleFolder", Any[dest_dir])))
     _push_app_log!(m,

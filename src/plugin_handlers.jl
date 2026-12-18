@@ -114,7 +114,7 @@ roots-only manifests.
 Errors are logged; processing continues with the next root/entry.
 """
 function _handle_samples(plugin_dir, data, plugin_name)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     if sched === nothing
         @error "plugin '$plugin_name' [samples]: no active session — cannot load samples"
         return nothing
@@ -206,7 +206,7 @@ Errors: missing manifested file → `@error`, continue; absent session
 don't stop other files from loading.
 """
 function _handle_synthdefs(plugin_dir, data, plugin_name)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     if sched === nothing
         @error "plugin '$plugin_name' [synthdefs]: no active session"
         return nothing

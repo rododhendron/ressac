@@ -9,7 +9,7 @@
 # hot_threshold = ⌈2·n_reps/3⌉, n_bins = 16, n_reps_best floor 1.25.
 #
 # Load order assumes RessacApp, _push_app_log!,
-# _LIVE_SCHEDULER, _eval_pattern_blocks!, set_cps!, _insert_line_after_cursor!,
+# live_scheduler(), _eval_pattern_blocks!, set_cps!, _insert_line_after_cursor!,
 # _next_free_slot, send_osc/encode/OSCMessage are all in scope by the
 # time this file is included.
 
@@ -77,7 +77,7 @@ which the SC OSCdef converts to a fresh Synth instance. If recording
 is active, also stash the (timestamp, semitone) for later commit.
 """
 function _piano_play!(m::RessacApp, semitone::Int)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && return
     midi = m.piano_octave * 12 + semitone
     freq = 440.0 * 2.0 ^ ((midi - 69) / 12)
@@ -376,7 +376,7 @@ function _detect_tap_period(events::Vector{Float64};
 end
 
 function _tap_commit_auto!(m::RessacApp)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     cps_hint = sched === nothing ? nothing : sched.cps
     analysis = _detect_tap_period(m.tap_events; cps_hint = cps_hint)
     # In both branches we want to: pick a cps from the tap timing,
@@ -456,7 +456,7 @@ function _tap_apply_tempo!(m::RessacApp)
     end
     avg_interval = (m.tap_events[end] - m.tap_events[1]) / (n - 1)
     cps = 1.0 / (4.0 * avg_interval)   # 4 taps per cycle convention
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && (_push_app_log!(m, "[WARN] tap-tempo : pas de session live"); return)
     set_cps!(sched, cps)
     bpm = cps * 4 * 60

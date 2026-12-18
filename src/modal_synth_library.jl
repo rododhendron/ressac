@@ -101,7 +101,7 @@ audition library entries before deciding to instantiate one.
 function _preview_synth_from_library!(m::RessacApp)
     entry = _synthlib_cur(m)
     entry === nothing && return
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && return
     if entry.mode === :dsl
         try
@@ -203,7 +203,7 @@ function _add_synth_from_library!(m::RessacApp, name::AbstractString)
         return false
     end
     path, final_name = _write_library_synth(entry)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     if sched === nothing
         _push_app_log!(m, "[WARN] :add — pas de session audio, $final_name est écrit mais pas chargé")
         return false

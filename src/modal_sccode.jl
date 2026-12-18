@@ -181,7 +181,7 @@ function _sccode_act!(m::RessacApp, f)
 end
 
 function _preview_sccode_by_entry!(m::RessacApp, entry::_SccodeEntry)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && return
     _background!(() -> _sccode_fetch_source(entry.id)) do src, err
         if err !== nothing

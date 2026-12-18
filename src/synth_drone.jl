@@ -74,7 +74,7 @@ function drone_params(eff::NamedTuple)
 end
 
 function _drone_send(address::AbstractString, args::Vector{Any})
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && return false
     send_osc(sched.osc, encode(OSCMessage(address, args)))
     return true
@@ -164,13 +164,15 @@ end
 _drone_flag(cm::AbstractDict) = (v = get(cm, :drone, nothing); v isa Real && v != 0)
 
 """
-    _drone_mirror!(slot, msg)
+    _drone_mirror!(slot, msg, params_of)
 
 Reflète un `/ressac/drone/set` émis pour `slot` dans le registre : crée le
-drone (origine `:slot`, défauts du synth enregistré) ou met ses valeurs à
-jour. Appelé par le scheduler juste avant l'envoi.
+drone (origine `:slot`, défauts du synth donnés par `params_of(synth)`, un
+`Dict` nom => valeur) ou met ses valeurs à jour. Appelé juste avant l'envoi
+par l'observateur que branche plugin_routing.jl, qui connaît les défauts
+des synths enregistrés.
 """
-function _drone_mirror!(slot::Symbol, msg::OSCMessage)
+function _drone_mirror!(slot::Symbol, msg::OSCMessage, params_of)
     def = Symbol(msg.args[2])
     synth = Symbol(replace(String(def), r"_drone$" => ""))
     pairs = Pair{Symbol,Float64}[]
@@ -183,7 +185,7 @@ function _drone_mirror!(slot::Symbol, msg::OSCMessage)
         if i === nothing
             names = Symbol[k for (k, _) in pairs]
             defaults = Dict{Symbol,Float64}()
-            for (k, v) in _user_synth_params(synth)
+            for (k, v) in params_of(synth)
                 v isa Real || continue
                 defaults[Symbol(k)] = Float64(v)
                 Symbol(k) in names || push!(names, Symbol(k))
@@ -224,3 +226,7 @@ function _drone_slots_release!()
     end
     return nothing
 end
+
+# Un slot qui change de pattern, se tait ou est coupé relâche son drone ;
+# `nothing` (hush) les relâche tous.
+on_slot_release!(:drone, slot -> slot === nothing ? _drone_slots_release!() : _drone_slot_release!(slot))

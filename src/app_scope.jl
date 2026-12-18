@@ -3,6 +3,27 @@
 # rendu des 12 vues (amp, wave, spectrum, xy, spectrogram, peak, pitch,
 # onset, hist, corr, reservoir, reservoir-graph).
 
+# ── État de vue du scope ──────────────────────────────────────────────
+# Ces valeurs ne concernent que le dessin : elles vivaient dans io_scope.jl
+# (couche io) et sont ici, côté UI (plan d'architecture, étape A2).
+
+# Force-directed positions for the reservoir-graph view, cached on
+# scope-mode switch. Tuple{Float64,Float64} in unit-square coords; the
+# renderer scales to area.width × area.height.
+const _APP_GRAPH_LAYOUT = Ref{Vector{Tuple{Float64,Float64}}}(Tuple{Float64,Float64}[])
+
+# Currently-attached reservoir for the `:reservoir` scope. Set by
+# `:scope reservoir <varname>` which resolves the name in `Main` and
+# turns on history recording. `nothing` when no reservoir is bound.
+const _APP_SCOPE_RESERVOIR = Ref{Any}(nothing)
+const _APP_SCOPE_RESERVOIR_NAME = Ref{Symbol}(:none)
+# Wall-clock seconds of reservoir history that fit across the scope
+# width. Part of the singleton scope state (one attached reservoir →
+# one span), so it lives with its siblings rather than on
+# RessacApp — that lets the workspace ScopePane render without an app
+# handle. The +/- keys adjust it; the status line reads it too.
+const _APP_SCOPE_RESERVOIR_SPAN = Ref{Float64}(1.5)
+
 function _scope_cycle_key!(m::RessacApp; dir::Int = +1)
     # Use the shared cycle order so new scope types added in
     # io_scope.jl automatically show up under S without a separate
@@ -75,7 +96,7 @@ function _refresh_scope_reservoir!(m::RessacApp)
 end
 
 function _audio_in_start!(m::RessacApp)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && (_push_app_log!(m, "[ERROR] :audio-in start — pas de session live"); return)
     _ensure_app_scope_listener!()
     code = "if(~ressacAudioInNode.notNil) { ~ressacAudioInNode.free }; " *
@@ -86,7 +107,7 @@ function _audio_in_start!(m::RessacApp)
 end
 
 function _audio_in_stop!(m::RessacApp)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && (_push_app_log!(m, "[ERROR] :audio-in stop — pas de session live"); return)
     code = "if(~ressacAudioInNode.notNil) { ~ressacAudioInNode.free; ~ressacAudioInNode = nil };"
     send_osc(sched.osc, encode(OSCMessage("/dirt/evalSC", Any[code])))
@@ -260,7 +281,7 @@ function _app_render_reservoir(area::TK.Rect, buf::TK.Buffer,
 
     # Time-span view: `span_seconds` of recent wall-clock time fits
     # into the area. Estimate step rate from the live scheduler.
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     cps = sched === nothing ? 0.5 : sched.cps
     steps_per_sec = r.spc * cps
     n_visible_steps = max(1,
@@ -411,7 +432,7 @@ function _app_render_reservoir_graph(area::TK.Rect, buf::TK.Buffer,
     # Snapshot history once — see _app_render_reservoir for the race
     # rationale (scheduler thread writes while we read).
     hist = _safe_history_snapshot(r.history)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     cps = sched === nothing ? 0.5 : sched.cps
     steps_per_sec = r.N == 0 ? 1.0 : r.spc * cps
     n_window = clamp(round(Int, span_seconds * steps_per_sec),

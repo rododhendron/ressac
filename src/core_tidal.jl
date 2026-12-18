@@ -1168,9 +1168,9 @@ substruct(bools) = p -> substruct(bools, p)
 
 # ---------------------------------------------------------------------------
 # secs / msecs — des secondes en cycles, au tempo courant (lu à la requête,
-# donc un changement de cps est suivi).
+# donc un changement de cps est suivi) : celui de la session qui interroge.
 # ---------------------------------------------------------------------------
-_live_cps() = (s = _LIVE_SCHEDULER[]; s === nothing ? 0.5 : s.cps)
+_live_cps() = (c = session_context(); c === nothing ? 0.5 : c.cps)
 
 """
     secs(x) -> Pattern{Float64}

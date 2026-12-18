@@ -340,15 +340,15 @@ slot(n::Integer) = slot(Symbol("d", n))
 slot(name::AbstractString) = slot(Symbol(startswith(String(name), "d") ? String(name) : "d" * String(name)))
 function slot(name::Symbol)
     Pattern{Any}((s::Rational, e::Rational) -> begin
-        sched = _LIVE_SCHEDULER[]
-        sched === nothing && return Event{Any}[]
+        session = session_context()
+        session === nothing && return Event{Any}[]
         # Un slot qui se désigne lui-même, directement ou par un détour
         # (`@d1 … duck(slot(2))`, `@d2 … duck(slot(1))`), tournerait sans
         # fin. La pile des slots en cours de lecture vit dans la tâche :
         # revenir sur un slot déjà ouvert rend le silence.
         open_slots = get!(() -> Symbol[], task_local_storage(), :ressac_open_slots)::Vector{Symbol}
         name in open_slots && return Event{Any}[]
-        p = pattern_get(sched, name)
+        p = session.slot_pattern(name)
         p === nothing && return Event{Any}[]
         push!(open_slots, name)
         try

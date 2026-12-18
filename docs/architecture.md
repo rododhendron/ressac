@@ -79,15 +79,24 @@ demande donc de connaître toute l'app.
 qu'il appelle ou lit, et signale ceux qui sont définis dans une couche plus
 haute.
 
-*État :* 41 dépendances vers le haut, gelées (`layer_violations` dans la
-baseline). Les principales : `io_scheduler.jl` → `synth_drone.jl`,
-`plugin_registry.jl`, `pane_tuning.jl` ; `io_scope.jl` → `app_midi.jl`,
-`synth_audition.jl` ; `live_boot.jl` → 15 fonctions de l'UI et le type `RessacApp` ;
-`synth_dsl.jl` → registres de `plugin_registry.jl` ; et
-`_LIVE_SCHEDULER` (défini dans `live_boot.jl`) lu depuis des couches plus
-basses : `core_tidal.jl`, `mix_helpers.jl`, `synth_drone.jl`,
-`synth_dsl.jl`, `plugin_handlers.jl`, `io_scope.jl`. En tout, 21 fichiers
-le lisent hors de `live_boot.jl` et de `Ressac.jl`.
+*État :* 22 dépendances vers le haut, gelées (`layer_violations` dans la
+baseline) : `live_boot.jl` → 15 fonctions de l'UI et le type `RessacApp`
+(16), `synth_dsl.jl` → registres de `plugin_registry.jl` (6, étape A4).
+Les couches `core` et `io` n'en ont plus depuis l'étape A2 (2026-12-18,
+41 auparavant). Les hooks qui les remplacent :
+
+- le scheduler reçoit un `SchedulerHooks` : un routeur
+  (`set_scheduler_route!`, `event_to_osc` de `plugin_routing.jl`) et des
+  observateurs de tir et de relâche (`on_scheduler_fire!`,
+  `on_slot_release!`, remplis par `synth_drone.jl`, `plugin_routing.jl` et
+  `pane_tuning.jl`) ;
+- l'écoute OSC (`io_scope.jl`) passe `/ressac/midi` et `/ressac/level` à la
+  table `osc_reply_handler!` (`io_osc.jl`), que `app_midi.jl` et
+  `synth_audition.jl` remplissent ;
+- `_LIVE_SCHEDULER` est défini dans `io_scheduler.jl`, lu par
+  `live_scheduler()` et écrit seulement par `live_boot.jl` et la racine ;
+- `secs`, `msecs` et `slot(n)` lisent un `SessionContext` (`core_patterns.jl`)
+  que le scheduler pose pendant qu'il interroge un pattern.
 
 ### R2 — Chaque fichier a une place
 
@@ -116,7 +125,7 @@ partout ; un objet passé en argument dit qui y a accès.
 `IOBuffer`/`Condition`…, y compris construits dans un `let`, et globaux non
 constants ; les verrous ne comptent pas). Limites au § 4.3.
 
-*État :* 188 entrées gelées (`mutable_globals`), dont une partie sont des
+*État :* 189 entrées gelées (`mutable_globals`), dont une partie sont des
 tables constantes en pratique. Décision :
 [`20261218_etat_possede_decision.md`](journal/20261218_etat_possede_decision.md).
 
@@ -286,8 +295,8 @@ qui note la variance d'un job à l'autre).
 |---|---|---|---|---|---|---|
 | FF-INCLUDES | R2 | chaque fichier inclus une fois, pas d'include fantôme | parse de `Ressac.jl` | statique, atomique | CI | **en place** |
 | FF-RANGEMENT | R2 | chaque fichier a une couche | `layers.toml` | statique | CI | **en place** |
-| FF-COUCHES | R1 | noms utilisés venant d'une couche plus haute | parse des fichiers, propriétaire de chaque nom | statique, holiste | CI | **en place**, 41 gelées |
-| FF-GLOBAUX | R3 | conteneurs mutables et globaux non constants | parse | statique | CI | **en place**, 188 gelés |
+| FF-COUCHES | R1 | noms utilisés venant d'une couche plus haute | parse des fichiers, propriétaire de chaque nom | statique, holiste | CI | **en place**, 22 gelées |
+| FF-GLOBAUX | R3 | conteneurs mutables et globaux non constants | parse | statique | CI | **en place**, 189 gelés |
 | FF-TÂCHES | R4 | sites `@async` / `@spawn` / `Task` / `Timer(f, …)`, par fichier | parse | statique | CI | **en place**, 7 fichiers gelés |
 | FF-MODES | R6 | champs de mode de `RessacApp` | `fieldnames` | statique | CI | **en place**, 17 gelés |
 | FF-APP | R7 | nombre de champs de `RessacApp` | `fieldcount` | statique | CI | **en place**, 142 |
@@ -321,13 +330,15 @@ pour les flèches entre modules.
   en redéfinissant un nom dans une seconde couche, **FF-DOUBLONS** gèle
   les noms définis dans deux couches. Un nom local qui porte le même nom
   qu'une fonction d'une autre couche peut donner un faux positif ; les
-  41 entrées actuelles ont été vérifiées une à une le 2026-12-18.
+  41 entrées de départ ont été vérifiées une à une le 2026-12-18.
 - Le parse ne distingue pas les modules : `saw`, `square`, `tri` de
   `SynthDSL` (des UGens) et ceux de `core_*.jl` comptent comme un même nom
   dans deux couches. C'est un faux positif de FF-DOUBLONS, gelé tel quel.
 - **FF-GLOBAUX** ne voit pas une instance de struct mutable ni une table
   littérale `const X = [a, b]`, et compte une table `Dict` constante comme
   un global mutable (c'en est un : rien ne l'empêche d'être modifiée).
+  Exemple : `DEFAULT_SCHEDULER_HOOKS` (`io_scheduler.jl`, étape A2) n'y
+  figure pas.
 - **FF-TÂCHES** et **FF-MAIN** comptent par fichier : un site déplacé d'une
   fonction à l'autre du même fichier ne se voit pas.
 - **FF-MAIN** ne voit pas l'évaluation dans `SynthDSL` : 8 sites

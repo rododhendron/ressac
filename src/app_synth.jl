@@ -118,7 +118,7 @@ Reload the synth source on the SC side and fire a preview note via
 is registered before the play fires.
 """
 function _test_current_synth!(m::RessacApp; raw::Bool = false)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && return
     tab = _current_sound(m)
     tab === nothing && return
@@ -145,7 +145,7 @@ nom), en entier. Le @synth compile en SC et envoie lui-même à
 """
 function _audition_synth_text!(m::RessacApp, tab::Sound, src::AbstractString;
                                what::AbstractString = "T — test de")
-    _LIVE_SCHEDULER[] === nothing && return false
+    live_scheduler() === nothing && return false
     if _is_raw_synthdef(src)
         _push_app_log!(m, "[INFO] ce texte est du SuperCollider : un son s'écrit en DSL (@synth …)")
         return false

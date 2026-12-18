@@ -22,7 +22,7 @@ _phase_at(sched::Scheduler, t::Float64 = time()) =
 pas un `@dN` (une définition) s'évalue comme avec `e`.
 """
 function _eval_current_line_now!(m::RessacApp)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && return _eval_current_line!(m)
     phase = _phase_at(sched)
     _eval_current_line!(m; phase = (phase, Float64(phase)))
@@ -55,7 +55,7 @@ s'ouvre. Le temps court depuis cet instant.
 """
 function _loop_open!(m::RessacApp)
     ed = _patterns_editor(m)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     (ed === nothing || sched === nothing) && (_push_app_log!(m, "[WARN] boucle — pas de session audio"); return)
     row = ed.cursor_row
     block = nothing
@@ -100,7 +100,7 @@ function _loop_hit!(m::RessacApp)
     rec = m.loop
     rec === nothing && return
     push!(rec.hits, _LOOP_CLOCK[]())
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && return
     v = rec.values[mod1(length(rec.hits), length(rec.values))]
     try
@@ -131,7 +131,7 @@ function _loop_close!(m::RessacApp)
     rec === nothing && return
     m.loop = nothing
     ed = _patterns_editor(m)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     (ed === nothing || sched === nothing) && return
     isempty(rec.hits) && (_push_app_log!(m, "[INFO] boucle fermée sans frappe — rien n'est écrit"); return)
     t_close = _LOOP_CLOCK[]()

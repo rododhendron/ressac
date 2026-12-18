@@ -30,7 +30,7 @@ coupées.
 |---|---|---|---|
 | A0 | CI verte, fitness functions en place | CI verte sur 1.10 et `1` ; `test_architecture.jl` dans la suite | fait (2026-12-18) |
 | A1 | Tests de frontière | 9 tests listés plus bas, verts ; FF-RELOAD et FF-SANDBOX écrites | fait (2026-12-18), voir le bilan plus bas |
-| A2 | Le chemin chaud ne remonte plus | FF-COUCHES : 0 entrée depuis `io_*.jl` ; cycle scheduler ↔ drones coupé | moyenne |
+| A2 | Le chemin chaud ne remonte plus | FF-COUCHES : 0 entrée depuis `io_*.jl` ; cycle scheduler ↔ drones coupé | fait (2026-12-18), voir le bilan plus bas |
 | A3 | L'état du scope et les fils | FF-TÂCHES sans `app_transport.jl` ni `pane_synthdoc.jl`, `Timer` justifiés ; plus aucune écriture sans verrou depuis le listener | petite |
 | A4 | `SynthDSL` sans paramètres cachés | FF-COUCHES : 0 entrée depuis `synth_*.jl` ; `_AUDITION_ARGS`, `_DRONE_CAPTURE`, `_INSTALLING_SYNTH` sortent de FF-GLOBAUX | moyenne |
 | A5 | Un seul mode | FF-MODES : `mode` + l'overlay | grande |
@@ -123,6 +123,40 @@ et `decode_packet(bytes)` (ouvrir un bundle OSC). Le test 6 est
 - `secs` / `msecs` (`core_tidal.jl`) et `slot(n)` (`mix_helpers.jl`)
   reçoivent le tempo et le scheduler par contexte au lieu de lire le
   global.
+
+**Bilan au 2026-12-18.** FF-COUCHES passe de 41 à 22 entrées ; `core` et
+`io` n'en ont plus aucune. Ce qui a été fait, et où ça s'écarte du plan :
+
+- **Routeur** : `event_to_osc` et ses aides (`_DIRT_FX_KEYS`, hauteur et
+  durée des synths utilisateur, `_is_user_synth`) quittent
+  `io_scheduler.jl` pour `plugin_routing.jl` (couche plugin). Le
+  scheduler reçoit un `SchedulerHooks` (routeur et observateurs), par
+  défaut `DEFAULT_SCHEDULER_HOOKS`. Écart : le routeur n'est pas construit
+  par la racine mais branché par `plugin_routing.jl` au chargement
+  (`set_scheduler_route!(event_to_osc)`) ; la racine n'a pas de logique.
+  Il garde la signature `route(ev; cps) -> OSCMessage` d'`event_to_osc`,
+  et non `(adresse, args)`, pour que l'`event_to_osc` public ne change pas.
+- **Observateurs** : `on_scheduler_fire!` (miroir des drones, notes de
+  l'accordeur) et `on_slot_release!` (drones). `_drone_mirror!` reçoit
+  les défauts du synth par argument : `synth_drone.jl` ne passe plus par
+  le registre. Les tests de drones passent par les observateurs.
+- **Scope** : `/ressac/midi` et `/ressac/level` passent par la table de
+  `osc_reply_handler!`, déplacée dans `io_osc.jl` (inclus avant les
+  fichiers qui s'y inscrivent). L'état de vue (`_APP_GRAPH_LAYOUT`,
+  `_APP_SCOPE_RESERVOIR*`) est dans `app_scope.jl`.
+- **`_LIVE_SCHEDULER`** est défini dans `io_scheduler.jl` et lu par
+  `live_scheduler()` (50 sites de `src/`). Les plugins et les tests qui
+  l'écrivent gardent le nom.
+- **`secs`, `msecs`, `slot(n)`** lisent `session_context()` : le scheduler
+  pose un `SessionContext` (son tempo, ses slots) pendant qu'il interroge
+  un pattern ; hors de sa boucle, la session en cours. Changement voulu :
+  un scheduler qui n'est pas celui de la session (tests, rendu hors
+  ligne) donne désormais son propre tempo à `secs` (test 10b).
+- Un global de plus pour FF-GLOBAUX (`_SESSION_FALLBACK`, 189), et
+  `DEFAULT_SCHEDULER_HOOKS`, que la mesure ne voit pas (§ 4.3 de
+  `docs/architecture.md`).
+- Tests de frontière 10 et 10b : le scheduler seul, avec un routeur et des
+  observateurs de test.
 
 ## A3 — L'état du scope et les fils
 

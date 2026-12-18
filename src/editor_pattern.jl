@@ -10,7 +10,7 @@
 #
 # All of these operate on _active_editor(m) + m.scheduler.patterns.
 # Everything they reference — RessacApp, _char_split, _push_app_log!,
-# _LIVE_SCHEDULER — is in scope by the time Ressac.jl includes this file.
+# live_scheduler() — is in scope by the time Ressac.jl includes this file.
 
 # ---------------------------------------------------------------------
 # Playhead — highlights the active token in active patterns

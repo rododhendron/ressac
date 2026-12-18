@@ -36,14 +36,14 @@ include("editor_fuzzy.jl")       # _fuzzy_score, _fuzzy_rank (complétion)
 include("keymap.jl")             # registre de bindings (pur) — barre, aide, which-key
 
 # ─── Live session lifecycle ───────────────────────────────────────
-include("live_boot.jl")          # _LIVE_SCHEDULER, start_live!, live()
+include("live_boot.jl")          # start_live!, live() (écrit _LIVE_SCHEDULER)
 include("live_api.jl")           # @d1..@d64 macros, _route_to_slot!
 
 # ─── Plugin registry + state flag ─────────────────────────────────
 include("plugin_registry.jl")    # _SAMPLE/INSTRUMENT/SYNTH_REGISTRY,
                                  # _SYNTH_ALIASES, _INSTALLING_SYNTH
 
-# ─── Synth DSL submodule (uses _LIVE_SCHEDULER + registry helpers) ─
+# ─── Synth DSL submodule (uses live_scheduler() + registry helpers) ─
 include("synth_dsl.jl")          # SynthDSL: @synth, Sig, every ugen wrapper
 include("synth_library.jl")      # _SYNTH_LIBRARY entries (uses SynthDSL)
 include("synth_drone.jl")        # drones : registre + OSC start/set/stop
@@ -178,6 +178,7 @@ include("app_modul.jl")          # gm : le mode MODUL, les réglettes sous les d
 # ─── Plugin section handlers (last — uses SynthDSL.@synth via
 #     Base.include for .jl orphan auto-discovery) ─────────────────
 include("plugin_handlers.jl")
+include("plugin_routing.jl")       # event_to_osc : le routeur branché sur le scheduler
 
 export Event, Pattern, query
 export pure, silence, fast, slow, density, rev, every, gate, geom
