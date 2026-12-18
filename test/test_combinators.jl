@@ -324,14 +324,22 @@ using Ressac
 
     @testset "tous les signaux vivent dans [0, 1] ; range_pat les envoie sur [lo, hi]" begin
         at(sig, t) = Ressac._value_at(sig, Ressac._to_rat(t))
-        for sig in (sine(), cosine(), tri(), saw(), square(), rand_pat(), perlin())
-            vs = [at(sig, k / 64) for k in 0:255]
+        # Une forme d'onde balaie [0, 1] à chaque cycle : 4 cycles suffisent.
+        # Un signal aléatoire ne promet rien sur 4 cycles — perlin n'y a que
+        # 5 nœuds, tirés par `hash`, dont les valeurs changent avec la version
+        # de Julia (1.13). On le lit sur 256 cycles, nœuds compris : ne pas dépasser
+        # 0.8 ou ne pas descendre sous 0.2 y a une probabilité ≤ 2 · 0.8^256 ≈ 3e-25.
+        onde = [k / 64 for k in 0:255]
+        hasard = [k / 4 for k in 0:1023]
+        for (sig, ts) in ((sine(), onde), (cosine(), onde), (tri(), onde), (saw(), onde),
+                          (square(), onde), (rand_pat(), hasard), (perlin(), hasard))
+            vs = [at(sig, t) for t in ts]
             @test all(v -> 0.0 <= v <= 1.0, vs)
             @test maximum(vs) > 0.8 && minimum(vs) < 0.2
-            band = [at(sig |> range_pat(200, 4000), k / 64) for k in 0:255]
+            band = [at(sig |> range_pat(200, 4000), t) for t in ts]
             @test all(v -> 200 <= v <= 4000, band)
             @test maximum(band) > 3000 && minimum(band) < 1000
-            xband = [at(sig |> rangex(200, 8000), k / 64) for k in 0:255]
+            xband = [at(sig |> rangex(200, 8000), t) for t in ts]
             @test all(v -> 200 - 1e-6 <= v <= 8000 + 1e-6, xband)
         end
         # Les bornes tombent où on les attend.

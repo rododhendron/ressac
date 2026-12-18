@@ -189,11 +189,22 @@ function replace_synth_block(text::AbstractString, block::AbstractString)
     m = match(r"(?m)^[ \t]*@synth\b", s)
     m === nothing && return s
     from = m.offset
-    # `Meta.parse(s, pos)` rend l'expression ET la position juste après :
-    # exactement l'étendue du bloc, commentaires suivants exclus.
+    # `Meta.parse(s, pos)` rend l'expression et la position où il s'est
+    # arrêté — mais ce qu'il avale après le bloc dépend de Julia : la fin de
+    # la ligne (JuliaSyntax ≥ 1.0, Julia ≥ 1.12), ou aussi les lignes vides
+    # et les commentaires qui suivent (Julia 1.10, 1.11), qui partiraient
+    # avec le bloc.
     ex, nextpos = try Meta.parse(s, from) catch; return s end
     (ex isa Expr && ex.head === :macrocall) || return s
+    # Le bloc finit à la première fin de ligne où le texte depuis `from` se
+    # lit en entier : commentaires suivants exclus, quelle que soit la version.
     stop = prevind(s, nextpos)
+    nl = findnext('\n', s, from)
+    while nl !== nothing && nl < nextpos
+        p = Meta.parse(s[from:prevind(s, nl)]; raise = false)
+        (p isa Expr && p.head in (:incomplete, :error)) || (stop = prevind(s, nl); break)
+        nl = findnext('\n', s, nextind(s, nl))
+    end
     while stop >= from && isspace(s[stop]); stop = prevind(s, stop); end
     return s[1:prevind(s, from)] * rstrip(block) * s[nextind(s, stop):end]
 end
