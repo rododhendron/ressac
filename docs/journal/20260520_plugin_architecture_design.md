@@ -1,5 +1,7 @@
 # Plugin architecture — Design
 
+> **Statut au 2026-12-18 :** en vigueur pour le contrat `plugin.toml`, les sections et leurs handlers ; le fichier `src/plugins.jl` qu'il cite n'existe plus (aujourd'hui `plugin_registry.jl` et `plugin_handlers.jl`) ; `hooks.jl` y est un exemple de fichier de plugin, pas un fichier de `src/`. Complété par `20261218_plugins_bac_a_sable_decision.md`. Index des décisions en vigueur : `docs/architecture.md` § 5.
+
 > First of six sub-projects under the "sound design / sound library" track.
 > Defines the extensible plugin foundation that the other five sub-projects
 > (sample banks, SynthDef bundles, instrument presets, live recording,

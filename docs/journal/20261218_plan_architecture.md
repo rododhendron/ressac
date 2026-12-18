@@ -1,0 +1,188 @@
+# Plan : amener le code aux règles d'architecture — 18 décembre 2026
+
+Ce plan suit l'audit du 2026-12-18 et met en œuvre les décisions du même
+jour (`*_decision.md`). La cible et les règles sont dans
+`docs/architecture.md` ; ici, l'ordre des chantiers et ce qui prouve que
+chacun est fini.
+
+## Les règles du chantier
+
+Elles reprennent celles de l'écran unique (`20261117_ecran_unique_plan.md`) :
+
+- **L'app reste jouable à chaque commit.** Pas de branche qui casse tout
+  pendant trois semaines.
+- **Un chantier = un groupe d'entrées de la baseline qui disparaît.** Le
+  critère de fin est une fitness function, pas une impression.
+- **On déplace avant de réécrire** (méthode de `CONTRIBUTING.md`, « Larger
+  refactors ») : extraire, inclure au même endroit, tests verts, commit.
+- **Les tests de frontière d'abord** (A1) : ce sont eux qui disent qu'un
+  refactor n'a rien changé.
+
+## Ordre et raisons
+
+*Analyse :* l'ordre suit le risque. D'abord le filet, puis le chemin chaud
+(c'est là qu'un bug coupe le son), puis l'état partagé entre threads
+(bugs réels déjà vus), puis la forme de l'app, puis les frontières de
+modules, qui ne sont possibles qu'une fois les flèches vers le haut
+coupées.
+
+| Étape | Sujet | Critère de fin (fitness function) | Taille |
+|---|---|---|---|
+| A0 | CI verte, fitness functions en place | CI verte sur 1.10 et `1` ; `test_architecture.jl` dans la suite | en cours |
+| A1 | Tests de frontière | 9 tests listés plus bas, verts ; FF-RELOAD et FF-SANDBOX écrites | moyenne |
+| A2 | Le chemin chaud ne remonte plus | FF-COUCHES : 0 entrée depuis `io_*.jl` ; cycle scheduler ↔ drones coupé | moyenne |
+| A3 | L'état du scope et les fils | FF-TÂCHES sans `app_transport.jl` ni `pane_synthdoc.jl`, `Timer` justifiés ; plus aucune écriture sans verrou depuis le listener | petite |
+| A4 | `SynthDSL` sans paramètres cachés | FF-COUCHES : 0 entrée depuis `synth_*.jl` ; `_AUDITION_ARGS`, `_DRONE_CAPTURE`, `_INSTALLING_SYNTH` sortent de FF-GLOBAUX | moyenne |
+| A5 | Un seul mode | FF-MODES : `mode` + l'overlay | grande |
+| A6 | `RessacApp` en parties | FF-APP : objectif ≤ 60 champs | grande |
+| A7 | `tick!` puis `view` | FF-VUE écrite et verte | moyenne |
+| A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte sur 1.10 | moyenne |
+| A9 | Le joueur dans un bac à sable | FF-MAIN vide | moyenne |
+| A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | grande |
+| A11 | Fitness functions dynamiques | FF-ALLOC en CI, FF-GIGUE et FF-RENDU en nightly | moyenne |
+
+A2, A3 et A4 sont indépendantes entre elles une fois A1 faite. A5 et A6
+se font ensemble, mode par mode. A10 demande A2, A4, A8 et A9.
+
+## A0 — Le filet
+
+- Faire passer les 4 tests en échec de la CI (traité dans un autre fil le
+  2026-12-18 : clavier, duplication du génome, amplitude de `perlin`,
+  alias de Chaos/Reservoir sous 1.10).
+- `test/test_architecture.jl` entre dans `runtests.jl` : fait avec ce plan.
+
+## A1 — Les tests de frontière
+
+Ils n'utilisent que l'API publique, et protègent tout ce qui suit.
+
+1. **Texte → OSC (golden).** Un corpus de lignes `@dN …` ; avancer d'un
+   cycle avec un `MockOSCClient` ; décoder les messages ; comparer à un
+   fichier de référence. Demande une couture publique déterministe, par
+   exemple `render_osc(p, t0, t1; cps)` construite sur `query` et
+   `event_to_osc`, à la place de `Ressac._step!`.
+2. **Instrument → OSC.** Un instrument d'un plugin de test produit ses
+   paramètres dans l'ordre du TOML, `s` en premier.
+3. **Alias → OSC.** `register_synth_alias!` puis le message porte le vrai
+   nom.
+4. **Plugin → registres.** `discover_plugins` puis `load_plugin` sur des
+   fixtures : `list_synths`, `instrument_info`, `sample_info`,
+   `list_scales`, la fiche.
+5. **Rechargement idempotent (FF-RELOAD).** Charger deux fois : registres
+   identiques, aucun avertissement, modules et alias identiques. Ce test
+   aurait trouvé le bug de Chaos sous 1.10 de façon déterministe. Plus un
+   cycle `restart_live!`.
+6. **Isolation des plugins `[julia]`.** Deux plugins qui définissent la
+   même fonction ne s'écrasent pas. Échoue aujourd'hui : c'est la
+   spécification de A8 (marqué `@test_broken` jusque-là).
+7. **Touches → état visible.** Taper `i`, `@d1 "bd sn"`, `Échap`, `e` ;
+   vérifier que `:d1` joue ; rendre une frame sur le `TestBackend` et lire
+   l'écran.
+8. **Cascade.** `x = 1` puis `@d1 … gain(x)` ; changer `x` et évaluer :
+   `d1` est réévalué.
+9. **Erreur du joueur (FF-SANDBOX).** Un pattern qui lève sur un slot :
+   les autres slots jouent toutes leurs fenêtres (pas de tick perdu).
+
+## A2 — Le chemin chaud ne remonte plus
+
+- Un accesseur `live_scheduler()` remplace `_LIVE_SCHEDULER[]` (lu dans
+  21 fichiers hors de `live_boot.jl`, qui le définit, et de `Ressac.jl`,
+  qui l'écrit ; `live_api.jl` passe déjà par `_check_live()`), sans
+  changer le comportement.
+- Le scheduler reçoit un **routeur** (`route(ev) -> (adresse, args)`) à sa
+  création, au lieu d'appeler `synth_info`, `instrument_info`,
+  `resolve_synth_name` et `_osc_value` ; le routeur par défaut est
+  construit par la racine avec les registres. Le littéral `"user-synths"`
+  du routage part dans ce routeur.
+- Des observateurs `on_fire` et `on_slot_release` remplacent
+  `push_played_note!` et `_drone_*` ; `_user_synth_params` quitte
+  `io_scheduler.jl` (cycle coupé).
+- `io_scope.jl` traite `/ressac/midi` et `/ressac/level` par deux
+  branches écrites en dur (`src/io_scope.jl:316-320`) ; elles passent par
+  la table `_OSC_AD_HOC_HANDLERS` et son enregistreur
+  `osc_reply_handler!`, qui existent déjà ; l'état de vue qu'il porte
+  (`_APP_GRAPH_LAYOUT`, `_APP_SCOPE_RESERVOIR*`) part dans l'UI.
+- `secs` / `msecs` (`core_tidal.jl`) et `slot(n)` (`mix_helpers.jl`)
+  reçoivent le tempo et le scheduler par contexte au lieu de lire le
+  global.
+
+## A3 — L'état du scope et les fils
+
+- Un `ScopeState` (io) porte les données du scope, des orbits et de
+  l'entrée audio ; le listener remplace des valeurs entières, le rendu lit
+  un instantané. Les écarts visés : les `_APP_ORBIT_*` écrits case par
+  case, l'`empty!` sur un vecteur déjà publié (`io_scope.jl:252`), et
+  `_APP_SCOPE_TYPE` écrit depuis l'UI par `_app_scope_set!`.
+  (`_APP_SCOPE_DATA`, remplacé en entier, est déjà conforme.)
+- Le listener s'arrête avec `stop_live!` (il n'est jamais arrêté
+  aujourd'hui).
+- Le `@async` de `_export_current_synth!` (`app_transport.jl`, qui écrit
+  aussi le journal depuis sa tâche) passe par `_background!`.
+- Les deux `Timer` à rappel (`nrt_analysis.jl`, `session_keyboard.jl`)
+  sont relus : ce qu'ils touchent, et depuis quel fil.
+- `pane_synthdoc.jl` lit `p.impacts` sous son verrou ; `_GA_SLOT_LEVEL`
+  idem.
+
+## A4 — `SynthDSL` sans paramètres cachés
+
+- `play_synth` reçoit sa sortie OSC (sur le modèle de
+  `synth_audition.jl`, qui la reçoit déjà) et ses options en arguments ;
+  les trois `Ref` de `plugin_registry.jl` disparaissent, et avec elles les
+  sauvegardes/restaurations à la main de six appelants (`app_drone.jl`,
+  `app_explore_slot.jl`, `app_sound.jl`, `app_synth.jl`, `atelier.jl`,
+  `plugin_handlers.jl`).
+- L'enregistrement d'un son compilé passe par un callback fourni par la
+  couche plugin.
+- Au passage, l'idiome `send_osc(osc, encode(OSCMessage(…)))`, recopié
+  environ 26 fois dans `src/`, passe par une seule fonction : il existe
+  déjà deux aides locales (`_send`, `_drone_send`) à unifier.
+
+## A5 et A6 — Un seul mode, `RessacApp` en parties
+
+Mode par mode, dans l'ordre de `20261218_mode_unique_decision.md` : pause,
+piano et tap (avec `PianoState` / `TapState`), loop et MODUL, les
+`pending_*`, puis les modales (37 champs, un état par modale). Chaque
+étape fait baisser FF-MODES et FF-APP.
+
+## A7 — `tick!` puis `view`
+
+Déplacer de `TK.view` vers `tick!` : le vidage des files, `m.tick += 1`,
+les `*_tick!`, `_sc_ping!`, `_patterns_preview_stop!`. Les zones
+cliquables deviennent une valeur rendue par le rendu. Écrire FF-VUE :
+rendre une frame ne change pas l'app (hors caches listés).
+
+## A8 et A9 — Plugins et joueur hors de `Main`
+
+Suivre `20261218_plugins_bac_a_sable_decision.md`. Avant de basculer le
+joueur dans un module de session, relire `sessions/` et les exemples du
+wiki pour les noms qu'ils prennent dans `Main`. A9 traite aussi les 8
+sites qui évaluent le code `@synth` du joueur dans `SynthDSL`
+(`Core.eval(SynthDSL, …)`, `include_string(SynthDSL, …)`), que FF-MAIN
+ne mesure pas encore : y ajouter une mesure avant de les déplacer.
+
+## A10 — Les sous-modules
+
+Une couche par sous-module, de bas en haut (`Core` d'abord, qui n'a plus
+de dépendance après A2). Puis brancher Aqua.jl (`test_all`, en documentant
+chaque vérification désactivée) et ExplicitImports.jl
+(`check_no_implicit_imports`, `check_all_qualified_accesses_are_public`
+sur Julia ≥ 1.11).
+
+## A11 — Les fitness functions dynamiques
+
+- **FF-ALLOC** : `@allocated` d'un tick après chauffe = 0, puis
+  AllocCheck.jl sur le point d'entrée du tick.
+- **FF-GIGUE** : un harnais sans terminal ni audio, 10⁵ ticks, retard sur
+  l'échéance ; budget exprimé en fraction de la période du tick (p99 et
+  max). En nightly, sur une machine stable si possible.
+- **FF-RENDU** : une frame 120×40 dans un `IOBuffer`, suivie par
+  BenchmarkTools / AirspeedVelocity ; informatif sur les PR, bloquant en
+  nightly.
+- **FF-JET** : `@test_opt` sur le tick, sur le job Julia `1` seulement.
+
+## Ce que ce plan ne fait pas
+
+- Pas de réécriture du moteur de patterns : `core_*` est déjà la partie
+  la plus saine (aucune dépendance vers le haut sauf deux lectures du
+  scheduler).
+- Pas de changement visible pour le joueur, sauf A9 (le bac à sable), qui
+  sera annoncé dans le wiki.

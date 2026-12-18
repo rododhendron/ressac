@@ -1,5 +1,7 @@
 # Sample bank plugins — Design
 
+> **Statut au 2026-12-18 :** en vigueur (`[samples]`, `plugin_handlers.jl`). Index des décisions en vigueur : `docs/architecture.md` § 5.
+
 > Second of six sub-projects under the "sound design / sound library" track.
 > Builds on the plugin architecture (sub-project 1) to turn `[samples]` from
 > a "load these folders into SuperDirt" stub into a curatable bank format:

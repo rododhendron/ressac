@@ -1,5 +1,7 @@
 # Instrument presets + synth listing + `:guide` — Design
 
+> **Statut au 2026-12-18 :** en vigueur (`[instruments]`, `_INSTRUMENT_REGISTRY`). Index des décisions en vigueur : `docs/architecture.md` § 5.
+
 > Sub-project 4. Adds the **instrument preset** abstraction (a named bundle
 > of sample/synth + canned OSC params, expanded at fire-time via the same
 > dispatch path as plain samples), folds in **synth listing/metadata** from

@@ -1,5 +1,7 @@
 # Sub-project 10 — Split-pane UI integration (atomic swap)
 
+> **Statut au 2026-12-18 :** en vigueur en partie : tout le rendu passe par `WorkspaceManager` et le mode pane `C-w` existe ; les workspaces `Ctrl-N` et la bande `_render_workspace_strip!` ont été remplacés depuis. Index des décisions en vigueur : `docs/architecture.md` § 5.
+
 Status: approved 2026-05-30.
 
 ## Goal

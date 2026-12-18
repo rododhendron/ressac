@@ -1,5 +1,7 @@
 # Sous-projet — Explorateur de synths par algorithme génétique interactif (IGA)
 
+> **Statut au 2026-12-18 :** en vigueur (`ga_engine.jl`, `pane_synth_explorer.jl`, `app_explore_slot.jl`). Index des décisions en vigueur : `docs/architecture.md` § 5.
+
 **Date :** 2026-06-02
 **Statut :** design validé, prêt pour le plan d'implémentation
 

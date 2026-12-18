@@ -1,5 +1,7 @@
 # Sub-project 5 — DSL extensions: pipeline effects + pattern overrides
 
+> **Statut au 2026-12-18 :** en vigueur pour la sémantique de `|>` ; les noms de fichiers sont périmés (aujourd'hui `core_controls.jl`). Index des décisions en vigueur : `docs/architecture.md` § 5.
+
 Status: approved 2026-05-22.
 
 ## Goal

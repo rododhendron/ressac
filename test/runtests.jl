@@ -12,6 +12,7 @@ end
         @test isdefined(@__MODULE__, :Ressac)
     end
 
+    _isolated_include("test_architecture.jl")
     _isolated_include("test_core.jl")
     _isolated_include("test_combinators.jl")
     _isolated_include("test_held.jl")

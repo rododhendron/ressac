@@ -1,0 +1,44 @@
+# Les couches de Ressac, de la plus basse à la plus haute.
+# Normatif : docs/architecture.md § 2. Un fichier ne dépend que de sa couche
+# et des couches plus basses (fitness function FF-COUCHES).
+#
+# Chaque fichier de src/ (sauf la racine Ressac.jl) est rangé par la PREMIÈRE
+# règle qui correspond ; un fichier qu'aucune règle ne range fait échouer
+# FF-RANGEMENT : le ranger ici, explicitement.
+
+order = ["base", "core", "io", "synth", "plugin", "live", "ui"]
+
+# base : où Ressac écrit sur le disque.
+[[rule]]
+pattern = '^paths\.jl$'
+layer = "base"
+
+# core : le domaine pur — patterns, mini-notation, combinateurs, gammes.
+[[rule]]
+pattern = '^(core_.*|mix_helpers)\.jl$'
+layer = "core"
+
+# io : OSC, scheduler temps réel, écoute des retours de SuperCollider.
+[[rule]]
+pattern = '^io_.*\.jl$'
+layer = "io"
+
+# synth : DSL de synthèse, parseur SC, génome, algorithme génétique, NRT.
+[[rule]]
+pattern = '^(synth_(dsl|library|drone|audition|explainer|roles)|sc_.*|genome(_(validity|render|prune|archetypes|operators|moves|edit))?|ga_.*|nrt_analysis)\.jl$'
+layer = "synth"
+
+# plugin : chargement des plugins et registres qu'ils remplissent.
+[[rule]]
+pattern = '^(plugin_.*|extension_registry)\.jl$'
+layer = "plugin"
+
+# live : la session de jeu — démarrage, @dN, liens de modulation.
+[[rule]]
+pattern = '^(live_.*|mod_links)\.jl$'
+layer = "live"
+
+# ui : l'application et tout ce qui se dessine ou se tape.
+[[rule]]
+pattern = '^(app_.*|pane_.*|modal_.*|editor_.*|workspace_.*|content_.*|tk_.*|slot_.*|session_.*|atelier.*|pixel_.*|row_layout|ui_style|command_line|keymap|snippet_panes|usage|pattern_library|pattern_evolve|audio_outputs|synth_format|genome_graph_view)\.jl$'
+layer = "ui"

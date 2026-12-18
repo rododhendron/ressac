@@ -1,5 +1,7 @@
 # Sub-project 11 — Microtonal + geometric tunings + playground
 
+> **Statut au 2026-12-18 :** en vigueur (`core_tuning.jl`, `pane_tuning.jl`). Index des décisions en vigueur : `docs/architecture.md` § 5.
+
 ## Goal
 
 Make Ressac first-class microtonal: any cents-based pitch, any

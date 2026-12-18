@@ -127,6 +127,27 @@ Décidée le 2026-11-19 sur maquettes. Le système et ce qui reste : `docs/journ
 - [x] V7 — Le menu Espace rangé par intention ; l'explorateur en tuiles sans cadres.
 - [x] V8 — Les fenêtres : champ de recherche et ligne choisie sur leur fond, onglets, mixer sans filets, aperçu d'un motif rangé sur la grille, palette rangée par nature ; la DOC d'un son en vrais onglets.
 
+## Phase 9 — Architecture (règles, fitness functions)
+
+Décidée le 2026-12-18 après l'audit d'architecture. Les règles :
+`docs/architecture.md` ; les décisions : `docs/journal/20261218_*_decision.md` ;
+l'ordre et les critères de fin : `docs/journal/20261218_plan_architecture.md`.
+Une case se coche quand sa fitness function le dit (`test/test_architecture.jl`).
+
+- [x] A0a — Fitness functions statiques en place : 12 mesures, dont 9 cliquets sur une baseline au 2026-12-18 (`test/architecture/`).
+- [ ] A0b — CI verte sur Julia 1.10 et `1`.
+- [ ] A1 — Tests de frontière : texte → OSC, plugin → registres, rechargement idempotent (FF-RELOAD), touches → état visible, cascade, erreur du joueur (FF-SANDBOX).
+- [ ] A2 — Le chemin chaud ne remonte plus : routeur et observateurs injectés dans le scheduler, `live_scheduler()`, cycle scheduler ↔ drones coupé (FF-COUCHES : 0 depuis `io_*`).
+- [ ] A3 — L'état du scope possédé et sous verrou, listener arrêté avec la session, plus d'`@async` hors `_background!` (FF-TÂCHES).
+- [ ] A4 — `SynthDSL` sans paramètres cachés ni dépendance aux registres (FF-COUCHES : 0 depuis `synth_*`).
+- [ ] A5 — Un seul champ de mode (FF-MODES).
+- [ ] A6 — `RessacApp` en parties, ≤ 60 champs (FF-APP).
+- [ ] A7 — `tick!` puis `view` ; FF-VUE.
+- [ ] A8 — Plugins dans leur module, le cœur ne nomme plus de plugin (FF-PLUGIN-NOMMÉ, FF-RELOAD).
+- [ ] A9 — Le code du joueur hors de `Main` (FF-MAIN).
+- [ ] A10 — Sous-modules `Ressac.Core` … `Ressac.UI` ; Aqua.jl et ExplicitImports.jl branchés (FF-COUCHES vide).
+- [ ] A11 — Fitness functions dynamiques : FF-ALLOC en CI, FF-GIGUE et FF-RENDU en nightly.
+
 ## Fonctionnalités (ancien `TODO.txt` et wiki)
 
 - [x] F1 — Le menu Espace hors du code : sa table est dans `plugins/core/leader.toml`, la tienne dans ton dossier de configuration ; `:leader` la montre, `:leader x <texte>` y met une touche, `:leader-rm x` l'en retire. *(Pas d'éditeur en fenêtre : les commandes et le fichier en tiennent lieu.)*

@@ -1,5 +1,7 @@
 # Sub-project 8 — SC UGen doc autodiscover (Stage A)
 
+> **Statut au 2026-12-18 :** en vigueur (plugin `sc-discoverer`, `/ressac/sc-meta-reply`). Index des décisions en vigueur : `docs/architecture.md` § 5.
+
 Status: approved 2026-05-29.
 
 ## Goal
