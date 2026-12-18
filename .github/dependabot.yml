@@ -1,0 +1,11 @@
+# Met à jour les SHA épinglés des actions de .github/workflows/ :
+# une PR par semaine au plus, toutes les actions groupées.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
