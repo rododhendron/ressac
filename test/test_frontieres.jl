@@ -224,7 +224,10 @@ end
         # laisser dans l'image (avant le 2026-12-18, `kick`, `pluck` et
         # `warm_synth` y restaient, en « user-dsl »).
         code = "using Ressac; print(length(list_synths()), \" \", length(list_instruments()), \" \", length(list_samples()))"
-        cmd = `$(Base.julia_cmd()) --project=$(dirname(@__DIR__)) --startup-file=no -e $code`
+        # Le sous-processus reprend le chemin de chargement du parent : sous
+        # Pkg.test, c'est l'environnement de test, où Ressac est installé.
+        cmd = addenv(`$(Base.julia_cmd()) --startup-file=no -e $code`,
+                     "JULIA_LOAD_PATH" => join(Base.load_path(), Sys.iswindows() ? ';' : ':'))
         @test readchomp(cmd) == "0 0 0"
     end
 
