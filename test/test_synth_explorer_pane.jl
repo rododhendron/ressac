@@ -619,7 +619,6 @@ end
         # candidate 3 measured silent, candidate 1 audible
         Ressac._handle_synth_level!(Any[1, 1, 1, 0.4])
         Ressac._handle_synth_level!(Any[1, 1, 3, 0.0])
-        Ressac._GA_SLOT_MEASURED[][3] = true
         id3_before = p.pop.candidates[3].id
         id1_before = p.pop.candidates[1].id
         Ressac.handle_key!(p, Tachikoma.KeyEvent('S'))

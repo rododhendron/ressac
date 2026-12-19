@@ -194,10 +194,7 @@ include(joinpath(@__DIR__, "helpers.jl"))
 
     @testset "peak hold — rises instantly, decays after window" begin
         # Reset the orbit state for orbit 0.
-        Ressac._APP_ORBIT_RMS[]     .= 0
-        Ressac._APP_ORBIT_PEAK[]    .= 0
-        Ressac._APP_ORBIT_RMS_TS[]  .= 0
-        Ressac._APP_ORBIT_PEAK_TS[] .= 0
+        Ressac.reset_orbit_meters!()
         # Inject /ressac/rms 0 0.3 → peak should mirror the level.
         Ressac._handle_orbit_rms!(Any[Int32(0), Int32(0), Int32(0), 0.3f0])
         @test Ressac._orbit_rms(:d1)  ≈ 0.3f0

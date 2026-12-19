@@ -19,9 +19,9 @@ _km_patterns(m::RessacApp) = _km_normal_ed(m) && _focused_role(m) === :patterns
 _km_synth(m::RessacApp)    = _km_normal_ed(m) && _focused_role(m) === :synth
 _km_in_pattern(m::RessacApp) = _km_patterns(m) && _pat_at_cursor(_km_ed(m)) !== nothing
 _km_number(m::RessacApp)   = _km_normal_ed(m) && _has_number_under_cursor(_km_ed(m))
-_km_wave(m::RessacApp)     = _km_normal(m) && _APP_SCOPE_TYPE[] === :wave
+_km_wave(m::RessacApp)     = _km_normal(m) && scope_type() === :wave
 _km_reservoir(m::RessacApp) = _km_normal(m) &&
-    (_APP_SCOPE_TYPE[] === :reservoir || _APP_SCOPE_TYPE[] === Symbol("reservoir-graph"))
+    (scope_type() === :reservoir || scope_type() === Symbol("reservoir-graph"))
 
 # ── :global — partout où l'on n'est pas en train de taper du texte ──
 scope!(:global, "Partout"; layer = :global)

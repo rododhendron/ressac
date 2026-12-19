@@ -10,13 +10,102 @@ const _SCOPE_CYCLE_ORDER = (:off, :amp, :wave, :spectrum,
                             :xy, :goni, :spectrogram, :peak,
                             :pitch, :onset, :hist, :corr,
                             :reservoir, Symbol("reservoir-graph"))
-# Audio-in shared state — fed from the SC `\ressac_audio_in` SynthDef
-# (see plugins/reservoir/audio_in.scd) via /ressac/audio_in packets at
-# ~50 Hz. `_AUDIO_IN_VALUE` is a single mono amplitude (RMS); the
-# values vector is for the optional N-band split.
-const _AUDIO_IN_VALUE  = Ref{Float64}(0.0)
-const _AUDIO_IN_BANDS  = Ref{Vector{Float64}}(Float64[])
-const _AUDIO_IN_TS     = Ref{Float64}(0.0)
+
+# ---------------------------------------------------------------------------
+# ScopeState : ce que l'écoute OSC publie, ce que le rendu lit
+# ---------------------------------------------------------------------------
+# L'écoute tourne sur son propre fil ; le rendu, sur la tâche UI. Chaque
+# morceau d'état est une valeur immuable, remplacée en entier par un champ
+# `@atomic` : le rendu lit un instantané cohérent, jamais une valeur à moitié
+# écrite (docs/architecture.md, R4 ; plan d'architecture, étape A3).
+
+"""
+    ScopeFrame(data, ts)
+
+Une trame d'analyse reçue de SC (amplitude, onde, spectre…) et l'instant de
+sa réception. `data` n'est plus modifié après publication.
+"""
+struct ScopeFrame
+    data::Vector{Float32}
+    ts::Float64
+end
+
+"""
+    OrbitMeters
+
+Les niveaux des 12 orbits SuperDirt (`@d1`…`@d12`, orbit 0 → indice 1) :
+RMS reçu de `/ressac/rms`, crête tenue `_PEAK_HOLD_SEC`, et l'instant de
+chaque valeur.
+"""
+struct OrbitMeters
+    rms::NTuple{12,Float32}
+    rms_ts::NTuple{12,Float64}
+    peak::NTuple{12,Float32}
+    peak_ts::NTuple{12,Float64}
+end
+OrbitMeters() = OrbitMeters(ntuple(_ -> 0.0f0, 12), ntuple(_ -> 0.0, 12),
+                            ntuple(_ -> 0.0f0, 12), ntuple(_ -> 0.0, 12))
+
+"""
+    AudioIn(value, bands, ts)
+
+L'entrée audio, reçue de `/ressac/audio_in` (~50 Hz, SynthDef
+`\\ressac_audio_in` de plugins/reservoir/audio_in.scd) : RMS mono, bandes
+optionnelles, instant.
+"""
+struct AudioIn
+    value::Float64
+    bands::Vector{Float64}
+    ts::Float64
+end
+
+"""
+    ScopeState
+
+Le type de scope choisi, la dernière trame, les mètres des orbits et
+l'entrée audio. Une seule instance, `SCOPE_STATE` ; on la lit par
+`scope_type()`, `scope_frame()`, `orbit_meters()`, `audio_in()`.
+"""
+mutable struct ScopeState
+    @atomic type::Symbol
+    @atomic frame::ScopeFrame
+    @atomic orbits::OrbitMeters
+    @atomic audio_in::AudioIn
+end
+
+const SCOPE_STATE = ScopeState(:off, ScopeFrame(Float32[], 0.0), OrbitMeters(),
+                               AudioIn(0.0, Float64[], 0.0))
+
+"Le type de scope choisi (`:off`, `:wave`, …)."
+scope_type() = @atomic SCOPE_STATE.type
+"Change le type de scope, sans rien demander à SC (voir `_app_scope_set!`)."
+scope_type!(t::Symbol) = (@atomic SCOPE_STATE.type = t; nothing)
+
+"La dernière trame reçue ([`ScopeFrame`](@ref))."
+scope_frame() = @atomic SCOPE_STATE.frame
+_scope_publish!(data::Vector{Float32}, ts::Float64 = time()) =
+    (@atomic SCOPE_STATE.frame = ScopeFrame(data, ts); nothing)
+
+"Les mètres des orbits ([`OrbitMeters`](@ref))."
+orbit_meters() = @atomic SCOPE_STATE.orbits
+reset_orbit_meters!() = (@atomic SCOPE_STATE.orbits = OrbitMeters(); nothing)
+
+"L'entrée audio ([`AudioIn`](@ref)) ; `audio_in_level()` pour le seul RMS."
+audio_in() = @atomic SCOPE_STATE.audio_in
+audio_in_level() = audio_in().value
+
+"""
+    set_audio_in!(value, bands = nothing; ts = time())
+
+Publie une lecture de l'entrée audio, bornée à `[0, 1]`. Sans `bands`, les
+bandes précédentes restent.
+"""
+function set_audio_in!(value::Real, bands = nothing; ts::Float64 = time())
+    old = audio_in()
+    b = bands === nothing ? old.bands : Float64[clamp(x, 0.0, 1.0) for x in bands]
+    @atomic SCOPE_STATE.audio_in = AudioIn(clamp(Float64(value), 0.0, 1.0), b, ts)
+    return nothing
+end
 
 """
     _handle_audio_in!(args)
@@ -33,12 +122,7 @@ function _handle_audio_in!(args)
         v isa Number && push!(floats, Float64(v))
     end
     isempty(floats) && return
-    _AUDIO_IN_VALUE[] = clamp(floats[1], 0.0, 1.0)
-    if length(floats) > 1
-        bands = Float64[clamp(x, 0.0, 1.0) for x in floats[2:end]]
-        _AUDIO_IN_BANDS[] = bands
-    end
-    _AUDIO_IN_TS[] = time()
+    set_audio_in!(floats[1], length(floats) > 1 ? floats[2:end] : nothing)
     return
 end
 
@@ -164,21 +248,8 @@ function _sc_ping!(osc, now::Float64 = time())
     end
     return true
 end
-# Model-agnostic scope state — populated by the listener, read by
-# the RessacApp at render time.
-const _APP_SCOPE_DATA  = Ref{Vector{Float32}}(Float32[])
-const _APP_SCOPE_TYPE  = Ref{Symbol}(:off)
-const _APP_SCOPE_TS    = Ref{Float64}(0.0)
-# Per-orbit RMS — updated from /ressac/rms packets emitted by SC's
-# per-orbit Amplitude.kr taps. 12 slots, one per SuperDirt orbit
-# (mapped from @d1..@d12). Indexed 1..12 (orbit 0 → slot [1]).
-const _APP_ORBIT_RMS    = Ref{Vector{Float32}}(zeros(Float32, 12))
-const _APP_ORBIT_RMS_TS = Ref{Vector{Float64}}(zeros(Float64, 12))
-# Per-orbit peak hold — slowest-decay envelope of the RMS. Visual
-# memory of the loudest recent moment (classic VU "peak" indicator).
-# Peak rises instantly to a new max, then decays over `_PEAK_HOLD_SEC`.
-const _APP_ORBIT_PEAK    = Ref{Vector{Float32}}(zeros(Float32, 12))
-const _APP_ORBIT_PEAK_TS = Ref{Vector{Float64}}(zeros(Float64, 12))
+# Crête des orbits : elle monte aussitôt à un nouveau maximum, puis retombe
+# après `_PEAK_HOLD_SEC` sans plus fort (l'indicateur « peak » d'un VU).
 const _PEAK_HOLD_SEC     = 1.5
 
 # The scope path: `_app_scope_set!`,
@@ -200,8 +271,8 @@ function _app_scope_set!(type::Symbol)
     if type !== :off
         _ensure_app_scope_listener!()
     end
-    _APP_SCOPE_TYPE[] = type
-    empty!(_APP_SCOPE_DATA[])
+    scope_type!(type)
+    _scope_publish!(Float32[])         # une trame vide, jamais un `empty!` sur une trame publiée
     send_osc(sched.osc, encode(OSCMessage("/ressac/scope", Any[String(type)])))
     return true
 end
@@ -231,6 +302,24 @@ function _ensure_app_scope_listener!()
     end
 end
 
+"""
+    _stop_app_scope_listener!(; wait_for = 1.0) -> Bool
+
+Ferme l'écoute OSC : le socket fermé débloque `recv`, la boucle sort.
+Appelée par `stop_live!` (avant l'étape A3, l'écoute n'était jamais
+arrêtée). Rend `true` si la tâche d'écoute est finie dans le délai.
+"""
+function _stop_app_scope_listener!(; wait_for::Real = 1.0)
+    sock = _SCOPE_LISTENER_SOCKET[]
+    sock === nothing && return true
+    _SCOPE_LISTENER_RUNNING[] = false
+    close(sock)
+    task = _SCOPE_LISTENER_TASK[]
+    done = task === nothing || timedwait(() -> istaskdone(task), wait_for) === :ok
+    _SCOPE_LISTENER_SOCKET[] = nothing
+    _SCOPE_LISTENER_TASK[] = nothing
+    return done
+end
 
 function _app_scope_listener_loop()
     sock = _SCOPE_LISTENER_SOCKET[]
@@ -290,14 +379,13 @@ function _app_scope_listener_loop()
                 end
             end
             if !isempty(floats)
-                _APP_SCOPE_DATA[] = floats
-                _APP_SCOPE_TS[]   = time()
+                _scope_publish!(floats)
                 # Spectrogram waterfall: keep a rolling history so the
                 # renderer can stack frames vertically. We append every
                 # frame regardless of current scope type — the renderer
                 # only reads it when type == :spectrogram, and the cost
                 # of keeping ~60 small Vector{Float32} alive is trivial.
-                endswith(addr, "/spectrogram") && _spectrogram_push!(copy(floats))
+                endswith(addr, "/spectrogram") && _spectrogram_push!(floats)
             end
             failures = 0
         catch err
@@ -405,18 +493,20 @@ function _handle_orbit_rms!(args::Vector)
             orbit_raw isa Number  ? Int(round(orbit_raw)) : return
     (0 <= orbit < 12) || return
     amp = amp_raw isa Number ? Float32(amp_raw) : return
-    now = time()
-    _APP_ORBIT_RMS[][orbit + 1]    = amp
-    _APP_ORBIT_RMS_TS[][orbit + 1] = now
-    # Peak hold: rise instantly on a new max, decay only after
-    # _PEAK_HOLD_SEC of silence below the current peak. Lets the eye
-    # catch a transient that would otherwise be a one-frame flash.
-    current_peak = _APP_ORBIT_PEAK[][orbit + 1]
-    peak_ts      = _APP_ORBIT_PEAK_TS[][orbit + 1]
-    if amp > current_peak || (now - peak_ts) > _PEAK_HOLD_SEC
-        _APP_ORBIT_PEAK[][orbit + 1]    = amp
-        _APP_ORBIT_PEAK_TS[][orbit + 1] = now
+    modifyfield!(SCOPE_STATE, :orbits, _orbit_with, (orbit + 1, amp, time()), :sequentially_consistent)
+    return nothing
+end
+
+# Les mètres avec une nouvelle lecture `amp` pour l'orbit d'indice `i`.
+# Crête : monte aussitôt à un nouveau maximum, ne redescend qu'après
+# `_PEAK_HOLD_SEC` sous la crête (l'œil voit un transitoire d'une trame).
+function _orbit_with(o::OrbitMeters, (i, amp, now)::Tuple{Int,Float32,Float64})
+    rms = Base.setindex(o.rms, amp, i)
+    rms_ts = Base.setindex(o.rms_ts, now, i)
+    if amp > o.peak[i] || (now - o.peak_ts[i]) > _PEAK_HOLD_SEC
+        return OrbitMeters(rms, rms_ts, Base.setindex(o.peak, amp, i), Base.setindex(o.peak_ts, now, i))
     end
+    return OrbitMeters(rms, rms_ts, o.peak, o.peak_ts)
 end
 
 """
@@ -432,9 +522,9 @@ function _orbit_rms(slot::Symbol)
     orbit = _orbit_for_slot(slot)
     orbit === nothing && return 0.0f0
     (0 <= orbit < 12) || return 0.0f0
-    ts = _APP_ORBIT_RMS_TS[][orbit + 1]
-    (time() - ts > 1.5) && return 0.0f0
-    return _APP_ORBIT_RMS[][orbit + 1]
+    o = orbit_meters()
+    (time() - o.rms_ts[orbit + 1] > 1.5) && return 0.0f0
+    return o.rms[orbit + 1]
 end
 
 """
@@ -448,7 +538,7 @@ function _orbit_peak(slot::Symbol)
     orbit = _orbit_for_slot(slot)
     orbit === nothing && return 0.0f0
     (0 <= orbit < 12) || return 0.0f0
-    ts = _APP_ORBIT_PEAK_TS[][orbit + 1]
-    (time() - ts > _PEAK_HOLD_SEC) && return 0.0f0
-    return _APP_ORBIT_PEAK[][orbit + 1]
+    o = orbit_meters()
+    (time() - o.peak_ts[orbit + 1] > _PEAK_HOLD_SEC) && return 0.0f0
+    return o.peak[orbit + 1]
 end

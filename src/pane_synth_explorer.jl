@@ -277,7 +277,7 @@ function _render_candidate_card!(p::SynthExplorerPane, c::Candidate, idx::Int,
     end
     # état d'audition / silence sémantique mesuré par SC
     if r.height >= 6
-        lv = _GA_SLOT_LEVEL[]; mk = _GA_SLOT_MEASURED[]
+        (lv, mk) = _slot_levels()
         silent = idx <= length(mk) && mk[idx] && lv[idx] < _GA_SILENCE_THRESHOLD
         state, st = silent ? ("⚠ MUET", TK.tstyle(:error, bold = true)) :
                     (idx <= length(p.audition.ready) && p.audition.ready[idx]) ?
@@ -702,7 +702,7 @@ end
 # Remplace les candidats mesurés MUETS par de fraîches mutations (le
 # silence sémantique que l'analyse statique ne voit pas).
 function _explorer_regen_silent!(p::SynthExplorerPane)
-    lv = _GA_SLOT_LEVEL[]; mk = _GA_SLOT_MEASURED[]
+    (lv, mk) = _slot_levels()
     n = 0
     for i in 1:length(p.pop.candidates)
         (i <= length(mk) && mk[i] && lv[i] < _GA_SILENCE_THRESHOLD) || continue

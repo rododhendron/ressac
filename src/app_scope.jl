@@ -30,7 +30,7 @@ function _scope_cycle_key!(m::RessacApp; dir::Int = +1)
     # edit here. `dir = -1` reverses (used by scroll-down on the
     # scope pane).
     order = _SCOPE_CYCLE_ORDER
-    i = findfirst(==(_APP_SCOPE_TYPE[]), order)
+    i = findfirst(==(scope_type()), order)
     i === nothing && (i = 1)
     next_i = dir > 0 ? (i % length(order)) + 1 :
                        (i == 1 ? length(order) : i - 1)
@@ -88,7 +88,7 @@ function _refresh_scope_reservoir!(m::RessacApp)
         return
     end
     _APP_SCOPE_RESERVOIR[] = target
-    if _APP_SCOPE_TYPE[] === Symbol("reservoir-graph") &&
+    if scope_type() === Symbol("reservoir-graph") &&
        target isa Main.Reservoir.AdExReservoir
         _APP_GRAPH_LAYOUT[] = _force_directed_layout(target.W, target.N)
     end
@@ -111,8 +111,7 @@ function _audio_in_stop!(m::RessacApp)
     sched === nothing && (_push_app_log!(m, "[ERROR] :audio-in stop — pas de session live"); return)
     code = "if(~ressacAudioInNode.notNil) { ~ressacAudioInNode.free; ~ressacAudioInNode = nil };"
     send_osc(sched.osc, encode(OSCMessage("/dirt/evalSC", Any[code])))
-    _AUDIO_IN_VALUE[] = 0.0
-    empty!(_AUDIO_IN_BANDS[])
+    set_audio_in!(0.0, Float64[])
     _push_app_log!(m, "[INFO] :audio-in arrêté")
     return
 end
@@ -162,7 +161,7 @@ function _scope_reservoir!(m::RessacApp, varname::Symbol)
             _APP_SCOPE_RESERVOIR[] = obj
         end
         _APP_SCOPE_RESERVOIR_NAME[] = varname
-        _APP_SCOPE_TYPE[] = :reservoir
+        scope_type!(:reservoir)
         _push_app_log!(m, "[INFO] :scope reservoir $varname")
     catch err
         _push_app_log!(m, "[ERROR] :scope reservoir '$varname': " *
@@ -175,13 +174,13 @@ end
     _render_app_scope(m, area, buf)
 
 Draw the current scope frame into `area`. Pulls latest data from the
-`_APP_SCOPE_DATA` global. amp = bouncing meter; wave = braille
+dernière trame (`scope_frame()`). amp = bouncing meter; wave = braille
 waveform via Canvas (zoom from `m.scope_zoom`); spectrum = vertical
 bars (1 column per band).
 """
 function _render_app_scope(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
-    type = _APP_SCOPE_TYPE[]
-    data = _APP_SCOPE_DATA[]
+    type = scope_type()
+    data = scope_frame().data
     h, w = area.height, area.width
     h < 2 && return
     # Title row — show the zoom for wave so the user sees the keys' effect.

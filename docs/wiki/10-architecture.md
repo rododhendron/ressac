@@ -239,11 +239,14 @@ _SAMPLE_REGISTRY / _INSTRUMENT_REGISTRY / _SYNTH_REGISTRY / _SYNTH_ALIASES
   Lus par : browse, complétion, ghost, snippets, event_to_osc (thread du
            scheduler, par les lecteurs verrouillés).
 
-_APP_SCOPE_*, _APP_ORBIT_*, _APP_SPECTROGRAM_HISTORY, _AUDIO_IN_*   io_scope.jl
-  Écrits par : le listener OSC (/ressac/scope/*, /ressac/rms…), sur son
-           thread ; seul le spectrogramme est sous verrou. _APP_SCOPE_TYPE
-           est écrit par la tâche UI (_app_scope_set!).
-  Lus par : le rendu (app_scope.jl, pane_scope.jl, pixel_layer.jl, mixer).
+SCOPE_STATE :: ScopeState, _APP_SPECTROGRAM_HISTORY      io_scope.jl
+  Type de scope, dernière trame, mètres des orbits, entrée audio : des
+           valeurs immuables dans des champs @atomic, remplacées en entier.
+  Écrits par : le listener OSC (/ressac/scope/*, /ressac/rms,
+           /ressac/audio_in), sur son thread ; le type par la tâche UI
+           (_app_scope_set!). Le spectrogramme est sous _SPECTROGRAM_LOCK.
+  Lus par : le rendu (app_scope.jl, pane_scope.jl, pixel_layer.jl, mixer)
+           par scope_type(), scope_frame(), orbit_meters(), audio_in().
   _APP_SCOPE_RESERVOIR* et _APP_GRAPH_LAYOUT sont de l'état de vue : ils
            vivent dans app_scope.jl.
 
@@ -336,13 +339,12 @@ pane d'accordage (`_LAST_NOTES_LOCK`), les destinataires OSC éphémères
 (`_DRONES_LOCK`) et le MIDI entrant (`_MIDI_LOCK`). S'y ajoutent des
 verrous portés par un objet : celui du `Scheduler`, des patterns à état
 (`core_patterns.jl`, `core_tidal.jl` : `_with_onset_rank`), des chaînes
-`_CycleChain` (`core_maths.jl`) et de `SynthDocPane` (`pane_synthdoc.jl`).
+`_CycleChain` (`core_maths.jl`), et les niveaux de l'explorateur
+(`_GA_LEVEL_LOCK`, `synth_audition.jl`).
 
-Le reste de l'état du scope est écrit par le listener sans verrou.
-`_APP_SCOPE_DATA` est remplacé en entier, ce qui est sûr ; les
-`_APP_ORBIT_*` s'écrivent case par case, et `io_scope.jl` fait un `empty!`
-sur un vecteur déjà publié : écarts connus, voir `docs/architecture.md`
-(R4).
+L'état du scope n'a pas de verrou : chaque morceau est une valeur immuable
+remplacée en entier dans un champ `@atomic` de `SCOPE_STATE`
+(`docs/architecture.md`, R4).
 
 Un thread de fond ne touche **jamais** au journal de l'app : il dépose une
 ligne avec `_notify!`, que la vue verse à la frame suivante.
@@ -393,8 +395,8 @@ Entrant (UDP 57121, écouté par io_scope.jl) :
 Les deux derniers et les réponses ponctuelles passent par la table
 `osc_reply_handler!` (io_osc.jl) : l'écoute ne connaît pas leurs fichiers.
 
-Ils atterrissent dans `_APP_SCOPE_DATA[]` (ou le `_APP_*` idoine) et
-`view()` lit le global à chaque frame pour rendre le scope.
+Ils atterrissent dans `SCOPE_STATE` (trame, mètres des orbits, entrée
+audio) et `view()` en lit un instantané à chaque frame pour rendre le scope.
 
 ### Convention : les réponses SC → Ressac passent par `~ressacScopeAddr`
 
@@ -496,20 +498,18 @@ boucle scheduler        io_scheduler.jl::start! — Threads.@spawn,
                         toutes les lookahead/2 s (25 ms par défaut).
 listener OSC            io_scope.jl::_ensure_app_scope_listener! —
                         Threads.@spawn, port 57121, lancé par live() ;
-                        jamais arrêté.
+                        arrêté par stop_live! (_stop_app_scope_listener!).
 moniteur stdin          Tachikoma — réveille la boucle de rendu.
-mesure d'impact (P)     pane_synthdoc.jl — Threads.@spawn, résultat
-                        déposé sous verrou, jeté si le son a changé.
-export d'un son         app_transport.jl::_export_current_synth! — @async ;
-                        touche m.recording et le journal hors de la tâche
-                        UI (écart connu).
 travaux de fond         app_jobs.jl::_background! — requêtes et pages
-                        sccode, mesure d'impact de :prune, graphe audio de
+                        sccode, mesure d'impact de :prune et de P
+                        (pane_synthdoc.jl), attentes de :export
+                        (app_transport.jl), graphe audio de
                         :sorties (modal_outputs.jl) ; le résultat revient
                         à la tâche UI par une file que la vue vide
                         (_drain_jobs!). C'est LE patron à suivre.
-minuteries             Timer à rappel dans nrt_analysis.jl et
-                        session_keyboard.jl.
+minuteries             Timer chiens de garde dans nrt_analysis.jl et
+                        session_keyboard.jl : ils tuent un processus
+                        externe trop lent, et rien d'autre.
 ```
 
 FF-TÂCHES (test/test_architecture.jl) refuse un nouveau `@async`,

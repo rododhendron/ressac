@@ -39,7 +39,7 @@ single shared stream, and `S` / `:scope <type>` retune it.
 """
 function _scope_pane_subscribe!(p::ScopePane)
     push!(_LIVE_OSC_SCOPE_PANES, p)
-    _APP_SCOPE_TYPE[] === :off && _app_scope_set!(p.subtype)
+    scope_type() === :off && _app_scope_set!(p.subtype)
     return nothing
 end
 
@@ -61,7 +61,7 @@ title(p::ScopePane) = "scope:$(p.subtype)"
 # reservoir + span from the module-level `_APP_SCOPE_*` singletons, so
 # they render here without an app handle just like the OSC-fed scopes.
 function _render_scope_subtype!(subtype::Symbol, area::TK.Rect, buf::TK.Buffer)
-    data = _APP_SCOPE_DATA[]
+    data = scope_frame().data
     if subtype === :reservoir
         _app_render_reservoir(area, buf)
         return
@@ -119,7 +119,7 @@ explicitly via `:scope off`).
 function on_close!(p::ScopePane)
     delete!(_LIVE_OSC_SCOPE_PANES, p)
     isempty(_LIVE_OSC_SCOPE_PANES) || return nothing
-    _scope_is_osc(_APP_SCOPE_TYPE[]) || return nothing
+    _scope_is_osc(scope_type()) || return nothing
     _app_scope_set!(:off)   # sends `/ressac/scope off`, resets state
     return nothing
 end

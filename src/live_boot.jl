@@ -40,6 +40,8 @@ function stop_live!()
     s = live_scheduler()
     s === nothing && return nothing
     stop!(s; wait_for = 1.0); hush!(s); _LIVE_SCHEDULER[] = nothing
+    # L'écoute OSC (port 57121) appartient aussi à la session.
+    _stop_app_scope_listener!()
     # Le socket d'envoi appartient à la session : sans ça, chaque
     # `restart_live!` en laissait un ouvert.
     s.osc isa OSCClient && close(s.osc)

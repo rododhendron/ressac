@@ -122,10 +122,11 @@ s'écrivent avec des types immuables (tuples, `NamedTuple`), pas avec des
 partout ; un objet passé en argument dit qui y a accès.
 
 *Mesure :* **FF-GLOBAUX** (conteneurs mutables `Ref`/`Dict`/`Set`/`T[]`/
-`IOBuffer`/`Condition`…, y compris construits dans un `let`, et globaux non
-constants ; les verrous ne comptent pas). Limites au § 4.3.
+`IOBuffer`/`Condition`…, y compris construits dans un `let`, instances
+d'une `mutable struct` de `src/`, et globaux non constants ; les verrous ne
+comptent pas). Limites au § 4.3.
 
-*État :* 189 entrées gelées (`mutable_globals`), dont une partie sont des
+*État :* 182 entrées gelées (`mutable_globals`), dont une partie sont des
 tables constantes en pratique. Décision :
 [`20261218_etat_possede_decision.md`](journal/20261218_etat_possede_decision.md).
 
@@ -141,19 +142,22 @@ tables constantes en pratique. Décision :
   nommé, propriété de l'objet qui la porte.
 
 *Mesure :* **FF-TÂCHES** (sites `@async` / `@spawn` / `@threads` sous
-toutes leurs formes, `Task(f)`, `Timer(f, délai)`). *État :* 7 fichiers
-gelés : le scheduler et le listener OSC (légitimes), `app_jobs.jl`
-(le patron), `app_transport.jl` (un `@async` dans
-`_export_current_synth!`, qui écrit aussi le journal : écart),
-`pane_synthdoc.jl` (écrit sous verrou, lu sans : écart), et deux `Timer`
-à rappel (`nrt_analysis.jl`, `session_keyboard.jl`).
+toutes leurs formes, `Task(f)`, `Timer(f, délai)`). *État :* 5 fichiers
+gelés depuis l'étape A3 (7 avant), tous justifiés :
 
-Les données du scope : `_APP_SCOPE_DATA` est remplacé en entier par le
-listener, ce que la règle permet. Les écarts sont ailleurs : les
-`_APP_ORBIT_*` s'écrivent case par case sans verrou, `io_scope.jl:252`
-fait un `empty!` sur un vecteur déjà publié, et `_APP_SCOPE_TYPE` s'écrit
-depuis la tâche UI par `_app_scope_set!`. Écarts connus, traités par le
-plan (étape A3).
+- `app_jobs.jl` : `_background!` lui-même ;
+- `io_scheduler.jl` : la boucle du scheduler (`start!`) ;
+- `io_scope.jl` : l'écoute OSC, arrêtée par `stop_live!` ;
+- `nrt_analysis.jl`, `session_keyboard.jl` : deux `Timer` chiens de garde,
+  qui tuent un processus externe trop lent. Leur rappel ne touche qu'au
+  processus local, et le `Timer` est fermé quand le processus rend la main.
+
+Les données du scope : un `ScopeState` (`io_scope.jl`) porte le type de
+scope, la dernière trame, les mètres des orbits et l'entrée audio. Chaque
+morceau est une valeur immuable dans un champ `@atomic`, remplacée en
+entier par l'écoute ; le rendu lit un instantané (`scope_frame()`,
+`orbit_meters()`, `audio_in()`). Les niveaux de l'explorateur
+(`_GA_SLOT_LEVEL`) sont sous `_GA_LEVEL_LOCK`.
 
 ### R5 — Le chemin chaud reste court
 
@@ -296,8 +300,8 @@ qui note la variance d'un job à l'autre).
 | FF-INCLUDES | R2 | chaque fichier inclus une fois, pas d'include fantôme | parse de `Ressac.jl` | statique, atomique | CI | **en place** |
 | FF-RANGEMENT | R2 | chaque fichier a une couche | `layers.toml` | statique | CI | **en place** |
 | FF-COUCHES | R1 | noms utilisés venant d'une couche plus haute | parse des fichiers, propriétaire de chaque nom | statique, holiste | CI | **en place**, 22 gelées |
-| FF-GLOBAUX | R3 | conteneurs mutables et globaux non constants | parse | statique | CI | **en place**, 189 gelés |
-| FF-TÂCHES | R4 | sites `@async` / `@spawn` / `Task` / `Timer(f, …)`, par fichier | parse | statique | CI | **en place**, 7 fichiers gelés |
+| FF-GLOBAUX | R3 | conteneurs mutables et globaux non constants | parse | statique | CI | **en place**, 182 gelés |
+| FF-TÂCHES | R4 | sites `@async` / `@spawn` / `Task` / `Timer(f, …)`, par fichier | parse | statique | CI | **en place**, 5 fichiers gelés |
 | FF-MODES | R6 | champs de mode de `RessacApp` | `fieldnames` | statique | CI | **en place**, 17 gelés |
 | FF-APP | R7 | nombre de champs de `RessacApp` | `fieldcount` | statique | CI | **en place**, 142 |
 | FF-PLUGIN-NOMMÉ | R9 | `Main.X` et noms de dossiers de plugins dans `src/` | parse | statique | CI | **en place**, 13 gelés |
@@ -334,11 +338,11 @@ pour les flèches entre modules.
 - Le parse ne distingue pas les modules : `saw`, `square`, `tri` de
   `SynthDSL` (des UGens) et ceux de `core_*.jl` comptent comme un même nom
   dans deux couches. C'est un faux positif de FF-DOUBLONS, gelé tel quel.
-- **FF-GLOBAUX** ne voit pas une instance de struct mutable ni une table
-  littérale `const X = [a, b]`, et compte une table `Dict` constante comme
-  un global mutable (c'en est un : rien ne l'empêche d'être modifiée).
-  Exemple : `DEFAULT_SCHEDULER_HOOKS` (`io_scheduler.jl`, étape A2) n'y
-  figure pas.
+- **FF-GLOBAUX** ne voit pas une table littérale `const X = [a, b]`, et
+  compte une table `Dict` constante comme un global mutable (c'en est un :
+  rien ne l'empêche d'être modifiée). Elle voit les instances de
+  `mutable struct` depuis l'étape A3 (2026-12-19) ; avant, `_PANE_MODE` et
+  `DEFAULT_SCHEDULER_HOOKS` lui échappaient.
 - **FF-TÂCHES** et **FF-MAIN** comptent par fichier : un site déplacé d'une
   fonction à l'autre du même fichier ne se voit pas.
 - **FF-MAIN** ne voit pas l'évaluation dans `SynthDSL` : 8 sites

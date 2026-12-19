@@ -152,18 +152,10 @@ mutable_globals = [
     "io_notices.jl :: _FAULT_QUEUE",
     "io_notices.jl :: _NOTICE_QUEUE",
     "io_osc.jl :: _OSC_AD_HOC_HANDLERS",
+    "io_scheduler.jl :: DEFAULT_SCHEDULER_HOOKS",
     "io_scheduler.jl :: _LIVE_SCHEDULER",
-    "io_scope.jl :: _APP_ORBIT_PEAK",
-    "io_scope.jl :: _APP_ORBIT_PEAK_TS",
-    "io_scope.jl :: _APP_ORBIT_RMS",
-    "io_scope.jl :: _APP_ORBIT_RMS_TS",
-    "io_scope.jl :: _APP_SCOPE_DATA",
-    "io_scope.jl :: _APP_SCOPE_TS",
-    "io_scope.jl :: _APP_SCOPE_TYPE",
+    "io_scope.jl :: SCOPE_STATE",
     "io_scope.jl :: _APP_SPECTROGRAM_HISTORY",
-    "io_scope.jl :: _AUDIO_IN_BANDS",
-    "io_scope.jl :: _AUDIO_IN_TS",
-    "io_scope.jl :: _AUDIO_IN_VALUE",
     "io_scope.jl :: _SCOPE_LISTENER_ERROR",
     "io_scope.jl :: _SCOPE_LISTENER_RUNNING",
     "io_scope.jl :: _SCOPE_LISTENER_SOCKET",
@@ -260,6 +252,7 @@ mutable_globals = [
     "usage.jl :: _PLAYED",
     "usage.jl :: _PLAYED_EPOCH",
     "usage.jl :: _PLAYED_LOADED",
+    "workspace_keymap.jl :: _PANE_MODE",
 ]
 
 plugin_name_refs = [
@@ -281,13 +274,7 @@ plugin_name_refs = [
 private_test_names = [
     "_APP_LOG",
     "_APP_MUTED_PATTERNS",
-    "_APP_ORBIT_PEAK",
-    "_APP_ORBIT_PEAK_TS",
-    "_APP_ORBIT_RMS",
-    "_APP_ORBIT_RMS_TS",
     "_APP_SCOPE_RESERVOIR",
-    "_APP_SCOPE_TYPE",
-    "_AUDIO_IN_VALUE",
     "_AUDIO_SETTINGS",
     "_AUDITION_ARGS",
     "_CATCHUP_MAX",
@@ -316,7 +303,6 @@ private_test_names = [
     "_EXPLORER_SCULPT_REQUEST",
     "_EXPLORER_WAVEFORM_REQUEST",
     "_GA_GEN_SIZE",
-    "_GA_SLOT_MEASURED",
     "_HOVER_CLOCK",
     "_INSTALLING_SYNTH",
     "_INSTRUMENT_REGISTRY",
@@ -758,10 +744,8 @@ private_test_names = [
 
 task_spawn_sites = [
     "app_jobs.jl ×1",
-    "app_transport.jl ×1",
     "io_scheduler.jl ×1",
     "io_scope.jl ×1",
     "nrt_analysis.jl ×1",
-    "pane_synthdoc.jl ×1",
     "session_keyboard.jl ×1",
 ]

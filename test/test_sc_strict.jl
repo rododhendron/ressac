@@ -324,8 +324,8 @@ end
             @test Ressac._sound_write!(snd, "@synth :expdsl (freq=220, sustain=0.2) saw(:freq) |> low_pass(900)")
             empty!(app.scheduler.osc.sent)
             Ressac._export_current_synth!(app; duration = 0.02, pre_roll = 0.0)
-            @test app.recording
-            @test timedwait(() -> !app.recording, 10.0) === :ok
+            # Les attentes passent par `_background!`, sur place dans la suite.
+            @test !app.recording && app.recording_path == ""
             sent = [Ressac.decode_message(b) for b in app.scheduler.osc.sent]
             addrs = [m.address for m in sent]
             @test addrs[1] == "/ressac/recStart" && addrs[end] == "/ressac/recStop"
