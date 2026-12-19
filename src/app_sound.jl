@@ -117,16 +117,14 @@ end
 
 # Définit le son pour SuperCollider sans le jouer.
 function _install_sound_text!(m::RessacApp, text::AbstractString)
-    was = _INSTALLING_SYNTH[]
-    _INSTALLING_SYNTH[] = true
     try
-        Core.eval(SynthDSL, SynthDSL._dsl_parse_all(String(text)))
+        with_synth_output(SynthOutput(mode = :install)) do
+            Core.eval(SynthDSL, SynthDSL._dsl_parse_all(String(text)))
+        end
         return true
     catch err
         _push_app_log!(m, "[ERROR] ce son ne se définit pas : $(first(sprint(showerror, err), 160))")
         return false
-    finally
-        _INSTALLING_SYNTH[] = was
     end
 end
 

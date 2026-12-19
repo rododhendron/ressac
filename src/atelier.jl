@@ -559,15 +559,13 @@ Redéfinit le son de `tab` avec le texte `src`, sans jouer de note.
 """
 function _define_synth_text!(m::RessacApp, tab::Sound, src::AbstractString)
     (live_scheduler() === nothing || _is_raw_synthdef(src)) && return false
-    was = _INSTALLING_SYNTH[]
-    _INSTALLING_SYNTH[] = true
     try
-        Core.eval(SynthDSL, SynthDSL._dsl_parse_all(_align_dsl_synth_name(src, tab.name)))
+        with_synth_output(SynthOutput(mode = :install)) do
+            Core.eval(SynthDSL, SynthDSL._dsl_parse_all(_align_dsl_synth_name(src, tab.name)))
+        end
         return true
     catch
         return false                 # un texte en cours de frappe : le son d'avant reste
-    finally
-        _INSTALLING_SYNTH[] = was
     end
 end
 

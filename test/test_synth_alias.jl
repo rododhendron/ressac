@@ -151,19 +151,16 @@ include(joinpath(@__DIR__, "helpers.jl"))
         # Regression: previously every .jl plugin-loaded a SynthDef AND
         # fired a one-shot `Synth(name)` via /ressac/evalAndPlay — so
         # every session boot played one sound per user .jl synth.
-        # `_INSTALLING_SYNTH` flips the path to /dirt/evalSC (install
-        # only, no play). This test asserts the right address is shipped.
+        # `SynthOutput(mode = :install)` flips the path to /dirt/evalSC
+        # (install only, no play). This test asserts the right address is shipped.
         empty!(Ressac._SYNTH_REGISTRY); empty!(Ressac._SYNTH_ALIASES)
         _with_test_scheduler() do mock, sched
             mktempdir() do d
                 path = joinpath(d, "silent_test.jl")
                 write(path, "@synth saw(:freq) |> rlpf(800, 0.3)")
-                # Manually flip the flag like _load_synth_file! does.
-                Ressac._INSTALLING_SYNTH[] = true
-                try
+                # Même sortie que le chargement des plugins (_handle_synthdefs).
+                Ressac.with_synth_output(Ressac.SynthOutput(mode = :install)) do
                     Base.include(Ressac.SynthDSL, path)
-                finally
-                    Ressac._INSTALLING_SYNTH[] = false
                 end
                 # Deux /dirt/evalSC (le synth et son jumeau à porte pour
                 # les drones), jamais /ressac/evalAndPlay (qui le jouerait).
@@ -188,7 +185,7 @@ include(joinpath(@__DIR__, "helpers.jl"))
         # that fires `Synth(name)` on SC — the `T`/`:test` behaviour).
         empty!(Ressac._SYNTH_REGISTRY); empty!(Ressac._SYNTH_ALIASES)
         _with_test_scheduler() do mock, sched
-            Ressac._INSTALLING_SYNTH[] = false   # explicit default
+            @test Ressac.synth_output().mode === :play   # la sortie par défaut
             Core.eval(Ressac.SynthDSL,
                       Meta.parse("@synth :replfoo sin_osc(:freq)"))
             @test length(mock.sent) == 1

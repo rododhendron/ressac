@@ -258,6 +258,17 @@ Base.close(c::OSCClient) = (_osc_closed(c) || close(c.socket); nothing)
 send_osc(c::OSCClient, msg::OSCMessage)      = send_osc(c, encode(msg))
 send_osc(c::OSCClient, bundle::OSCBundle)    = send_osc(c, encode(bundle))
 
+"""
+    send_osc(client, address, args = Any[])
+
+Encode et envoie le message `address` avec ses arguments : la seule forme
+de l'idiome `send_osc(client, encode(OSCMessage(address, args)))`.
+`client` est tout ce qui accepte `send_osc(client, octets)` (un
+`OSCClient`, ou le faux client d'un test).
+"""
+send_osc(c, address::AbstractString, args::AbstractVector = Any[]) =
+    send_osc(c, encode(OSCMessage(String(address), Vector{Any}(args))))
+
 # ---------------------------------------------------------------------------
 # Destinataires des messages reçus
 # ---------------------------------------------------------------------------

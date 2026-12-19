@@ -773,7 +773,7 @@ function _safety_toggle(m::RessacApp, mt::RegexMatch)
     on = mt.captures[1] == "on"
     sched = live_scheduler()
     if sched !== nothing
-        send_osc(sched.osc, encode(OSCMessage("/ressac/safety", Any[Int32(on ? 1 : 0)])))
+        send_osc(sched.osc, "/ressac/safety", Any[Int32(on ? 1 : 0)])
     end
     _push_app_log!(m, "[INFO] safety $(on ? "ON" : "OFF") — limiteur master + DC block + HPF 10 Hz")
 end
@@ -980,8 +980,7 @@ function _import_wav!(m::RessacApp, src_path::AbstractString,
         Dict{String,Any}("description" => "imported via :import")); update = true)
     # Tell SuperDirt to load the (new or extended) folder.
     sched = live_scheduler()
-    sched !== nothing && send_osc(sched.osc,
-        encode(OSCMessage("/dirt/loadSampleFolder", Any[dest_dir])))
+    sched !== nothing && send_osc(sched.osc, "/dirt/loadSampleFolder", Any[dest_dir])
     _push_app_log!(m,
         "[INFO] :import → $(name) ($(length(variants)) variante$(length(variants) == 1 ? "" : "s")) " *
         "— dans un pattern : p\"$(name)\"")

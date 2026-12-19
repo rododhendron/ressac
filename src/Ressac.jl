@@ -39,11 +39,11 @@ include("keymap.jl")             # registre de bindings (pur) — barre, aide, w
 include("live_boot.jl")          # start_live!, live() (écrit _LIVE_SCHEDULER)
 include("live_api.jl")           # @d1..@d64 macros, _route_to_slot!
 
-# ─── Plugin registry + state flag ─────────────────────────────────
+# ─── Plugin registry ─────────────────────────────────────────────
 include("plugin_registry.jl")    # _SAMPLE/INSTRUMENT/SYNTH_REGISTRY,
-                                 # _SYNTH_ALIASES, _INSTALLING_SYNTH
+                                 # _SYNTH_ALIASES
 
-# ─── Synth DSL submodule (uses live_scheduler() + registry helpers) ─
+# ─── Synth DSL submodule (sortie OSC par SynthOutput, registre par crochet) ─
 include("synth_dsl.jl")          # SynthDSL: @synth, Sig, every ugen wrapper
 include("synth_library.jl")      # _SYNTH_LIBRARY entries (uses SynthDSL)
 include("synth_drone.jl")        # drones : registre + OSC start/set/stop
@@ -353,7 +353,6 @@ finally
     _LIVE_SCHEDULER[] = nothing
     _NRT_ALLOWED[] = true
     empty!(_SYNTH_REGISTRY); empty!(_SYNTH_ALIASES)
-    _DRONE_CAPTURE[] = nothing
     _PANE_MODE.active = false
 end
 

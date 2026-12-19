@@ -139,7 +139,7 @@ Une case se coche quand sa fitness function le dit (`test/test_architecture.jl`)
 - [x] A1 — Tests de frontière (`test/test_frontieres.jl`, 2026-12-18) : texte → OSC, plugin → registres, rechargement idempotent (FF-RELOAD), touches → état visible, cascade, erreur du joueur (FF-SANDBOX).
 - [x] A2 — Le chemin chaud ne remonte plus : routeur et observateurs injectés dans le scheduler, `live_scheduler()`, cycle scheduler ↔ drones coupé (FF-COUCHES : 0 depuis `io_*`).
 - [x] A3 — L'état du scope possédé et sous verrou, listener arrêté avec la session, plus d'`@async` hors `_background!` (FF-TÂCHES).
-- [ ] A4 — `SynthDSL` sans paramètres cachés ni dépendance aux registres (FF-COUCHES : 0 depuis `synth_*`).
+- [x] A4 — `SynthDSL` sans paramètres cachés ni dépendance aux registres (FF-COUCHES : 0 depuis `synth_*`).
 - [ ] A5 — Un seul champ de mode (FF-MODES).
 - [ ] A6 — `RessacApp` en parties, ≤ 60 champs (FF-APP).
 - [ ] A7 — `tick!` puis `view` ; FF-VUE.

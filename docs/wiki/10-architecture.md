@@ -253,9 +253,11 @@ SCOPE_STATE :: ScopeState, _APP_SPECTROGRAM_HISTORY      io_scope.jl
 _DRONES (+ _DRONES_LOCK)                             synth_drone.jl
   Les drones tenus par SC ; le scheduler les relâche quand leur slot part.
 
-_AUDITION_ARGS / _DRONE_CAPTURE / _INSTALLING_SYNTH  plugin_registry.jl
-  Paramètres implicites de SynthDSL.play_synth, posés et restaurés à la
-  main par les appelants (app_drone, app_synth, app_sound, atelier…).
+_ON_SYNTH_COMPILED                                   synth_dsl.jl
+  Le crochet de play_synth (on_synth_compiled!) : plugin_handlers.jl y
+  branche register_dsl_synth!. La sortie d'un son (jouer, installer,
+  capturer) n'est plus un global : c'est un SynthOutput, passé en argument
+  ou posé par with_synth_output pour la tâche qui évalue le texte.
 
 _GHOST_USAGE                                         editor_autocomplete.jl
   Fréquence d'usage des complétions, persistée dans usage.toml (écriture

@@ -129,15 +129,14 @@ end
     sched = Ressac.Scheduler(mock; cps = 0.5)
     old = Ressac._LIVE_SCHEDULER[]
     Ressac._LIVE_SCHEDULER[] = sched
-    Ressac._INSTALLING_SYNTH[] = true
     try
-        Ressac.SynthDSL.play_synth(:twin, Ressac.SynthDSL.saw(:freq); params = (freq = 110,))
+        Ressac.SynthDSL.play_synth(:twin, Ressac.SynthDSL.saw(:freq); params = (freq = 110,),
+                                   out = Ressac.SynthOutput(mode = :install))
         ms = filter(m -> m.address == "/dirt/evalSC", _drmsgs(mock))
         @test length(ms) == 2
         @test occursin("SynthDef(\\twin,", ms[1].args[1])
         @test occursin("SynthDef(\\twin_drone,", ms[2].args[1]) && occursin("Env.asr", ms[2].args[1])
     finally
-        Ressac._INSTALLING_SYNTH[] = false
         Ressac._LIVE_SCHEDULER[] = old
         delete!(Ressac._SYNTH_REGISTRY, :twin)
     end
@@ -231,7 +230,7 @@ end
                 _drkey(app, 'D')
                 @test _drlast(mock, "/ressac/drone/start") === nothing
                 @test occursin("[ERROR]", app.logs[end])
-                @test Ressac._DRONE_CAPTURE[] === nothing
+                @test Ressac.synth_output().mode === :play          # la capture s'est défaite
 
                 # hush et panic relâchent
                 @test Ressac._sound_write!(snd, _DR_SRC)

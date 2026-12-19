@@ -191,10 +191,10 @@ function _preview_sccode_by_entry!(m::RessacApp, entry::_SccodeEntry)
         name = _sccode_extract_synthdef_name(src)
         if name === nothing
             _push_app_log!(m, "[WARN] sccode $(entry.id) : pas de SynthDef, éval brute")
-            send_osc(sched.osc, encode(OSCMessage("/ressac/evalAndPlay", Any[entry.id, src])))
+            send_osc(sched.osc, "/ressac/evalAndPlay", Any[entry.id, src])
             return
         end
-        send_osc(sched.osc, encode(OSCMessage("/ressac/evalAndPlay", Any[name, src])))
+        send_osc(sched.osc, "/ressac/evalAndPlay", Any[name, src])
         _push_app_log!(m, "[INFO] écoute sccode/$(entry.id) → $(name)")
     end
     return

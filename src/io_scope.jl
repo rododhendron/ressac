@@ -243,7 +243,7 @@ function _sc_ping!(osc, now::Float64 = time())
     now - _SC_LAST_PING[] >= _SC_PING_EVERY || return false
     _SC_LAST_PING[] = now
     try
-        send_osc(osc, encode(OSCMessage("/ressac/ping", Any[])))
+        send_osc(osc, "/ressac/ping")
     catch
     end
     return true
@@ -273,7 +273,7 @@ function _app_scope_set!(type::Symbol)
     end
     scope_type!(type)
     _scope_publish!(Float32[])         # une trame vide, jamais un `empty!` sur une trame publiée
-    send_osc(sched.osc, encode(OSCMessage("/ressac/scope", Any[String(type)])))
+    send_osc(sched.osc, "/ressac/scope", Any[String(type)])
     return true
 end
 
@@ -435,7 +435,7 @@ function _handle_external_trigger!(args::Vector)
     # Pass through the rest verbatim. SuperDirt's /dirt/play accepts
     # alternating key/value pairs; we trust the caller to obey that.
     append!(out, args[2:end])
-    send_osc(sched.osc, encode(OSCMessage("/dirt/play", out)))
+    send_osc(sched.osc, "/dirt/play", out)
 end
 
 """

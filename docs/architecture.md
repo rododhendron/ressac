@@ -79,11 +79,11 @@ demande donc de connaître toute l'app.
 qu'il appelle ou lit, et signale ceux qui sont définis dans une couche plus
 haute.
 
-*État :* 22 dépendances vers le haut, gelées (`layer_violations` dans la
-baseline) : `live_boot.jl` → 15 fonctions de l'UI et le type `RessacApp`
-(16), `synth_dsl.jl` → registres de `plugin_registry.jl` (6, étape A4).
+*État :* 16 dépendances vers le haut, gelées (`layer_violations` dans la
+baseline) : `live_boot.jl` → 15 fonctions de l'UI et le type `RessacApp`.
 Les couches `core` et `io` n'en ont plus depuis l'étape A2 (2026-12-18,
-41 auparavant). Les hooks qui les remplacent :
+41 auparavant), la couche `synth` depuis l'étape A4 (2026-12-19, 6
+auparavant). Les hooks qui les remplacent :
 
 - le scheduler reçoit un `SchedulerHooks` : un routeur
   (`set_scheduler_route!`, `event_to_osc` de `plugin_routing.jl`) et des
@@ -96,7 +96,12 @@ Les couches `core` et `io` n'en ont plus depuis l'étape A2 (2026-12-18,
 - `_LIVE_SCHEDULER` est défini dans `io_scheduler.jl`, lu par
   `live_scheduler()` et écrit seulement par `live_boot.jl` et la racine ;
 - `secs`, `msecs` et `slot(n)` lisent un `SessionContext` (`core_patterns.jl`)
-  que le scheduler pose pendant qu'il interroge un pattern.
+  que le scheduler pose pendant qu'il interroge un pattern ;
+- `SynthDSL.play_synth` reçoit sa sortie, un `SynthOutput` (jouer,
+  installer ou capturer ; client OSC ; note d'audition), en argument ou
+  par `with_synth_output` autour du texte évalué, et prévient
+  `on_synth_compiled!`, où `plugin_handlers.jl` branche
+  `register_dsl_synth!`.
 
 ### R2 — Chaque fichier a une place
 
@@ -126,7 +131,7 @@ partout ; un objet passé en argument dit qui y a accès.
 d'une `mutable struct` de `src/`, et globaux non constants ; les verrous ne
 comptent pas). Limites au § 4.3.
 
-*État :* 182 entrées gelées (`mutable_globals`), dont une partie sont des
+*État :* 180 entrées gelées (`mutable_globals`), dont une partie sont des
 tables constantes en pratique. Décision :
 [`20261218_etat_possede_decision.md`](journal/20261218_etat_possede_decision.md).
 
@@ -299,8 +304,8 @@ qui note la variance d'un job à l'autre).
 |---|---|---|---|---|---|---|
 | FF-INCLUDES | R2 | chaque fichier inclus une fois, pas d'include fantôme | parse de `Ressac.jl` | statique, atomique | CI | **en place** |
 | FF-RANGEMENT | R2 | chaque fichier a une couche | `layers.toml` | statique | CI | **en place** |
-| FF-COUCHES | R1 | noms utilisés venant d'une couche plus haute | parse des fichiers, propriétaire de chaque nom | statique, holiste | CI | **en place**, 22 gelées |
-| FF-GLOBAUX | R3 | conteneurs mutables et globaux non constants | parse | statique | CI | **en place**, 182 gelés |
+| FF-COUCHES | R1 | noms utilisés venant d'une couche plus haute | parse des fichiers, propriétaire de chaque nom | statique, holiste | CI | **en place**, 16 gelées |
+| FF-GLOBAUX | R3 | conteneurs mutables et globaux non constants | parse | statique | CI | **en place**, 180 gelés |
 | FF-TÂCHES | R4 | sites `@async` / `@spawn` / `Task` / `Timer(f, …)`, par fichier | parse | statique | CI | **en place**, 5 fichiers gelés |
 | FF-MODES | R6 | champs de mode de `RessacApp` | `fieldnames` | statique | CI | **en place**, 17 gelés |
 | FF-APP | R7 | nombre de champs de `RessacApp` | `fieldcount` | statique | CI | **en place**, 142 |

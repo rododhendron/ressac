@@ -82,7 +82,7 @@ function _piano_play!(m::RessacApp, semitone::Int)
     midi = m.piano_octave * 12 + semitone
     freq = 440.0 * 2.0 ^ ((midi - 69) / 12)
     args = Any[m.piano_synth, "freq", Float32(freq)]
-    send_osc(sched.osc, encode(OSCMessage("/ressac/play", args)))
+    send_osc(sched.osc, "/ressac/play", args)
     if m.piano_rec
         push!(m.piano_events, (time(), semitone))
     end

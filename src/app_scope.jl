@@ -101,7 +101,7 @@ function _audio_in_start!(m::RessacApp)
     _ensure_app_scope_listener!()
     code = "if(~ressacAudioInNode.notNil) { ~ressacAudioInNode.free }; " *
            "~ressacAudioInNode = Synth(\\ressac_audio_in);"
-    send_osc(sched.osc, encode(OSCMessage("/dirt/evalSC", Any[code])))
+    send_osc(sched.osc, "/dirt/evalSC", Any[code])
     _push_app_log!(m, "[INFO] :audio-in démarré — parle / joue dans l'entrée")
     return
 end
@@ -110,7 +110,7 @@ function _audio_in_stop!(m::RessacApp)
     sched = live_scheduler()
     sched === nothing && (_push_app_log!(m, "[ERROR] :audio-in stop — pas de session live"); return)
     code = "if(~ressacAudioInNode.notNil) { ~ressacAudioInNode.free; ~ressacAudioInNode = nil };"
-    send_osc(sched.osc, encode(OSCMessage("/dirt/evalSC", Any[code])))
+    send_osc(sched.osc, "/dirt/evalSC", Any[code])
     set_audio_in!(0.0, Float64[])
     _push_app_log!(m, "[INFO] :audio-in arrêté")
     return

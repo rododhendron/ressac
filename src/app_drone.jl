@@ -47,14 +47,13 @@ function _drone_launch!(m::RessacApp, tab::Sound)
     end
     src = _sound_text(tab)
     cap = Any[]
-    _DRONE_CAPTURE[] = cap
     try
-        Core.eval(SynthDSL, SynthDSL._dsl_parse_all(src))
+        with_synth_output(SynthOutput(mode = :capture, capture = cap)) do
+            Core.eval(SynthDSL, SynthDSL._dsl_parse_all(src))
+        end
     catch err
         _push_app_log!(m, "[ERROR] éval DSL : $(sprint(showerror, err))")
         return
-    finally
-        _DRONE_CAPTURE[] = nothing
     end
     if isempty(cap)
         _push_app_log!(m, "[ERROR] drone : aucun @synth dans le buffer")

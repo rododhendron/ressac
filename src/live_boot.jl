@@ -145,7 +145,7 @@ function live(; host::AbstractString = "127.0.0.1",
         # would otherwise keep playing after Ressac closes. Cheap nuke
         # via /ressac/panic.
         try
-            send_osc(sched.osc, encode(OSCMessage("/ressac/panic", Any[])))
+            send_osc(sched.osc, "/ressac/panic")
         catch
         end
         existed || stop_live!()

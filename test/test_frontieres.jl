@@ -367,4 +367,38 @@ end
             Ressac.scope_type!(:off)
         end
     end
+
+    # ── 12. Le DSL de synthèse sans paramètres cachés (A4) ─────────────
+    # `play_synth` envoie où on le lui dit, sans session live, et inscrit
+    # le son par le crochet de la couche plugin ; le contexte posé autour
+    # d'un texte évalué se défait seul, même sur une erreur.
+    @testset "12 — un son compilé va où on le dit, et le contexte se défait" begin
+        D = Ressac.SynthDSL
+        @test Ressac.live_scheduler() === nothing
+        mock = MockOSCClient()
+        try
+            D.play_synth(:fr12, D.saw(:freq); params = (freq = 110,),
+                         out = Ressac.SynthOutput(mode = :install, osc = mock))
+            @test [m.address for m in _fr_messages(mock)] == ["/dirt/evalSC", "/dirt/evalSC"]
+            @test Ressac.synth_info(:fr12).metadata["params"]["freq"] == 110
+            empty!(mock.sent)
+            Ressac.with_synth_output(Ressac.SynthOutput(osc = mock, audition = Any["freq", 220.0f0])) do
+                Core.eval(D, Meta.parse("@synth :fr12 sin_osc(:freq)"))
+            end
+            m = only(_fr_messages(mock))
+            @test m.address == "/ressac/evalAndPlay" && m.args[1] == "fr12" && m.args[3:4] == Any["freq", 220.0f0]
+            # Sortie par défaut, hors contexte : sans session live, rien ne part.
+            @test Ressac.synth_output().mode === :play && isempty(Ressac.synth_output().audition)
+            empty!(mock.sent)
+            D.play_synth(:fr12, D.saw(:freq))
+            @test isempty(mock.sent)
+            cap = Any[]
+            @test_throws ErrorException Ressac.with_synth_output(Ressac.SynthOutput(mode = :capture, capture = cap)) do
+                D.play_synth(:fr12, D.saw(:freq)); error("boum")
+            end
+            @test length(cap) == 1 && Ressac.synth_output().mode === :play
+        finally
+            delete!(Ressac._SYNTH_REGISTRY, :fr12)
+        end
+    end
 end

@@ -71,7 +71,7 @@ _anlast(mock) = Ressac.decode_message(mock.sent[end])
                 _ankey(app, 'T')
                 m0 = _anlast(mock)
                 @test m0.address == "/ressac/evalAndPlay" && length(m0.args) == 2
-                @test Ressac._AUDITION_ARGS[] == Any[]                 # remis à zéro
+                @test isempty(Ressac.synth_output().audition)         # le contexte s'est défait
 
                 # T avec :note c4 : freq = 130,81 Hz
                 _anex(app, "note c4")

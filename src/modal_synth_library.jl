@@ -114,9 +114,7 @@ function _preview_synth_from_library!(m::RessacApp)
             _push_app_log!(m, "[ERROR] écoute DSL : $(sprint(showerror, err))")
         end
     else
-        send_osc(sched.osc,
-                 encode(OSCMessage("/ressac/evalAndPlay",
-                                    Any[entry.name, entry.source])))
+        send_osc(sched.osc, "/ressac/evalAndPlay", Any[entry.name, entry.source])
         _push_app_log!(m, "[INFO] écoute de $(entry.name) (SC)")
     end
 end
