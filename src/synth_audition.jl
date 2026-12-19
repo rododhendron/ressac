@@ -50,6 +50,10 @@ function _handle_synth_level!(args::Vector)
     return nothing
 end
 
+# Branché sur l'écoute OSC (io_scope.jl) au chargement : l'écoute ne connaît
+# pas ce fichier.
+osc_reply_handler!(_handle_synth_level!, "/ressac/level")
+
 _slot_index(name::Symbol) =
     (m = match(r"^ga_slot(\d+)$", String(name)); m === nothing ? 0 : parse(Int, m.captures[1]))
 

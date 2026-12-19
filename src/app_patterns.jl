@@ -67,7 +67,7 @@ function _toggle_mute_current_line!(m::RessacApp)
         # reste à la frappe d'origine, pas à celle du démute — il retombe
         # en place avec ce qui a continué de jouer.
         origin = get(m.slot_offgrid, slot, nothing)
-        sched = _LIVE_SCHEDULER[]
+        sched = live_scheduler()
         if origin === nothing || sched === nothing
             _eval_current_line!(m)
         else
@@ -92,7 +92,7 @@ Names are pulled from:
   • the body of `gate(:n, …)` and `pure(:n)` calls
 """
 function _kill_voices_for_line!(m::RessacApp, line::AbstractString)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && return
     names = Set{Symbol}()
     # Leading :name after @dN.
@@ -134,7 +134,7 @@ one-shot /dirt/play. Resolution order: instrument → sample → synth.
 A trailing `:N` suffix overrides the n param.
 """
 function _preview_word_under_cursor!(m::RessacApp)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && return
     ed = _active_editor(m)
     1 <= ed.cursor_row <= length(ed.lines) || return

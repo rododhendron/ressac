@@ -5,6 +5,10 @@ using Test
 using Ressac
 using Tachikoma
 
+# Ce que fait le scheduler à l'envoi d'un message : il prévient ses
+# observateurs, dont le miroir des drones (branché par plugin_routing.jl).
+_drmirror!(slot, msg) = foreach(((_, f),) -> f(slot, nothing, msg), Ressac.DEFAULT_SCHEDULER_HOOKS.on_fire)
+
 if !@isdefined(_DRMock)
     mutable struct _DRMock
         sent::Vector{Vector{UInt8}}
@@ -606,14 +610,14 @@ end
         # le slot est posé à l'envoi, et le registre suit
         Ressac._inject_orbit!(m, :d1)
         @test m.args[1] == "d1"
-        Ressac._drone_mirror!(:d1, m)
+        _drmirror!(:d1, m)
         d = Ressac.drone_get(:d1)
         @test d !== nothing && d.origin === :slot && d.synth === :playdrone && d.def === :playdrone_drone
         @test d.values[:cutoff] == 400.0 && d.values[:freq] == 110.0 && d.values[:gain] == 0.5
         @test d.defaults[:cutoff] == 800.0 && :release in d.names
         @test d.names[1:2] == [:cutoff, :freq]                    # ce que le pattern pilote d'abord
         m2 = Ressac._inject_orbit!(Ressac.event_to_osc(evs[2]; cps = 0.5), :d1)
-        Ressac._drone_mirror!(:d1, m2)
+        _drmirror!(:d1, m2)
         @test Ressac.drone_get(:d1).values[:cutoff] == 800.0
         @test length(Ressac.drone_list()) == 1
 
@@ -625,10 +629,10 @@ end
         Ressac.set_pattern!(sched, :d1, pat)
         @test !Ressac.drone_running(:d1)
         @test _drlast(mock, "/ressac/drone/stop").args == Any["d1"]
-        Ressac._drone_mirror!(:d2, Ressac._inject_orbit!(Ressac.event_to_osc(evs[1]; cps = 0.5), :d2))
+        _drmirror!(:d2, Ressac._inject_orbit!(Ressac.event_to_osc(evs[1]; cps = 0.5), :d2))
         Ressac.unset_pattern!(sched, :d2)
         @test !Ressac.drone_running(:d2)
-        Ressac._drone_mirror!(:d3, Ressac._inject_orbit!(Ressac.event_to_osc(evs[1]; cps = 0.5), :d3))
+        _drmirror!(:d3, Ressac._inject_orbit!(Ressac.event_to_osc(evs[1]; cps = 0.5), :d3))
         # un drone d'éditeur n'est pas touché par le hush du scheduler
         Ressac.drone_start!(:ed, :ed, :ed_drone, "", [:freq], Dict(:freq => 220.0))
         Ressac.hush!(sched)
@@ -688,7 +692,7 @@ end
         pat = :livedrone |> Ressac.drone() |> Ressac.set(:cutoff, "<400 800 1600>")
         for (i, ev) in enumerate(pat(0 // 1, 3 // 1))
             msg = Ressac._inject_orbit!(Ressac.event_to_osc(ev; cps = 0.5), :d2)
-            Ressac._drone_mirror!(:d2, msg)
+            _drmirror!(:d2, msg)
         end
         d = Ressac.drone_get(:d2)
         @test d.origin === :slot

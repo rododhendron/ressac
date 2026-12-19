@@ -43,6 +43,15 @@ end
 
 _played_notes() = lock(() -> copy(_LAST_NOTES[]), _LAST_NOTES_LOCK)
 
+# Le scheduler signale chaque événement envoyé ; ceux qui portent une
+# `note` allument l'accordeur.
+on_scheduler_fire!(:tuning_notes, (slot, ev, msg) -> begin
+    ev isa Event && ev.value isa ControlMap || return nothing
+    note = get(ev.value, :note, nothing)
+    note isa Real && push_played_note!(note)
+    return nothing
+end)
+
 mutable struct TuningPane <: PaneImpl
     scale_ref::Symbol            # registry name; resolved each render
     label_mode::Symbol           # :cents | :ratio

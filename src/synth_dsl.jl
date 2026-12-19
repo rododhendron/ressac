@@ -25,7 +25,7 @@
 
 module SynthDSL
 
-import ..Ressac: _LIVE_SCHEDULER, _INSTALLING_SYNTH, _AUDITION_ARGS, _DRONE_CAPTURE,
+import ..Ressac: live_scheduler, _INSTALLING_SYNTH, _AUDITION_ARGS, _DRONE_CAPTURE,
                  send_osc, encode, OSCMessage,
                  register_synth!, register_synth_alias!, SynthEntry
 
@@ -985,7 +985,7 @@ function play_synth(sc_name::Symbol, sig::Sig;
         _register_dsl_synth!(sc_name, eff, alias)
         return src
     end
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && return src
     # When _INSTALLING_SYNTH is true (set by the plugin loader during
     # Base.include of a .jl synth file), ship the install-only OSC.

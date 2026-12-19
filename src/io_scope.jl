@@ -42,10 +42,6 @@ function _handle_audio_in!(args)
     return
 end
 
-# Force-directed positions for the reservoir-graph view, cached on
-# scope-mode switch. Tuple{Float64,Float64} in unit-square coords; the
-# renderer scales to area.width × area.height.
-const _APP_GRAPH_LAYOUT = Ref{Vector{Tuple{Float64,Float64}}}(Tuple{Float64,Float64}[])
 
 """
     _force_directed_layout(W, N; iterations=120) -> Vector{Tuple{Float64,Float64}}
@@ -108,17 +104,6 @@ function _force_directed_layout(W::AbstractMatrix{Float64}, N::Int;
     pos
 end
 
-# Currently-attached reservoir for the `:reservoir` scope. Set by
-# `:scope reservoir <varname>` which resolves the name in `Main` and
-# turns on history recording. `nothing` when no reservoir is bound.
-const _APP_SCOPE_RESERVOIR = Ref{Any}(nothing)
-const _APP_SCOPE_RESERVOIR_NAME = Ref{Symbol}(:none)
-# Wall-clock seconds of reservoir history that fit across the scope
-# width. Part of the singleton scope state (one attached reservoir →
-# one span), so it lives here alongside its siblings rather than on
-# RessacApp — that lets the workspace ScopePane render without an app
-# handle. The +/- keys adjust it; the status line reads it too.
-const _APP_SCOPE_RESERVOIR_SPAN = Ref{Float64}(1.5)
 # History ring size — large enough to cover a few seconds of activity
 # at typical step rates (1000 Hz → 4 s @ 4000 entries). Memory cost is
 # ~N bytes per snapshot ; for N=64 neurons that's ~256 KB total.
@@ -142,39 +127,6 @@ function _spectrogram_push!(frame::Vector{Float32})
 end
 
 _spectrogram_snapshot() = lock(() -> copy(_APP_SPECTROGRAM_HISTORY[]), _SPECTROGRAM_LOCK)
-
-"""
-    _OSC_AD_HOC_HANDLERS
-
-Ephemeral OSC address → callback table. Installed by callers who
-need a one-off response (e.g. `_sc_meta_roundtrip` waiting for
-`/ressac/sc-meta-reply`, or `_handle_sc_discover` waiting for
-`/ressac/sc-discovery-done`). The callback receives the message
-args and is typically expected to put a value into a caller-owned
-Channel. Caller is responsible for installing the entry before
-sending and removing it after (use a `finally`).
-
-The table is written by whoever waits for a reply and read by the OSC
-listener thread: go through `osc_reply_handler!`, `osc_reply_handler_remove!`
-and `_osc_reply_handler`, never through the Dict itself.
-"""
-const _OSC_AD_HOC_HANDLERS = Dict{String,Function}()
-const _OSC_AD_HOC_LOCK = ReentrantLock()
-
-"""
-    osc_reply_handler!(f, addr)
-
-Installe `f(args)` comme destinataire des messages OSC reçus à `addr`.
-"""
-osc_reply_handler!(f::Function, addr::AbstractString) =
-    lock(() -> (_OSC_AD_HOC_HANDLERS[String(addr)] = f; nothing), _OSC_AD_HOC_LOCK)
-
-"Retire le destinataire installé par [`osc_reply_handler!`](@ref)."
-osc_reply_handler_remove!(addr::AbstractString) =
-    lock(() -> (delete!(_OSC_AD_HOC_HANDLERS, String(addr)); nothing), _OSC_AD_HOC_LOCK)
-
-_osc_reply_handler(addr::AbstractString) =
-    lock(() -> get(_OSC_AD_HOC_HANDLERS, String(addr), nothing), _OSC_AD_HOC_LOCK)
 
 const _SCOPE_LISTENER_TASK = Ref{Union{Task,Nothing}}(nothing)
 const _SCOPE_LISTENER_SOCKET = Ref{Union{UDPSocket,Nothing}}(nothing)
@@ -243,7 +195,7 @@ them at render time. `type ∈ (:off, :amp, :wave, :spectrum)`.
 function _app_scope_set!(type::Symbol)
     type in _SCOPE_CYCLE_ORDER ||
         return false
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && return false
     if type !== :off
         _ensure_app_scope_listener!()
@@ -312,12 +264,6 @@ function _app_scope_listener_loop()
                 continue
             elseif addr == "/ressac/synthError"
                 _handle_synth_error!(msg.args)
-                continue
-            elseif addr == "/ressac/level"
-                _handle_synth_level!(msg.args)
-                continue
-            elseif addr == "/ressac/midi"
-                _handle_midi!(msg.args)
                 continue
             elseif (handler = _osc_reply_handler(addr)) !== nothing
                 # Ephemeral handler installed by short-lived callers
@@ -392,7 +338,7 @@ unchanged so the sender can include `freq`, `gain`, `n`, `cut`, etc.
 """
 function _handle_external_trigger!(args::Vector)
     isempty(args) && return
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && return
     # First arg is the sample/synth name.
     name = args[1] isa AbstractString ? String(args[1]) :
@@ -429,7 +375,7 @@ arbitrary state mutation from outside would be hard to debug.
 """
 function _handle_external_set!(args::Vector)
     length(args) >= 2 || return
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && return
     key = args[1] isa AbstractString ? String(args[1]) :
           args[1] isa Symbol ? String(args[1]) : return

@@ -568,7 +568,7 @@ function _render_lineage_overlay!(p::SynthExplorerPane, inner::TK.Rect, buf::TK.
     return nothing
 end
 
-_explorer_osc() = (s = _LIVE_SCHEDULER[]; s === nothing ? nothing : s.osc)
+_explorer_osc() = (s = live_scheduler(); s === nothing ? nothing : s.osc)
 
 function _move_focus!(p::SynthExplorerPane, d::Int)
     n = length(p.pop.candidates)

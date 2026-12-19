@@ -78,7 +78,7 @@ end
 
 function render!(p::NotesPane, area, buf)
     rect = TK.Rect(area.x, area.y, area.width, area.height)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     _render_pane_block_simple!(rect, "NOTES · $(p.span) cycle$(p.span == 1 ? "" : "s")", buf)
     inner = _inner_rect_simple(rect)
     (inner.height < 3 || inner.width < 10) && return nothing

@@ -41,7 +41,7 @@ le nœud avec les valeurs déjà réglées si le drone tournait, ou les
 défauts du synth. Ses réglettes s'ouvrent sous le bloc.
 """
 function _drone_launch!(m::RessacApp, tab::Sound)
-    if _LIVE_SCHEDULER[] === nothing
+    if live_scheduler() === nothing
         _push_app_log!(m, "[ERROR] drone : pas de serveur SuperCollider")
         return
     end

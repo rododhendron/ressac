@@ -64,10 +64,12 @@ src/
 
   ── io : OSC et temps réel ──
   io_notices.jl              threads de fond → journal de l'app (_notify!)
-  io_osc.jl                  format OSC (encode/decode) et client UDP
+  io_osc.jl                  format OSC (encode/decode), client UDP, table des
+                             destinataires des messages reçus (osc_reply_handler!)
   io_scheduler.jl          ★ la boucle temps réel — le chemin chaud.
-                             Voir « discipline de verrou » plus bas.
-  io_scope.jl                écoute OSC 57121 : scope, mètres, MIDI, réponses SC
+                             Voir « discipline de verrou » plus bas. Le routage
+                             et les observateurs lui sont branchés (SchedulerHooks).
+  io_scope.jl                écoute OSC 57121 : scope, mètres, réponses SC
 
   ── synth : sons, génome, explorateur ──
   synth_dsl.jl               module SynthDSL : Julia → SC, @synth, wrappers d'UGens
@@ -94,10 +96,12 @@ src/
   ── plugin ──
   plugin_registry.jl       ★ découverte, ordre, _SAMPLE/_INSTRUMENT/_SYNTH_REGISTRY
   plugin_handlers.jl         sections [julia] [samples] [synthdefs] [instruments] [synths]
+  plugin_routing.jl          event_to_osc : événement → message OSC, d'après les
+                             registres ; branché sur le scheduler au chargement
   extension_registry.jl      sections [docs] [snippets] [wiki] [scales]
 
   ── live : la session de jeu ──
-  live_boot.jl               _LIVE_SCHEDULER, start_live!, live() (racine de la TUI),
+  live_boot.jl               start_live!, live() (racine de la TUI), écrit _LIVE_SCHEDULER,
                              d!, hush_all!, cps! (par _check_live)
   live_api.jl                @d1..@d64, _route_to_slot! (par _check_live)
   mod_links.jl               adresses « son.argument », le pas, @link, @cc, midi.toml
@@ -221,11 +225,11 @@ objets possédés (`docs/journal/20261218_etat_possede_decision.md`). Les plus
 importants :
 
 ```
-_LIVE_SCHEDULER :: Ref{Union{Nothing,Scheduler}}    live_boot.jl
-  Écrit par : start_live! / stop_live!
-  Lu par : 21 autres fichiers (hors Ressac.jl, qui l'écrit) — app_*,
-           live_api.jl par _check_live(), et depuis le thread du
-           scheduler (core_tidal.jl, mix_helpers.jl, synth_drone.jl).
+_LIVE_SCHEDULER :: Ref{Union{Nothing,Scheduler}}    io_scheduler.jl
+  Écrit par : start_live! / stop_live! (live_boot.jl) et la racine.
+  Lu par : live_scheduler() — app_*, live_api.jl par _check_live(), et
+           depuis le thread du scheduler (core_tidal.jl, mix_helpers.jl,
+           synth_drone.jl).
 
 _SAMPLE_REGISTRY / _INSTRUMENT_REGISTRY / _SYNTH_REGISTRY / _SYNTH_ALIASES
                                                      plugin_registry.jl
@@ -240,6 +244,8 @@ _APP_SCOPE_*, _APP_ORBIT_*, _APP_SPECTROGRAM_HISTORY, _AUDIO_IN_*   io_scope.jl
            thread ; seul le spectrogramme est sous verrou. _APP_SCOPE_TYPE
            est écrit par la tâche UI (_app_scope_set!).
   Lus par : le rendu (app_scope.jl, pane_scope.jl, pixel_layer.jl, mixer).
+  _APP_SCOPE_RESERVOIR* et _APP_GRAPH_LAYOUT sont de l'état de vue : ils
+           vivent dans app_scope.jl.
 
 _DRONES (+ _DRONES_LOCK)                             synth_drone.jl
   Les drones tenus par SC ; le scheduler les relâche quand leur slot part.
@@ -380,7 +386,12 @@ Entrant (UDP 57121, écouté par io_scope.jl) :
 /ressac/audio_in         RMS + bandes du bus d'entrée
 /ressac/sc-meta-reply    version SC + nombre d'UGens (sc-autodiscover)
 /ressac/sc-discovery-done
+/ressac/midi             notes et CC du clavier branché (app_midi.jl)
+/ressac/level            niveau d'un candidat de l'explorateur (synth_audition.jl)
 ```
+
+Les deux derniers et les réponses ponctuelles passent par la table
+`osc_reply_handler!` (io_osc.jl) : l'écoute ne connaît pas leurs fichiers.
 
 Ils atterrissent dans `_APP_SCOPE_DATA[]` (ou le `_APP_*` idoine) et
 `view()` lit le global à chaque frame pour rendre le scope.

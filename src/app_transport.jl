@@ -10,7 +10,7 @@ streaming the master mix into it. `name` defaults to a
 timestamped filename so successive recordings don't clobber.
 """
 function _start_recording!(m::RessacApp, name=nothing)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && (_push_app_log!(m, "[ERROR] rec : pas de session live"); return)
     if m.recording
         _push_app_log!(m, "[WARN] rec : déjà en enregistrement → $(m.recording_path)")
@@ -39,7 +39,7 @@ Send /ressac/recStop to SC and clear local state. SC closes the
 WAV file cleanly; the user can immediately play it back from disk.
 """
 function _stop_recording!(m::RessacApp)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && return
     if !m.recording
         _push_app_log!(m, "[WARN] rec stop : pas d'enregistrement en cours")
@@ -73,7 +73,7 @@ Runs the timing on an `@async` Task so the UI stays interactive.
 function _export_current_synth!(m::RessacApp; duration::Float64 = 4.0, pre_roll::Float64 = 0.3)
     _current_sound(m) === nothing &&
         (_push_app_log!(m, "[ERROR] export : pose le curseur sur un son (:synth <nom> l'amène dans le texte)"); return)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing &&
         (_push_app_log!(m, "[ERROR] export : pas de session live"); return)
     m.recording &&
@@ -127,7 +127,7 @@ SuperCollider which calls `s.freeAll` — every running synth dies. The
 scheduler stays up so the next pattern eval starts cleanly.
 """
 function _panic!(m::RessacApp)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing || hush!(sched)
     if sched !== nothing
         send_osc(sched.osc, encode(OSCMessage("/ressac/panic", Any[])))
@@ -147,7 +147,7 @@ phases all complete cleanly. Bound to `,` and the :hush / :stop /
 :silence ex-commands.
 """
 function _hush!(m::RessacApp)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && return
     hush!(sched)
     nd = drone_stop_all!()

@@ -304,4 +304,39 @@ end
             @test Ressac.pattern_get(sched, :d1) !== nothing
         end
     end
+
+    # ── 10. Le scheduler seul (A2) ─────────────────────────────────────
+    # Sans registre, sans drone, sans écran : le routeur et les observateurs
+    # sont des valeurs qu'on lui passe (docs/architecture.md, R1).
+    @testset "10 — le scheduler joue avec le routeur et les observateurs qu'on lui donne" begin
+        hooks = Ressac.SchedulerHooks()
+        Ressac.set_scheduler_route!((ev; cps = nothing) -> OSCMessage("/frontiere", Any[String(ev.value)]); hooks)
+        tirs = Tuple{Symbol,String}[]
+        relaches = Any[]
+        Ressac.on_scheduler_fire!(:test, (slot, ev, msg) -> push!(tirs, (slot, msg.args[1])); hooks)
+        Ressac.on_scheduler_fire!(:test, (slot, ev, msg) -> push!(tirs, (slot, uppercase(msg.args[1]))); hooks)  # remplace
+        Ressac.on_slot_release!(:test, slot -> push!(relaches, slot); hooks)
+        mock = MockOSCClient()
+        s = Scheduler(mock; cps = 1.0, hooks)
+        set_pattern!(s, :d1, p"a b")
+        step_to!(s, 1 - s.lookahead)
+        @test [m.address for m in _fr_messages(mock)] == ["/frontiere", "/frontiere"]
+        @test tirs == [(:d1, "A"), (:d1, "B")]
+        unset_pattern!(s, :d1); hush!(s)
+        @test relaches == Any[:d1, :d1, nothing]          # set, unset, hush
+        # Le scheduler par défaut garde le routeur de Ressac.
+        @test Scheduler(MockOSCClient()).hooks === Ressac.DEFAULT_SCHEDULER_HOOKS
+    end
+
+    @testset "10b — secs et slot(n) lisent la session qui interroge" begin
+        hooks = Ressac.SchedulerHooks()
+        vus = Any[]
+        Ressac.set_scheduler_route!((ev; cps = nothing) -> (push!(vus, ev.value); OSCMessage("/x", Any[])); hooks)
+        s = Scheduler(MockOSCClient(); cps = 2.0, hooks)     # pas la session live
+        set_pattern!(s, :d1, secs(p"1"))
+        set_pattern!(s, :d2, slot(1))
+        step_to!(s, 0.5 - s.lookahead)                       # un cycle à 2 cps
+        @test 2.0 in vus                                     # 1 s = 2 cycles à 2 cps
+        @test count(==(2.0), vus) == 2                       # d1, et d2 qui le rejoue
+    end
 end

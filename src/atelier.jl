@@ -558,7 +558,7 @@ end
 Redéfinit le son de `tab` avec le texte `src`, sans jouer de note.
 """
 function _define_synth_text!(m::RessacApp, tab::Sound, src::AbstractString)
-    (_LIVE_SCHEDULER[] === nothing || _is_raw_synthdef(src)) && return false
+    (live_scheduler() === nothing || _is_raw_synthdef(src)) && return false
     was = _INSTALLING_SYNTH[]
     _INSTALLING_SYNTH[] = true
     try

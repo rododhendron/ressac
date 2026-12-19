@@ -87,6 +87,43 @@ preview_query(p, s, e) = task_local_storage(_PREVIEW_KEY, true) do
     Base.invokelatest(p, Rational{Int64}(s), Rational{Int64}(e))
 end
 
+# ── Ce qu'un pattern peut demander à la session qui le joue ───────────
+# Le tempo (`secs`, `msecs`) et le pattern d'un autre slot (`slot(n)`).
+# La couche core ne connaît pas le scheduler (couche io,
+# docs/architecture.md R1) : le scheduler pose le contexte pendant qu'il
+# interroge un pattern (`with_session_context`), et branche
+# `_SESSION_FALLBACK` pour les questions posées hors de sa boucle (les
+# aperçus de l'interface), qui voient alors la session en cours.
+
+"""
+    SessionContext(cps, slot_pattern)
+
+Le tempo de la session et `slot_pattern(name)`, qui rend le pattern du
+slot `name` ou `nothing`.
+"""
+struct SessionContext
+    cps::Float64
+    slot_pattern::Any
+end
+
+const _SESSION_KEY = :ressac_session
+# () -> Union{SessionContext, Nothing} ; branché par io_scheduler.jl.
+const _SESSION_FALLBACK = Ref{Any}(() -> nothing)
+
+"Exécute `f()` avec `ctx` comme session de toutes les questions posées dedans."
+with_session_context(f, ctx::SessionContext) = task_local_storage(f, _SESSION_KEY, ctx)
+
+"""
+    session_context() -> Union{SessionContext, Nothing}
+
+La session qui interroge le pattern en ce moment : celle que le scheduler a
+posée, sinon la session en cours, sinon `nothing`.
+"""
+function session_context()
+    ctx = get(task_local_storage(), _SESSION_KEY, nothing)
+    return ctx === nothing ? _SESSION_FALLBACK[]() : ctx
+end
+
 """
     stateful_pattern(T, f) -> Pattern{T}
 

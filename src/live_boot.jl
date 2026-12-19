@@ -2,10 +2,11 @@
 # (which boots the Tachikoma app on a RessacApp), plus the
 # implicit-scheduler helpers (`d!`, `unset!`, `hush_all!`, `cps!`).
 
-const _LIVE_SCHEDULER = Ref{Union{Scheduler,Nothing}}(nothing)
+# `_LIVE_SCHEDULER` (défini dans io_scheduler.jl, lu par `live_scheduler()`)
+# n'est écrit que par ce fichier et par la racine.
 
 function _check_live()
-    s = _LIVE_SCHEDULER[]
+    s = live_scheduler()
     s === nothing && error("Pas de scheduler live — lance start_live!() ou live() d'abord.")
     return s
 end
@@ -21,9 +22,9 @@ function start_live!(; host::AbstractString = "127.0.0.1",
                        lookahead::Real = 0.05,
                        plugins::Bool = true,
                        client = nothing)
-    if _LIVE_SCHEDULER[] !== nothing
+    if live_scheduler() !== nothing
         @warn "A live session is already running — returning the existing scheduler."
-        return _LIVE_SCHEDULER[]
+        return live_scheduler()
     end
     # `client` : n'importe quel puits qui a une méthode `send_osc` — un
     # enregistreur pour les tests, un pont vers autre chose que SuperDirt.
@@ -36,7 +37,7 @@ function start_live!(; host::AbstractString = "127.0.0.1",
 end
 
 function stop_live!()
-    s = _LIVE_SCHEDULER[]
+    s = live_scheduler()
     s === nothing && return nothing
     stop!(s; wait_for = 1.0); hush!(s); _LIVE_SCHEDULER[] = nothing
     # Le socket d'envoi appartient à la session : sans ça, chaque
@@ -86,8 +87,8 @@ function live(; host::AbstractString = "127.0.0.1",
                 cps::Real = 0.5,
                 lookahead::Real = 0.05)
     _ = nothing
-    existed = _LIVE_SCHEDULER[] !== nothing
-    sched = existed ? _LIVE_SCHEDULER[] : start_live!(; host, port, cps, lookahead)
+    existed = live_scheduler() !== nothing
+    sched = existed ? live_scheduler() : start_live!(; host, port, cps, lookahead)
     cfg = _load_ressac_config!()
     _apply_theme!(cfg.theme)
     try _leader_user_load!() catch err

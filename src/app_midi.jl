@@ -44,6 +44,10 @@ function _handle_midi!(args)
     return
 end
 
+# Branché sur l'écoute OSC (io_scope.jl) au chargement : l'écoute ne connaît
+# pas ce fichier.
+osc_reply_handler!(_handle_midi!, "/ressac/midi")
+
 function _midi_drain!()
     lock(_MIDI_LOCK) do
         out = copy(_MIDI_QUEUE)

@@ -138,7 +138,7 @@ function _handle_browser_key!(m::RessacApp, evt::TK.KeyEvent)
 end
 
 function _browser_preview!(m::RessacApp, entry::_BrowserEntry)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && return
     now = time()
     now - m.browser_last_preview < 0.05 && return

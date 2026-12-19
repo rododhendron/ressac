@@ -257,3 +257,49 @@ send_osc(c::OSCClient, bytes::Vector{UInt8}) =
 Base.close(c::OSCClient) = (_osc_closed(c) || close(c.socket); nothing)
 send_osc(c::OSCClient, msg::OSCMessage)      = send_osc(c, encode(msg))
 send_osc(c::OSCClient, bundle::OSCBundle)    = send_osc(c, encode(bundle))
+
+# ---------------------------------------------------------------------------
+# Destinataires des messages reçus
+# ---------------------------------------------------------------------------
+
+"""
+    _OSC_AD_HOC_HANDLERS
+
+OSC address → callback table, read by the listener of `io_scope.jl`
+after its built-in addresses. Two kinds of entries:
+
+* permanent ones, installed at load time by the layers that own the
+  behaviour (`/ressac/midi` by `app_midi.jl`, `/ressac/level` by
+  `synth_audition.jl`), so that the listener (io layer) does not call
+  up into them (docs/architecture.md, R1);
+* ephemeral ones, installed by callers who need a one-off response
+  (e.g. `_sc_meta_roundtrip` waiting for `/ressac/sc-meta-reply`, or
+  `_handle_sc_discover` waiting for `/ressac/sc-discovery-done`). The
+  callback receives the message args and is typically expected to put a
+  value into a caller-owned Channel. Caller is responsible for installing
+  the entry before sending and removing it after (use a `finally`).
+
+The callback receives the message args; an error it raises is logged by
+the listener, which goes on.
+
+The table is written by whoever waits for a reply and read by the OSC
+listener thread: go through `osc_reply_handler!`, `osc_reply_handler_remove!`
+and `_osc_reply_handler`, never through the Dict itself.
+"""
+const _OSC_AD_HOC_HANDLERS = Dict{String,Function}()
+const _OSC_AD_HOC_LOCK = ReentrantLock()
+
+"""
+    osc_reply_handler!(f, addr)
+
+Installe `f(args)` comme destinataire des messages OSC reçus à `addr`.
+"""
+osc_reply_handler!(f::Function, addr::AbstractString) =
+    lock(() -> (_OSC_AD_HOC_HANDLERS[String(addr)] = f; nothing), _OSC_AD_HOC_LOCK)
+
+"Retire le destinataire installé par [`osc_reply_handler!`](@ref)."
+osc_reply_handler_remove!(addr::AbstractString) =
+    lock(() -> (delete!(_OSC_AD_HOC_HANDLERS, String(addr)); nothing), _OSC_AD_HOC_LOCK)
+
+_osc_reply_handler(addr::AbstractString) =
+    lock(() -> get(_OSC_AD_HOC_HANDLERS, String(addr), nothing), _OSC_AD_HOC_LOCK)

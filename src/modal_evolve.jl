@@ -73,7 +73,7 @@ end
 function _evolve_preview!(m::RessacApp)
     code = _evolve_cur(m)
     code === nothing && return
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && return
     try
         ex = Meta.parse(retarget_pattern(code, _EVOLVE_SLOT))
@@ -85,7 +85,7 @@ function _evolve_preview!(m::RessacApp)
 end
 
 function _evolve_stop_preview!(m::RessacApp)
-    sched = _LIVE_SCHEDULER[]
+    sched = live_scheduler()
     sched === nothing && return
     unset_pattern!(sched, Symbol("d", _EVOLVE_SLOT))
 end
