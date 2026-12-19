@@ -340,4 +340,31 @@ end
         @test 2.0 in vus                                     # 1 s = 2 cycles à 2 cps
         @test count(==(2.0), vus) == 2                       # d1, et d2 qui le rejoue
     end
+
+    # ── 11. Les fils de la session (A3) ────────────────────────────────
+    # L'écoute OSC du scope appartient à la session : `stop_live!` l'arrête
+    # et rend son port, au lieu de la laisser tourner après le live.
+    @testset "11 — stop_live! ferme l'écoute OSC et libère son port" begin
+        prise(port) = (s = UDPSocket(); ok = bind(s, ip"127.0.0.1", port); close(s); !ok)
+        libre = something(findfirst(p -> !prise(p), 47000:47999), 1) + 46999
+        ancien = Ressac._SCOPE_LISTEN_PORT[]
+        Ressac._SCOPE_LISTEN_PORT[] = libre
+        try
+            _with_live_app() do app, frame
+                _exec_ex_command!(app, "scope wave")
+                @test Ressac.scope_type() === :wave
+                @test Ressac._SCOPE_LISTENER_SOCKET[] !== nothing
+                @test prise(libre)                           # l'écoute tient le port
+                Ressac.stop_live!()
+                @test Ressac.live_scheduler() === nothing
+                @test Ressac._SCOPE_LISTENER_SOCKET[] === nothing
+                @test !prise(libre)                          # rendu
+            end
+        finally
+            Ressac._SCOPE_LISTENER_SOCKET[] === nothing ||       # le test a cassé avant stop_live!
+                _with_live_app((app, frame) -> Ressac.stop_live!())
+            Ressac._SCOPE_LISTEN_PORT[] = ancien
+            Ressac.scope_type!(:off)
+        end
+    end
 end
