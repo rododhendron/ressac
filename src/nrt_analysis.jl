@@ -37,6 +37,9 @@ function _run_sclang(scd::AbstractString; timeout::Real = _NRT_TIMEOUT)
     cmd = addenv(`$(_SCLANG_BIN[]) $scd`, "QT_QPA_PLATFORM" => "minimal")
     proc = Base.run(pipeline(ignorestatus(cmd); stdin = devnull, stdout = devnull, stderr = devnull);
                     wait = false)
+    # FF-TÂCHES : ce Timer est un chien de garde. Son rappel tourne sur la
+    # boucle d'événements, ne touche qu'au processus local `proc`, et il est
+    # fermé dès que sclang rend la main (docs/architecture.md, R4).
     killer = Timer(timeout) do _
         process_running(proc) && kill(proc, Base.SIGKILL)
     end

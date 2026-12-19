@@ -68,7 +68,8 @@ One-shot WAV export of the currently-open synth. Sequence:
      exactly what the user hears when they hit T, DSL or raw SC.
   4. After `duration` seconds, stop the recording.
 
-Runs the timing on an `@async` Task so the UI stays interactive.
+Les attentes tournent en fond (`_background!`) : l'interface reste libre,
+et seule la tâche UI touche à l'app.
 """
 function _export_current_synth!(m::RessacApp; duration::Float64 = 4.0, pre_roll::Float64 = 0.3)
     _current_sound(m) === nothing &&
@@ -92,30 +93,32 @@ function _export_current_synth!(m::RessacApp; duration::Float64 = 4.0, pre_roll:
     m.recording_path = path
     m.recording_start_ts = time()
     _push_app_log!(m, "[INFO] export ● $(fname) ($(duration)s)")
-    # 3+4. fire the synth then schedule the stop. @async keeps the UI
-    # responsive while we sleep the take's duration.
-    @async begin
+    # 3+4. Les attentes tournent en fond (`_background!`) ; tout ce qui
+    # touche à l'app (jouer le son, fermer la prise, écrire le journal)
+    # revient sur la tâche UI, dans les suites `done`.
+    _background!(() -> sleep(pre_roll)) do _, err
+        # SC's prepareForRecord allocates a disk buffer and isn't
+        # instantaneous — the pre-roll leaves time for the OSCdef's Routine
+        # to engage record before the note. A side-effect: the WAV starts
+        # with a margin of silence, convenient for editing.
         try
-            # SC's prepareForRecord allocates a disk buffer and isn't
-            # instantaneous — wait long enough for the Routine in the
-            # OSCdef to actually engage record before we fire the note.
-            # A side-effect of the wait: the WAV has a fade-in margin of
-            # silence which is convenient for downstream editing.
-            sleep(pre_roll)
+            err === nothing || throw(err)
             # Le chemin de T, exactement : le texte est évalué en Julia puis
             # compilé en SC. (Envoyer le texte du buffer à sclang donnait
             # une prise muette.)
             _test_current_synth!(m)
-            sleep(duration)
-            send_osc(sched.osc, encode(OSCMessage("/ressac/recStop", Any[])))
+        catch e
+            _push_app_log!(m, "[ERROR] export : $(sprint(showerror, e))")
+        end
+        _background!(() -> (sleep(duration);
+                            send_osc(sched.osc, encode(OSCMessage("/ressac/recStop", Any[]))))) do _, err2
             m.recording = false
             m.recording_path = ""
-            _push_app_log!(m, "[INFO] export ■ → $(path)")
-        catch err
-            _push_app_log!(m, "[ERROR] export : $(sprint(showerror, err))")
-            m.recording = false
+            err2 === nothing ? _push_app_log!(m, "[INFO] export ■ → $(path)") :
+                               _push_app_log!(m, "[ERROR] export : $(sprint(showerror, err2))")
         end
     end
+    return nothing
 end
 
 """

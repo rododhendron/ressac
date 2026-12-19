@@ -28,8 +28,7 @@ mutable struct SynthDocPane <: PaneImpl
     impacts::Dict{Int,Float64}    # l'impact mesuré par nœud (`P`), vidé quand le son change
     measuring::Bool               # une mesure est en vol
     prune_note::String            # pourquoi elle n'a pas abouti ("" sinon)
-    lock::ReentrantLock
-    closed::Bool
+    closed::Bool                  # fermé : une mesure qui revient est ignorée
 end
 
 const _SYNTHDOC_MODES = (:doc, :explain, :graph)
@@ -43,10 +42,10 @@ function _synthdoc_pane_ctor(args::AbstractDict)
                         _scrollpane(), String[], 0,
                         _scrollpane(), nothing, Int[], 0, 0,
                         nothing, 0, UInt(0), "",
-                        Dict{Int,String}(), Dict{Int,Float64}(), false, "", ReentrantLock(), false)
+                        Dict{Int,String}(), Dict{Int,Float64}(), false, "", false)
 end
 
-on_close!(p::SynthDocPane) = (lock(() -> (p.closed = true), p.lock); nothing)
+on_close!(p::SynthDocPane) = (p.closed = true; nothing)
 
 """
     _synthdoc_set_genome!(p, g)
@@ -82,7 +81,8 @@ end
     _synthdoc_measure_impacts!(p) -> Bool
 
 `P` — rend le son sans chaque nœud, en un lot, et range ce que chacun
-change. En fond (sclang hors-ligne prend des secondes) ; sur place en test.
+change. En fond par `_background!` (sclang hors-ligne prend des secondes) ;
+sur place en test.
 """
 function _synthdoc_measure_impacts!(p::SynthDocPane)
     (p.genome === nothing || p.measuring) && return false
@@ -91,21 +91,26 @@ function _synthdoc_measure_impacts!(p::SynthDocPane)
     _synthdoc_refresh_explain!(p)
     g = _copy_genome(p.genome)
     version = p.version
-    work = () -> begin
-        res = try measure_impacts(g) catch err; err end
-        lock(p.lock) do
-            (p.closed || p.version != version) && (p.measuring = false; return)   # le son a changé entre-temps
-            p.measuring = false
-            if res isa Exception
-                p.prune_note = first(sprint(showerror, res), 60)
-            else
-                for r in res; p.impacts[r.id] = r.impact; end
-            end
-            _synthdoc_refresh_explain!(p)
+    # La mesure (sclang hors-ligne) tourne en fond et ne touche pas au pane ;
+    # le résultat est rangé sur la tâche UI (`done`), seul fil qui écrit le pane.
+    done = (res, err) -> begin
+        (p.closed || p.version != version) && (p.measuring = false; return)   # le son a changé entre-temps
+        p.measuring = false
+        if err !== nothing
+            p.prune_note = first(sprint(showerror, err), 60)
+        else
+            for r in res; p.impacts[r.id] = r.impact; end
         end
+        _synthdoc_refresh_explain!(p)
         return
     end
-    _WAVE_SYNC[] ? work() : Threads.@spawn work()
+    work = () -> measure_impacts(g)
+    if _WAVE_SYNC[]
+        res = try (work(), nothing) catch err; (nothing, err) end
+        done(res...)
+    else
+        _background!(done, work)
+    end
     return true
 end
 

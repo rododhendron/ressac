@@ -42,9 +42,9 @@ de repli à 4 Hz garde le panneau vivant.
    type) qui fait un `SendReply` par trame.
 2. Des `OSCFunc` relaient les données vers l'écouteur UDP de Ressac sur
    le port 57121.
-3. L'écouteur Julia écrit dans `_APP_SCOPE_DATA` (celui du spectrogramme
-   pousse aussi dans un tampon circulaire).
-4. Le rendu du type actif lit ces globals.
+3. L'écouteur Julia publie chaque trame dans `SCOPE_STATE` (io_scope.jl ;
+   celle du spectrogramme va aussi dans un tampon circulaire).
+4. Le rendu du type actif lit la dernière trame (`scope_frame()`).
 
 Ajouter un scope = un `SynthDef` SC, un relais `OSCFunc`, un rendu Julia.
 

@@ -20,15 +20,22 @@ const _GA_HELD_NAME = :ga_held
 
 # ── Feedback d'audibilité sémantique (RMS mesuré par SC) ───────────
 # SC mesure l'amplitude de chaque candidat audionné et la renvoie via
-# /ressac/level. Le listener (thread de fond) écrit ici ; le pane lit.
+# /ressac/level. Le listener (thread de fond) écrit ici ; le pane lit une
+# copie (`_slot_levels()`). Écritures et lectures sous `_GA_LEVEL_LOCK`.
 const _GA_SLOT_LEVEL = Ref{Vector{Float32}}(zeros(Float32, 9))
 const _GA_SLOT_MEASURED = Ref{Vector{Bool}}(falses(9))
+const _GA_LEVEL_LOCK = ReentrantLock()
 
 function _reset_slot_levels!(n::Int)
-    _GA_SLOT_LEVEL[] = zeros(Float32, n)
-    _GA_SLOT_MEASURED[] = falses(n)
+    lock(_GA_LEVEL_LOCK) do
+        _GA_SLOT_LEVEL[] = zeros(Float32, n)
+        _GA_SLOT_MEASURED[] = falses(n)
+    end
     return nothing
 end
+
+"Les niveaux mesurés par candidat et lesquels sont mesurés : des copies."
+_slot_levels() = lock(() -> (copy(_GA_SLOT_LEVEL[]), copy(_GA_SLOT_MEASURED[])), _GA_LEVEL_LOCK)
 
 """
     _handle_synth_level!(args)
@@ -43,10 +50,12 @@ function _handle_synth_level!(args::Vector)
     slot = args[3] isa Integer ? Int(args[3]) :
            args[3] isa Number  ? Int(round(args[3])) : return
     amp = args[4] isa Number ? Float32(args[4]) : return
-    lv = _GA_SLOT_LEVEL[]; mk = _GA_SLOT_MEASURED[]
-    (1 <= slot <= length(lv)) || return
-    lv[slot] = max(lv[slot], amp)
-    mk[slot] = true
+    lock(_GA_LEVEL_LOCK) do
+        lv = _GA_SLOT_LEVEL[]; mk = _GA_SLOT_MEASURED[]
+        (1 <= slot <= length(lv)) || return
+        lv[slot] = max(lv[slot], amp)
+        mk[slot] = true
+    end
     return nothing
 end
 

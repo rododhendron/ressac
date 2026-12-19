@@ -616,16 +616,16 @@ end
         Tachikoma.view(app, frame)
         Tachikoma.view(app, frame)
         # Render with scope active.
-        _APP_SCOPE_TYPE[] = :wave
-        _APP_SCOPE_DATA[] = Float32[sin(2π * i / 32) for i in 0:63]
+        scope_type!(:wave)
+        _scope_publish!(Float32[sin(2π * i / 32) for i in 0:63])
         Tachikoma.view(app, frame)
-        _APP_SCOPE_TYPE[] = :amp
-        _APP_SCOPE_DATA[] = Float32[0.5]
+        scope_type!(:amp)
+        _scope_publish!(Float32[0.5])
         Tachikoma.view(app, frame)
-        _APP_SCOPE_TYPE[] = :spectrum
-        _APP_SCOPE_DATA[] = Float32[0.3 for _ in 1:48]
+        scope_type!(:spectrum)
+        _scope_publish!(Float32[0.3 for _ in 1:48])
         Tachikoma.view(app, frame)
-        _APP_SCOPE_TYPE[] = :off
+        scope_type!(:off)
 
         # Synth pane open + render with split.
         _open_sound!(app, "warm_synth")

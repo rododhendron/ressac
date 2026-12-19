@@ -1,4 +1,5 @@
 include(joinpath(@__DIR__, "helpers.jl"))
+using Sockets
 # Les tests de frontière (docs/journal/20261218_plan_architecture.md, A1).
 #
 # Ils décrivent ce que Ressac fait vu du dehors : du texte du joueur aux

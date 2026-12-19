@@ -101,7 +101,7 @@ function _make_drive_source(drive::Symbol, N::Int, spc::Int)
     drive === :audio_in || throw(ArgumentError(
         "unknown drive symbol :$drive (only :audio_in supported)"))
     function _audio_in_drive!(cycle, step, buf)
-        v = Ressac._AUDIO_IN_VALUE[] * _AUDIO_IN_GAIN_PA
+        v = Ressac.audio_in_level() * _AUDIO_IN_GAIN_PA
         @inbounds for i in 1:N
             buf[i] = v
         end

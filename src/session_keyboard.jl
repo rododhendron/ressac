@@ -78,11 +78,17 @@ function _cmd_output(args::Vector{String}; timeout::Real = 1.5)
     Sys.which(args[1]) === nothing && return ""
     try
         p = open(pipeline(Cmd(args); stderr = devnull))
+        # FF-TÂCHES : chien de garde. Le rappel ne touche qu'au processus
+        # local `p` ; le Timer est fermé même si la lecture échoue
+        # (docs/architecture.md, R4).
         t = Timer(timeout) do _
             process_running(p) && kill(p)
         end
-        out = read(p, String)
-        close(t)
+        out = try
+            read(p, String)
+        finally
+            close(t)
+        end
         return success(p) ? out : ""
     catch
         return ""

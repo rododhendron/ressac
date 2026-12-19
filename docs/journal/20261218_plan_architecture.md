@@ -31,7 +31,7 @@ coupées.
 | A0 | CI verte, fitness functions en place | CI verte sur 1.10 et `1` ; `test_architecture.jl` dans la suite | fait (2026-12-18) |
 | A1 | Tests de frontière | 9 tests listés plus bas, verts ; FF-RELOAD et FF-SANDBOX écrites | fait (2026-12-18), voir le bilan plus bas |
 | A2 | Le chemin chaud ne remonte plus | FF-COUCHES : 0 entrée depuis `io_*.jl` ; cycle scheduler ↔ drones coupé | fait (2026-12-18), voir le bilan plus bas |
-| A3 | L'état du scope et les fils | FF-TÂCHES sans `app_transport.jl` ni `pane_synthdoc.jl`, `Timer` justifiés ; plus aucune écriture sans verrou depuis le listener | petite |
+| A3 | L'état du scope et les fils | FF-TÂCHES sans `app_transport.jl` ni `pane_synthdoc.jl`, `Timer` justifiés ; plus aucune écriture sans verrou depuis le listener | fait (2026-12-19), voir le bilan plus bas |
 | A4 | `SynthDSL` sans paramètres cachés | FF-COUCHES : 0 entrée depuis `synth_*.jl` ; `_AUDITION_ARGS`, `_DRONE_CAPTURE`, `_INSTALLING_SYNTH` sortent de FF-GLOBAUX | moyenne |
 | A5 | Un seul mode | FF-MODES : `mode` + l'overlay | grande |
 | A6 | `RessacApp` en parties | FF-APP : objectif ≤ 60 champs | grande |
@@ -174,6 +174,38 @@ et `decode_packet(bytes)` (ouvrir un bundle OSC). Le test 6 est
   sont relus : ce qu'ils touchent, et depuis quel fil.
 - `pane_synthdoc.jl` lit `p.impacts` sous son verrou ; `_GA_SLOT_LEVEL`
   idem.
+
+**Bilan au 2026-12-19.** FF-TÂCHES passe de 7 à 5 fichiers, tous
+justifiés (`docs/architecture.md`, R4). Ce qui a été fait :
+
+- **`ScopeState`** (`io_scope.jl`) : type de scope, dernière trame
+  (`ScopeFrame`), mètres des orbits (`OrbitMeters`, des tuples) et entrée
+  audio (`AudioIn`), chacun dans un champ `@atomic`, remplacé en entier.
+  Écart au plan : pas de verrou mais des valeurs immuables dans des champs
+  atomiques, ce que le modèle mémoire de Julia garantit. Les mètres des
+  orbits se mettent à jour par `modifyfield!`. Le `empty!` sur une trame
+  publiée est remplacé par la publication d'une trame vide. Accès :
+  `scope_type()`, `scope_frame()`, `orbit_meters()`, `audio_in()` ; le
+  plugin reservoir lit `audio_in_level()`.
+- **L'écoute OSC** s'arrête avec `stop_live!` (`_stop_app_scope_listener!` :
+  le socket fermé débloque `recv`).
+- **`_export_current_synth!`** passe par deux `_background!` enchaînés :
+  les attentes en fond, tout ce qui touche à l'app (jouer le son, fermer la
+  prise, le journal) dans les suites, sur la tâche UI. Petit changement : si
+  le son ne joue pas, la prise est quand même fermée au bout de la durée.
+- **La mesure d'impacts** (`P`, `pane_synthdoc.jl`) passe par
+  `_background!` : le pane n'est plus écrit que par la tâche UI, son verrou
+  disparaît.
+- **Les deux `Timer`** sont des chiens de garde qui tuent un processus
+  externe ; commentés. Celui de `session_keyboard.jl` est désormais fermé
+  même si la lecture échoue.
+- **`_GA_SLOT_LEVEL`** : écrit et lu sous `_GA_LEVEL_LOCK`, le pane lit une
+  copie (`_slot_levels()`).
+- **FF-GLOBAUX** compte désormais les instances de `mutable struct` de
+  `src/` (angle mort du § 4.3). Elle passe de 189 à 182 : 10 `Ref` du scope
+  en moins, `SCOPE_STATE` en plus, et deux entrées qui existaient déjà sans
+  être vues (`_PANE_MODE`, `DEFAULT_SCHEDULER_HOOKS`).
+- Test de frontière 11 : `stop_live!` ferme l'écoute et rend son port.
 
 ## A4 — `SynthDSL` sans paramètres cachés
 

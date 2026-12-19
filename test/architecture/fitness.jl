@@ -301,13 +301,32 @@ const _MUTABLE_CTORS = (:Ref, :RefValue, :Dict, :IdDict, :Set, :WeakKeyDict, :Ve
 # Les verrous (`ReentrantLock()`) ne comptent pas : ils gardent un état, ils
 # n'en sont pas un.
 
-function _is_mutable_init(v)
+# Les `mutable struct` définies dans src/ : une instance tenue par un `const`
+# est un état global au même titre qu'un `Ref` (ajouté le 2026-12-19, étape
+# A3 ; avant, `SCOPE_STATE` ou `DEFAULT_SCHEDULER_HOOKS` échappaient à la
+# mesure).
+function mutable_struct_names()
+    out = Set{Symbol}()
+    for f in src_files()
+        _walk(parse_file(f)) do ex
+            if ex isa Expr && ex.head === :struct && ex.args[1] === true
+                hd = ex.args[2]
+                hd isa Expr && hd.head === :(<:) && (hd = hd.args[1])
+                n = _lhs_name(hd)
+                n isa Symbol && push!(out, n)
+            end
+        end
+    end
+    return out
+end
+
+function _is_mutable_init(v, mstructs::Set{Symbol} = Set{Symbol}())
     v isa Expr || return false
     if v.head === :call
         f = v.args[1]
         f isa Expr && f.head === :curly && (f = f.args[1])
         f isa Expr && f.head === :. && (f = f.args[end] isa QuoteNode ? f.args[end].value : nothing)
-        return f in _MUTABLE_CTORS
+        return f in _MUTABLE_CTORS || f in mstructs
     end
     # `T[]` et `[]` vides : un vecteur qu'on remplira. Un `T[a, b]` ou
     # `[a, b]` littéral est une table : non compté (limite, § 4.3).
@@ -316,9 +335,9 @@ function _is_mutable_init(v)
     # `const X = let … ; Dict(…) end` : la valeur est la dernière expression.
     if v.head === :let || v.head === :block
         body = v.head === :let ? v.args[end] : v
-        body isa Expr && body.head === :block || return _is_mutable_init(body)
+        body isa Expr && body.head === :block || return _is_mutable_init(body, mstructs)
         i = findlast(a -> !(a isa LineNumberNode), body.args)
-        return i !== nothing && _is_mutable_init(body.args[i])
+        return i !== nothing && _is_mutable_init(body.args[i], mstructs)
     end
     return false
 end
@@ -327,15 +346,16 @@ end
     mutable_globals() -> Set{String}
 
 « fichier :: NOM » pour chaque global mutable : `const X = Ref/Dict/Set/…()`,
-`const X = T[]`, `const X = let … Dict(…) end`, et tout global non `const`.
-Ne voit pas les instances de structs mutables (`const _PANE_MODE =
-PaneModeState()`) ni les tables littérales `const X = [a, b]` : limites
-connues (docs/architecture.md § 4.3).
+`const X = T[]`, `const X = let … Dict(…) end`, `const X = S(…)` où `S` est
+une `mutable struct` de src/, et tout global non `const`. Ne voit pas les
+tables littérales `const X = [a, b]` : limite connue
+(docs/architecture.md § 4.3).
 """
 function mutable_globals()
     out = Set{String}()
+    mstructs = mutable_struct_names()
     for f in src_files(), (n, kind, v) in toplevel_defs(parse_file(f))
-        if kind === :global || (kind === :const && _is_mutable_init(v))
+        if kind === :global || (kind === :const && _is_mutable_init(v, mstructs))
             push!(out, "$f :: $n")
         end
     end

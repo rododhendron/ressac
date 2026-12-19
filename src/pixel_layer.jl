@@ -358,7 +358,7 @@ function _paint_scope!(c::PixelCanvas)
     p = _ui()
     mid = c.h ÷ 2
     _px_rect!(c, 0, mid, c.w - 1, mid, p.x, 0.7)
-    data = _APP_SCOPE_TYPE[] === :wave ? _APP_SCOPE_DATA[] : Float32[]
+    data = scope_type() === :wave ? scope_frame().data : Float32[]
     n = length(data)
     n >= 2 || return
     prev = mid

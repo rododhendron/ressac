@@ -752,15 +752,15 @@ end
     # duration of the test, then restore.
     prev_sched = Ressac._LIVE_SCHEDULER[]
     Ressac._LIVE_SCHEDULER[] = app.scheduler
-    Ressac._APP_SCOPE_TYPE[] = :off
+    Ressac.scope_type!(:off)
     try
-        @test Ressac._APP_SCOPE_TYPE[] === :off
+        @test Ressac.scope_type() === :off
         _exec_ex_command!(app, "scope wave")
-        @test Ressac._APP_SCOPE_TYPE[] === :wave
+        @test Ressac.scope_type() === :wave
         _exec_ex_command!(app, "scope amp")
-        @test Ressac._APP_SCOPE_TYPE[] === :amp
+        @test Ressac.scope_type() === :amp
         _exec_ex_command!(app, "scope")
-        @test Ressac._APP_SCOPE_TYPE[] === :off
+        @test Ressac.scope_type() === :off
     finally
         Ressac._LIVE_SCHEDULER[] = prev_sched
     end

@@ -622,16 +622,16 @@ include(joinpath(@__DIR__, "helpers.jl"))
     # ── Audio-in drive ──────────────────────────────────────────────
 
     @testset "drive=:audio_in broadcasts the latest RMS to all neurons" begin
-        Ressac._AUDIO_IN_VALUE[] = 0.5
+        Ressac.set_audio_in!(0.5)
         src = Main.Reservoir._make_drive_source(:audio_in, 4, 100)
         buf = zeros(4)
         src(0, 1, buf)
         @test all(v -> isapprox(v, 0.5 * 1500.0; atol = 1e-9), buf)
         # Update the global → next call reads the new value.
-        Ressac._AUDIO_IN_VALUE[] = 0.1
+        Ressac.set_audio_in!(0.1)
         src(0, 2, buf)
         @test all(v -> isapprox(v, 0.1 * 1500.0; atol = 1e-9), buf)
-        Ressac._AUDIO_IN_VALUE[] = 0.0
+        Ressac.set_audio_in!(0.0)
     end
 
     @testset "drive=:audio_in rejects other symbol names" begin
@@ -641,12 +641,12 @@ include(joinpath(@__DIR__, "helpers.jl"))
 
     @testset "_handle_audio_in! clamps to [0, 1]" begin
         Ressac._handle_audio_in!(Any[Float32(0.7)])
-        @test Ressac._AUDIO_IN_VALUE[] ≈ 0.7f0    # Float32→Float64 noise
+        @test Ressac.audio_in_level() ≈ 0.7f0    # Float32→Float64 noise
         Ressac._handle_audio_in!(Any[Float32(2.0)])
-        @test Ressac._AUDIO_IN_VALUE[] == 1.0      # clamped to ceiling
+        @test Ressac.audio_in_level() == 1.0      # clamped to ceiling
         Ressac._handle_audio_in!(Any[Float32(-0.5)])
-        @test Ressac._AUDIO_IN_VALUE[] == 0.0      # clamped to floor
-        Ressac._AUDIO_IN_VALUE[] = 0.0
+        @test Ressac.audio_in_level() == 0.0      # clamped to floor
+        Ressac.set_audio_in!(0.0)
     end
 
     # ── History recording for the visual scope ──────────────────────
