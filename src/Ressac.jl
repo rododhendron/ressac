@@ -17,7 +17,7 @@ const TK = Tachikoma
 # ─── Core domain — pure pattern types + algebra, no I/O ───────────
 include("paths.jl")              # _config_dir / _cache_dir / _project_dir
 module Patterns
-using Random
+using Random: Random
 include("core_patterns.jl")      # Pattern{T}, Event{T}, query
 include("core_mininotation.jl")  # the p"…" / "…" parser
 include("core_combinators.jl")   # fast/slow/jux/every/sometimes/…
@@ -96,7 +96,7 @@ import .Patterns:
 # `IO` est le type de Julia : le module s'appelle Transport. Il voit tout
 # le domaine (Patterns) ; rien au-dessus.
 module Transport
-using Random
+using Random: Random
 import ..Patterns:
     @p_str, AltNode, AtomNode, ChordNode, ControlMap, ControlPattern, DegradeNode,
     EuclidNode, Event, MNode, MToken, MWeight, ParseState, Pattern, PolyNode,
@@ -196,7 +196,7 @@ include("keymap.jl")             # registre de bindings (pur) — barre, aide, w
 # ─── La couche synth, module Synth (A10) : DSL de synthèse, génome, GA ───
 # Elle voit Patterns, Transport et les chemins de la racine ; rien au-dessus.
 module Synth
-using Random
+using Random: Random, AbstractRNG
 import ..Patterns:
     @p_str, AltNode, AtomNode, ChordNode, ControlMap, ControlPattern, DegradeNode,
     EuclidNode, Event, MNode, MToken, MWeight, ParseState, Pattern, PolyNode,
@@ -385,7 +385,7 @@ using .SynthDSL
 # ─── La couche plugin, module Plugins (A10) : registres, chargement, routage ───
 # Elle voit Patterns, Transport, Synth (et le DSL) et les chemins de la racine.
 module Plugins
-using Random
+using Random: Random
 import ..Patterns:
     @p_str, AltNode, AtomNode, ChordNode, ControlMap, ControlPattern, DegradeNode,
     EuclidNode, Event, MNode, MToken, MWeight, ParseState, Pattern, PolyNode,
@@ -583,8 +583,8 @@ import .Plugins: DocEntry, InstrumentEntry, PluginCommand, PluginManifest, Sampl
 # ─── La couche live, module Live (A10) : la session de jeu ───
 # Elle voit toutes les couches plus basses ; rien de l'UI.
 module Live
-using Random
-using TOML
+using Random: Random
+using TOML: TOML
 import ..Patterns:
     @p_str, AltNode, AtomNode, ChordNode, ControlMap, ControlPattern, DegradeNode,
     EuclidNode, Event, MNode, MToken, MWeight, ParseState, Pattern, PolyNode,

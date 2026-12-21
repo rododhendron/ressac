@@ -1,4 +1,4 @@
-using Sockets
+using Sockets: Sockets, @ip_str, IPv4, UDPSocket, recv
 
 # OSC 1.0 — minimal encoder/decoder + UDP client.
 # Spec: https://opensoundcontrol.stanford.edu/spec-1_0.html

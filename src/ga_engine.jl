@@ -4,7 +4,7 @@
 # générations → brancher le modèle (3) ne changerait que next_generation!.
 # Chaque candidat porte un id + une origine ; un registre de lignée
 # permet de reconstruire l'ascendance d'un candidat sur commande.
-using Random
+using Random: Random, AbstractRNG
 
 mutable struct Candidate
     genome::Genome

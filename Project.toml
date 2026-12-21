@@ -18,7 +18,9 @@ Tachikoma = "468859d6-42d8-48b7-8ad9-1d312e0e3b0a"
 # copies écrites pour cette version (voir src/tk_patches.jl). Monter de
 # version = relire ces correctifs, puis changer `_TK_PATCHED_VERSION` avec.
 [compat]
+Aqua = "0.8"
 Dates = "1"
+ExplicitImports = "1.15"
 HTTP = "1.11.0"
 JSON = "1.6.0"
 PrecompileTools = "1"
@@ -28,13 +30,17 @@ Sockets = "1"
 Supposition = "0.3.5"
 TOML = "1"
 Tachikoma = "=2.1.0"
+Test = "1"
 julia = "1.13"
 
-# Supposition ne sert qu'aux tests par propriétés ; PackageCompiler n'est
+# Supposition ne sert qu'aux tests par propriétés, Aqua et ExplicitImports
+# qu'à test/test_qualite.jl ; PackageCompiler n'est
 # pas une dépendance (scripts/build_sysimage.jl l'installe à la demande).
 [extras]
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+ExplicitImports = "7d51a73a-1435-4ff3-83d9-f097790105c7"
 Supposition = "5a0628fe-1738-4658-9b6d-0b7605a9755b"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Supposition", "Test"]
+test = ["Aqua", "ExplicitImports", "Supposition", "Test"]

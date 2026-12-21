@@ -38,7 +38,7 @@ coupées.
 | A7 | `tick!` puis `view` | FF-VUE écrite et verte | fait (2026-12-21), voir le bilan plus bas |
 | A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | fait (2026-12-21), voir le bilan plus bas |
 | A9 | Le joueur dans un bac à sable | FF-MAIN vide | fait (2026-12-21), voir le bilan plus bas |
-| A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | en cours : FF-COUCHES vide, `Ressac.Patterns` (core), `Ressac.Transport` (io), `Ressac.Synth`, `Ressac.Plugins` et `Ressac.Live` faits, ui laissée dans la racine (2026-12-21), voir le bilan plus bas |
+| A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | fait (2026-12-21) : FF-COUCHES vide, `Ressac.Patterns` (core), `Ressac.Transport` (io), `Ressac.Synth`, `Ressac.Plugins`, `Ressac.Live` ; ui laissée dans la racine ; Aqua et ExplicitImports dans `test/test_qualite.jl`, voir le bilan plus bas |
 | A11 | Fitness functions dynamiques | FF-ALLOC en CI, FF-GIGUE et FF-RENDU en nightly | moyenne |
 
 A2, A3 et A4 sont indépendantes entre elles une fois A1 faite. A5 et A6
@@ -595,9 +595,29 @@ composition, qui n'a plus que `paths.jl`, les exports et la charge de
 précompilation. La décision des couches laisse ce choix (point 4,
 « ou reste dans la racine »). À reprendre si la racine grossit.
 
-**Reste d'A10.** Aqua.jl et ExplicitImports.jl. *Analyse :* la liste d'import
-« tous les noms » garde l'ancien espace plat ; ExplicitImports demandera
-plus tard de ne garder que ce que Ressac utilise vraiment.
+**Lot 7 : Aqua.jl et ExplicitImports.jl** (`test/test_qualite.jl`,
+versions 0.8.19 et 1.15.0, les dernières du registre General au
+2026-12-18). Aqua a trouvé trois choses, corrigées : `every(4, 1, p)`
+était ambigu entre `every(n, f, p)` et `every(n, décalage, f)` (aucune des
+deux n'a de sens, la nouvelle méthode lève une `ArgumentError` qui dit
+quoi écrire) ; `cat(ps::Pattern{T}...)` laissait `T` non lié pour
+`cat()` (au moins un pattern exigé) ; `Test` n'avait pas de borne de
+compat. `Aqua.test_all` passe ensuite sans rien désactiver.
+
+ExplicitImports : quatre vérifications tiennent (imports et accès
+qualifiés via le module propriétaire, pas d'auto-qualification, imports
+explicites de noms publics). Les sous-modules n'ont plus d'import
+implicite (`using Random: Random`, `using Sockets: …` dans `io_osc.jl`).
+Deux mesures sont des cliquets gelés dans le test : les 19 imports
+implicites de la racine (les `using Tachikoma`, `Dates`, `HTTP`… de
+l'UI) et 33 accès qualifiés à des noms non publics (Tachikoma surtout,
+que `tk_patches.jl` corrige, et des internes de Base). Les imports
+« périmés » ne sont pas vérifiés : les listes `import .X: …` reprennent
+tous les noms d'une couche, la plupart inutilisés par la racine par
+construction. *Analyse :* les réduire à ce que la racine et les tests
+utilisent vraiment est un chantier à part, qui toucherait l'API vue
+par `Ressac.nom`. `Ressac.Plugins` reste inanalysable pour
+ExplicitImports (l'`include` dynamique des modules de plugin).
 
 ## A8 et A9 — Plugins et joueur hors de `Main`
 

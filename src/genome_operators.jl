@@ -1,7 +1,7 @@
 # src/genome_operators.jl
 # Opérateurs = fonctions (Genome[, rng]) -> mutent en place, puis repair!.
 # Paramétrique, structurel, croisement.
-using Random
+using Random: Random, AbstractRNG
 
 _copy_genome(g::Genome) = deserialize_genome(serialize_genome(g))
 

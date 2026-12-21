@@ -381,16 +381,21 @@ qui note la variance d'un job à l'autre).
 | FF-ALLOC | R5 | zéro allocation par tick après chauffe | `@allocated`, puis [AllocCheck.jl](https://julialang.github.io/AllocCheck.jl/dev) | dynamique + statique | CI | à écrire (plan A11) |
 | FF-GIGUE | R5, § 1 | retard des ticks sur l'échéance (p99, max, part en retard) | harnais sans terminal, 10⁵ ticks | dynamique | nightly | à écrire (plan A11) |
 | FF-RENDU | R8 | temps d'une frame 120×40 | BenchmarkTools, AirspeedVelocity | dynamique | PR informatif, nightly bloquant | à écrire (plan A11) |
-| FF-AQUA | hygiène | ambiguïtés, piraterie, dépendances obsolètes, compat, tâches persistantes | [Aqua.jl](https://juliatesting.github.io/Aqua.jl/dev) `test_all` | statique | CI | à brancher (plan A10) |
-| FF-IMPORTS | R1 | imports explicites et accès qualifiés publics entre sous-modules | [ExplicitImports.jl](https://juliatesting.github.io/ExplicitImports.jl/stable/api) | statique | CI | après les sous-modules (A10) |
+| FF-AQUA | hygiène | ambiguïtés, piraterie, dépendances obsolètes, compat, tâches persistantes | [Aqua.jl](https://juliatesting.github.io/Aqua.jl/dev) `test_all` | statique | CI (`test/test_qualite.jl`) | branché (A10), rien de désactivé |
+| FF-IMPORTS | R1 | imports explicites et accès qualifiés publics entre sous-modules | [ExplicitImports.jl](https://juliatesting.github.io/ExplicitImports.jl/stable/api) | statique | CI (`test/test_qualite.jl`) | branché (A10) : 4 vérifications tenues, imports implicites de la racine et accès non publics en cliquet, imports périmés non vérifiés |
 | FF-JET | R5 | dispatch dynamique sur le chemin chaud | [JET.jl](https://aviatesk.github.io/JET.jl/dev) `@test_opt` | statique | CI, job `min` (JET exigé) | à brancher (A11) |
 
 *Analyse :* pourquoi des tests maison plutôt qu'un outil. Julia n'a pas
 d'équivalent d'ArchUnit ou d'import-linter (pas trouvé dans la recherche
 du 2026-12-18). Tant que tout vit dans un seul module, ExplicitImports ne
 voit pas de frontière à vérifier : c'est le parse des fichiers qui en tient
-lieu. Une fois les sous-modules en place, FF-IMPORTS remplace FF-COUCHES
-pour les flèches entre modules.
+lieu. *Correction (A10, 2026-12-21) :* on avait écrit que FF-IMPORTS
+remplacerait FF-COUCHES une fois les sous-modules en place. Ce n'est pas
+le cas : ce sont les sous-modules eux-mêmes qui refusent une flèche vers
+le haut au chargement (le nom n'existe pas encore) ; ExplicitImports ne
+connaît pas l'ordre des couches. Un accès qualifié `Ressac.f` écrit dans
+une couche basse passerait les deux ; FF-COUCHES le voit encore, elle
+reste.
 
 ### 4.3 Les limites connues des mesures
 
