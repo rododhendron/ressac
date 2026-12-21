@@ -136,7 +136,7 @@ function _handle_samples(plugin_dir, data, plugin_name)
             @error "plugin '$plugin_name' [samples]: path '$path' not found"
             continue
         end
-        send_osc(sched.osc, encode(OSCMessage("/dirt/loadSampleFolder", Any[path])))
+        send_osc(sched.osc, "/dirt/loadSampleFolder", Any[path])
         for sub in readdir(path; join=false)
             sub_path = joinpath(path, sub)
             isdir(sub_path) || continue
@@ -170,7 +170,7 @@ function _handle_samples(plugin_dir, data, plugin_name)
         end
         meta = get(metadata, name, Dict{String,Any}())
         register_sample!(SampleEntry(Symbol(name), plugin_name, path, variants, meta))
-        send_osc(sched.osc, encode(OSCMessage("/dirt/registerSample", Any[String(name), path])))
+        send_osc(sched.osc, "/dirt/registerSample", Any[String(name), path])
     end
 
     return nothing
@@ -345,7 +345,7 @@ function _load_synth_file!(sched, plugin_name, path)
             @error "plugin '$plugin_name' [synthdefs]: read failed for '$path': $(sprint(showerror, err))"
             return
         end
-        send_osc(sched.osc, encode(OSCMessage("/dirt/evalSC", Any[src])))
+        send_osc(sched.osc, "/dirt/evalSC", Any[src])
         # Les arguments de chaque SynthDef du fichier (`|freq = 440, …|`)
         # deviennent les "params" de l'entrée : c'est ce qui permet à
         # `n` / `note` de piloter `freq` et à la durée de suivre l'événement
@@ -368,25 +368,45 @@ function _load_synth_file!(sched, plugin_name, path)
             end
         end
     elseif ext == ".jl"
-        # Flag the install path so `play_synth` (called by the @synth
-        # macro inside the file) ships install-only OSC instead of the
-        # play-and-fire one. Otherwise every boot would play each
-        # user .jl synth once — audible "claquement" before the user
-        # touched anything.
-        _INSTALLING_SYNTH[] = true
+        # Installer sans jouer : les `@synth` du fichier passent par
+        # `play_synth`, qui sinon jouerait chaque synth .jl une fois au
+        # démarrage — un « claquement » avant la première touche.
         try
             # Même lecture que l'éditeur (T) : les lignes qui commencent par
             # `|>` sont recollées avant le parseur de Julia.
-            Base.include_string(SynthDSL, SynthDSL._dsl_preprocess(read(path, String)), path)
+            with_synth_output(SynthOutput(mode = :install)) do
+                Base.include_string(SynthDSL, SynthDSL._dsl_preprocess(read(path, String)), path)
+            end
         catch err
             @error "plugin '$plugin_name' [synthdefs]: .jl eval failed for '$path': $(sprint(showerror, err))"
-        finally
-            _INSTALLING_SYNTH[] = false
         end
     end
 end
 
 register_section_handler!(:synthdefs, _handle_synthdefs)
+
+"""
+    register_dsl_synth!(sc_name, params::NamedTuple, alias = nothing)
+
+Inscrit au registre des synthés un son compilé par le DSL, avec ses
+paramètres effectifs (seuls les nombres sont gardés), et son alias s'il en
+a un. Fusionne avec une entrée existante : le premier propriétaire et sa
+description restent, les paramètres sont remplacés.
+
+Branché sur `SynthDSL.on_synth_compiled!` : SynthDSL (couche synth) ne
+connaît pas les registres, il prévient (docs/architecture.md, R1).
+"""
+function register_dsl_synth!(sc_name::Symbol, eff::NamedTuple, alias = nothing)
+    register_synth!(SynthEntry(sc_name, "user-dsl",
+                               Dict{String,Any}("description" => "DSL-defined",
+                                                "tags" => ["dsl"],
+                                                "params" => Dict{String,Any}(String(k) => v for (k, v) in pairs(eff)
+                                                                             if v isa Real)));
+                    update = true)
+    alias !== nothing && register_synth_alias!(alias, sc_name)
+    return nothing
+end
+on_synth_compiled!(register_dsl_synth!)
 
 const _INSTRUMENT_RESERVED_KEYS = ("tags", "description", "comment")
 

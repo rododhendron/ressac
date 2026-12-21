@@ -121,8 +121,7 @@ function _kill_voices_for_line!(m::RessacApp, line::AbstractString)
     end
     isempty(names) && return
     for name in names
-        send_osc(sched.osc,
-            encode(OSCMessage("/ressac/freeByName", Any[String(name)])))
+        send_osc(sched.osc, "/ressac/freeByName", Any[String(name)])
     end
 end
 
@@ -187,7 +186,7 @@ function _preview_word_under_cursor!(m::RessacApp)
         return
     end
     push!(args, "cut"); push!(args, Int32(_PREVIEW_CUT_GROUP))
-    send_osc(sched.osc, encode(OSCMessage("/dirt/play", args)))
+    send_osc(sched.osc, "/dirt/play", args)
     _push_app_log!(m, "[INFO] K — écoute $kind $(mt.captures[1])")
 end
 

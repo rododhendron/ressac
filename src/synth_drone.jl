@@ -73,13 +73,6 @@ function drone_params(eff::NamedTuple)
     return names, defaults
 end
 
-function _drone_send(address::AbstractString, args::Vector{Any})
-    sched = live_scheduler()
-    sched === nothing && return false
-    send_osc(sched.osc, encode(OSCMessage(address, args)))
-    return true
-end
-
 _drone_kv(d::Drone) = begin
     args = Any[]
     for k in d.names
@@ -102,7 +95,7 @@ function drone_start!(id::Symbol, synth::Symbol, def::Symbol, src::AbstractStrin
     vals = Dict{Symbol,Float64}(k => get(values, k, defaults[k]) for k in names)
     d = Drone(id, def, synth, copy(names), copy(defaults), vals, origin)
     _drone_put!(d)
-    _drone_send("/ressac/drone/start", vcat(Any[String(id), String(def), String(src)], _drone_kv(d)))
+    live_send("/ressac/drone/start", vcat(Any[String(id), String(def), String(src)], _drone_kv(d)))
     return d
 end
 
@@ -122,7 +115,7 @@ Pose `key = val` sur le nœud vivant et dans le registre.
 function drone_set!(d::Drone, key::Symbol, val::Real)
     v = Float64(val)
     lock(() -> (d.values[key] = v), _DRONES_LOCK)
-    _drone_send("/ressac/drone/set", Any[String(d.id), String(d.def), String(key), Float32(v)])
+    live_send("/ressac/drone/set", Any[String(d.id), String(d.def), String(key), Float32(v)])
     return v
 end
 
@@ -138,7 +131,7 @@ function drone_stop!(id::Symbol)
         i === nothing ? false : (deleteat!(_DRONES, i); true)
     end
     found || return false
-    _drone_send("/ressac/drone/stop", Any[String(id)])
+    live_send("/ressac/drone/stop", Any[String(id)])
     return true
 end
 
@@ -151,7 +144,7 @@ function drone_stop_all!()
     n = lock(_DRONES_LOCK) do
         k = length(_DRONES); empty!(_DRONES); k
     end
-    n == 0 || _drone_send("/ressac/drone/stop", Any["*"])
+    n == 0 || live_send("/ressac/drone/stop", Any["*"])
     return n
 end
 

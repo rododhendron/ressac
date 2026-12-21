@@ -25,7 +25,7 @@ function _start_recording!(m::RessacApp, name=nothing)
         endswith(String(name), ".wav") ? String(name) : String(name) * ".wav"
     end
     path = joinpath(dir, fname)
-    send_osc(sched.osc, encode(OSCMessage("/ressac/recStart", Any[path])))
+    send_osc(sched.osc, "/ressac/recStart", Any[path])
     m.recording = true
     m.recording_path = path
     m.recording_start_ts = time()
@@ -45,7 +45,7 @@ function _stop_recording!(m::RessacApp)
         _push_app_log!(m, "[WARN] rec stop : pas d'enregistrement en cours")
         return
     end
-    send_osc(sched.osc, encode(OSCMessage("/ressac/recStop", Any[])))
+    send_osc(sched.osc, "/ressac/recStop")
     secs = round(time() - m.recording_start_ts; digits=1)
     _push_app_log!(m, "[INFO] rec ■ $(secs)s → $(m.recording_path)")
     m.recording = false
@@ -88,7 +88,7 @@ function _export_current_synth!(m::RessacApp; duration::Float64 = 4.0, pre_roll:
     # 1. quiet the scheduler so the take is just this synth.
     hush!(sched)
     # 2. open the WAV.
-    send_osc(sched.osc, encode(OSCMessage("/ressac/recStart", Any[path])))
+    send_osc(sched.osc, "/ressac/recStart", Any[path])
     m.recording = true
     m.recording_path = path
     m.recording_start_ts = time()
@@ -111,7 +111,7 @@ function _export_current_synth!(m::RessacApp; duration::Float64 = 4.0, pre_roll:
             _push_app_log!(m, "[ERROR] export : $(sprint(showerror, e))")
         end
         _background!(() -> (sleep(duration);
-                            send_osc(sched.osc, encode(OSCMessage("/ressac/recStop", Any[]))))) do _, err2
+                            send_osc(sched.osc, "/ressac/recStop"))) do _, err2
             m.recording = false
             m.recording_path = ""
             err2 === nothing ? _push_app_log!(m, "[INFO] export ■ → $(path)") :
@@ -133,7 +133,7 @@ function _panic!(m::RessacApp)
     sched = live_scheduler()
     sched === nothing || hush!(sched)
     if sched !== nothing
-        send_osc(sched.osc, encode(OSCMessage("/ressac/panic", Any[])))
+        send_osc(sched.osc, "/ressac/panic")
     end
     empty!(_DRONES)   # SC a tout libéré, le registre suit
     _push_app_log!(m, "[INFO] PANIC — tout le son est coupé")

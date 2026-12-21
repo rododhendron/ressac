@@ -34,11 +34,8 @@ end
 # Compile le texte (capture drone : rien n'est envoyé) et rend (nom, source, params).
 function _ld_compile(text::AbstractString)
     cap = Any[]
-    Ressac._DRONE_CAPTURE[] = cap
-    try
+    Ressac.with_synth_output(Ressac.SynthOutput(mode = :capture, capture = cap)) do
         Core.eval(_LD_S, _LD_S._dsl_parse_all(text))
-    finally
-        Ressac._DRONE_CAPTURE[] = nothing
     end
     return cap
 end

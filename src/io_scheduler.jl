@@ -166,6 +166,19 @@ par cet accesseur.
 """
 live_scheduler() = _LIVE_SCHEDULER[]
 
+"""
+    live_send(address, args = Any[]) -> Bool
+
+Envoie un message par la sortie OSC de la session live. Rend `false`, sans
+rien envoyer, quand aucune session ne tourne.
+"""
+function live_send(address::AbstractString, args::AbstractVector = Any[])
+    sched = live_scheduler()
+    sched === nothing && return false
+    send_osc(sched.osc, address, args)
+    return true
+end
+
 # Le scheduler de la session. Défini ici, sous ceux qui le lisent (scope,
 # drones, DSL de synthèse) ; écrit par live_boot.jl.
 const _LIVE_SCHEDULER = Ref{Union{Scheduler,Nothing}}(nothing)

@@ -25,9 +25,7 @@
 
 module SynthDSL
 
-import ..Ressac: live_scheduler, _INSTALLING_SYNTH, _AUDITION_ARGS, _DRONE_CAPTURE,
-                 send_osc, encode, OSCMessage,
-                 register_synth!, register_synth_alias!, SynthEntry
+import ..Ressac: live_scheduler, send_osc
 
 # Re-export the whole UGen surface so `using Ressac.SynthDSL` brings
 # everything in scope at once.
@@ -73,6 +71,7 @@ export play_buf, buf_rd
 export demand_seq, demand_white, t_rand
 # Top-level builders
 export build_synth, play_synth, @synth, synth_source, drone_def_name, build_drone_synth
+export SynthOutput, with_synth_output, synth_output, on_synth_compiled!
 
 # ════════════════════════════════════════════════════════════════════
 # Sig type & rendering
@@ -943,12 +942,88 @@ the generated SC without playing it.
 """
 synth_source(args...; kwargs...) = build_synth(args...; kwargs...)
 
-"""
-    play_synth(sc_name, sig; alias=nothing, kwargs...) -> String
+# ── Où va un son compilé ───────────────────────────────────────────
+# `play_synth` est appelé par la macro `@synth`, au milieu d'un texte que
+# l'appelant évalue : il ne peut pas recevoir d'arguments de cet appelant.
+# Celui-ci décrit donc la sortie dans un contexte propre à la tâche
+# (`with_synth_output`), qui se défait seul à la sortie du bloc, même sur
+# une erreur ; un appel direct peut aussi la passer (`out = …`).
+# (docs/architecture.md, R1 et R3 ; plan d'architecture, étape A4.)
 
-Compile via `build_synth`, send to SC via `/ressac/evalAndPlay`
-(same path as T), and register the synth so :browse / :lib / pattern
-lookups see it.
+"""
+    SynthOutput(; mode = :play, osc = nothing, audition = Any[], capture = nothing)
+
+Ce que [`play_synth`](@ref) fait d'un son compilé :
+
+- `mode = :play` : `/ressac/evalAndPlay`, qui installe le SynthDef et le
+  joue une fois (le `T` de l'éditeur) ; `audition` s'ajoute au message en
+  paires clé/valeur (la note d'audition) ;
+- `mode = :install` : `/dirt/evalSC` du son et de son jumeau à porte, sans
+  rien jouer (chargement des plugins, sons définis depuis l'éditeur) ;
+- `mode = :capture` : rien n'est envoyé ; `(nom, source de la variante à
+  porte, paramètres effectifs)` est poussé dans `capture` (le `D` des
+  drones).
+
+`osc` est la sortie : `nothing` prend celle de la session live, et rien
+n'est envoyé quand aucune session ne tourne.
+"""
+struct SynthOutput
+    mode::Symbol
+    osc::Any
+    audition::Vector{Any}
+    capture::Union{Vector{Any},Nothing}
+    function SynthOutput(mode::Symbol, osc, audition::Vector{Any}, capture)
+        mode in (:play, :install, :capture) ||
+            throw(ArgumentError("SynthOutput : mode :$mode inconnu (:play, :install ou :capture)"))
+        mode === :capture && capture === nothing &&
+            throw(ArgumentError("SynthOutput : le mode :capture demande un vecteur `capture`"))
+        new(mode, osc, audition, capture)
+    end
+end
+
+SynthOutput(; mode::Symbol = :play, osc = nothing, audition::AbstractVector = Any[],
+            capture::Union{Vector{Any},Nothing} = nothing) =
+    SynthOutput(mode, osc, Vector{Any}(audition), capture)
+
+const _SYNTH_OUTPUT_KEY = :ressac_synth_output
+
+"""
+    with_synth_output(f, out::SynthOutput)
+
+Appelle `f()` ; les `play_synth` (donc les `@synth`) évalués pendant ce
+temps, dans cette tâche, envoient leur son selon `out`.
+"""
+with_synth_output(f, out::SynthOutput) = task_local_storage(f, _SYNTH_OUTPUT_KEY, out)
+
+"""
+    synth_output() -> SynthOutput
+
+La sortie en vigueur : celle du `with_synth_output` le plus proche, sinon
+`SynthOutput()` (jouer une fois sur la session live).
+"""
+synth_output() = get(task_local_storage(), _SYNTH_OUTPUT_KEY, SynthOutput())::SynthOutput
+
+# Prévenu de chaque son compilé : `f(sc_name, params_effectifs, alias)`.
+# La couche plugin y branche l'inscription au registre des synthés
+# (plugin_handlers.jl) : ce fichier ne connaît pas les registres.
+const _ON_SYNTH_COMPILED = Ref{Any}((name, eff, alias) -> nothing)
+
+"""
+    on_synth_compiled!(f)
+
+Installe `f(sc_name, params, alias)`, appelé pour chaque son compilé par
+[`play_synth`](@ref), qu'il soit joué, installé ou capturé.
+"""
+on_synth_compiled!(f) = (_ON_SYNTH_COMPILED[] = f; nothing)
+
+"""
+    play_synth(sc_name, sig; alias=nothing, out=synth_output(), kwargs...) -> String
+
+Compile via `build_synth`, send to SC as `out` says (a
+[`SynthOutput`](@ref) ; by default `/ressac/evalAndPlay` on the live
+session, same path as T), and announce the synth to
+`on_synth_compiled!`, through which Ressac registers it so :browse /
+:lib / pattern lookups see it.
 
 `sc_name` is the SynthDef name shipped to SuperCollider — typically
 derived from the source filename so the file-on-disk and the SC
@@ -972,50 +1047,37 @@ play_synth(sc_name::Symbol, f::Function; kwargs...) =
                         "écris `saw(:freq) |> nom(…)` (le signal d'abord, puis l'étape entre parenthèses)"))
 
 function play_synth(sc_name::Symbol, sig::Sig;
-                    alias::Union{Symbol,Nothing} = nothing, kwargs...)
+                    alias::Union{Symbol,Nothing} = nothing,
+                    out::SynthOutput = synth_output(), kwargs...)
     src = build_synth(sc_name, sig; kwargs...)
     kw = Dict{Symbol,Any}(kwargs)
     declared = get(kw, :params, NamedTuple())
     eff = effective_params(declared)
-    cap = _DRONE_CAPTURE[]
-    if cap isa Vector
+    if out.mode === :capture
         # L'éditeur veut un drone : on ne joue rien, on lui rend la variante
         # à porte et les paramètres qu'il pourra moduler.
-        push!(cap, (sc_name, build_drone_synth(sc_name, sig; kwargs...), eff))
-        _register_dsl_synth!(sc_name, eff, alias)
+        push!(out.capture, (sc_name, build_drone_synth(sc_name, sig; kwargs...), eff))
+        _ON_SYNTH_COMPILED[](sc_name, eff, alias)
         return src
     end
-    sched = live_scheduler()
-    sched === nothing && return src
-    # When _INSTALLING_SYNTH is true (set by the plugin loader during
-    # Base.include of a .jl synth file), ship the install-only OSC.
-    # Otherwise we're in the interactive `T` / `:test` path and want
-    # SC to both register the SynthDef AND fire it once. Without this
-    # split, plugin-loaded synths played a one-shot every session boot.
-    if _INSTALLING_SYNTH[]
-        send_osc(sched.osc, encode(OSCMessage("/dirt/evalSC", Any[src])))
+    osc = out.osc
+    if osc === nothing
+        sched = live_scheduler()
+        sched === nothing && return src
+        osc = sched.osc
+    end
+    if out.mode === :install
+        # Installer sans jouer : sans cette voie, le chargement des plugins
+        # jouait chaque synth .jl une fois au démarrage.
+        send_osc(osc, "/dirt/evalSC", Any[src])
         # Le jumeau à porte aussi, pour que PLAY puisse tenir ce synth en
         # drone sans repasser par l'éditeur.
-        send_osc(sched.osc, encode(OSCMessage("/dirt/evalSC",
-                                              Any[build_drone_synth(sc_name, sig; kwargs...)])))
+        send_osc(osc, "/dirt/evalSC", Any[build_drone_synth(sc_name, sig; kwargs...)])
     else
-        send_osc(sched.osc,
-                 encode(OSCMessage("/ressac/evalAndPlay",
-                                    Any[String(sc_name), src, _AUDITION_ARGS[]...])))
+        send_osc(osc, "/ressac/evalAndPlay", Any[String(sc_name), src, out.audition...])
     end
-    _register_dsl_synth!(sc_name, eff, alias)
+    _ON_SYNTH_COMPILED[](sc_name, eff, alias)
     src
-end
-
-function _register_dsl_synth!(sc_name::Symbol, eff::NamedTuple, alias)
-    register_synth!(SynthEntry(sc_name, "user-dsl",
-                               Dict{String,Any}("description" => "DSL-defined",
-                                                "tags" => ["dsl"],
-                                                "params" => Dict{String,Any}(String(k) => v for (k, v) in pairs(eff)
-                                                                             if v isa Real)));
-                    update = true)
-    alias !== nothing && register_synth_alias!(alias, sc_name)
-    return nothing
 end
 
 """

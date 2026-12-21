@@ -266,17 +266,17 @@ _count_sound(mock, name) = count(b -> occursin("\0$(name)\0", String(copy(b))), 
             @test_logs (:warn, r"shadowed by a new definition") Ressac.register_scale!(sc(300.0))
             delete!(Ressac._SCALES, :zzscale); delete!(Ressac._SCALE_OWNERS, :zzscale)
             # T sur le @synth : les params arrivent, le propriétaire reste.
-            @test_logs Ressac.SynthDSL._register_dsl_synth!(:zz, (freq = 220, cutoff = 900), nothing)
+            @test_logs Ressac.register_dsl_synth!(:zz, (freq = 220, cutoff = 900), nothing)
             e = Ressac.synth_info(:zz)
             @test e.plugin == "user-synths" && e.metadata["description"] == "relu"
             @test e.metadata["params"] == Dict{String,Any}("freq" => 220, "cutoff" => 900)
             @test Ressac._pitch_target(:zz) !== nothing
             # Ré-évaluer avec d'autres params : ils remplacent les anciens.
-            Ressac.SynthDSL._register_dsl_synth!(:zz, (cutoff = 1200,), nothing)
+            Ressac.register_dsl_synth!(:zz, (cutoff = 1200,), nothing)
             @test Ressac.synth_info(:zz).metadata["params"] == Dict{String,Any}("cutoff" => 1200)
             @test Ressac._pitch_target(:zz) === nothing
             # Ordre inverse — T d'abord, le manifeste ensuite : même résultat.
-            Ressac.SynthDSL._register_dsl_synth!(:yy, (freq = 110,), nothing)
+            Ressac.register_dsl_synth!(:yy, (freq = 110,), nothing)
             @test_logs Ressac.register_synth!(Ressac.SynthEntry(:yy, "user-synths", meta("description" => "manifeste")))
             e = Ressac.synth_info(:yy)
             @test e.plugin == "user-synths" && e.metadata["description"] == "manifeste"

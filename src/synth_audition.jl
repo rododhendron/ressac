@@ -66,10 +66,6 @@ osc_reply_handler!(_handle_synth_level!, "/ressac/level")
 _slot_index(name::Symbol) =
     (m = match(r"^ga_slot(\d+)$", String(name)); m === nothing ? 0 : parse(Int, m.captures[1]))
 
-function _send(osc, address::AbstractString, args::Vector)
-    send_osc(osc, encode(OSCMessage(address, args)))
-end
-
 # Définit (sans jouer) tous les candidats de la génération. Borne : on
 # réécrit les MÊMES noms → SC n'accumule jamais plus de N SynthDefs.
 function enqueue_generation!(st::AuditionState, osc, genomes::Vector{Genome})
@@ -77,7 +73,7 @@ function enqueue_generation!(st::AuditionState, osc, genomes::Vector{Genome})
     _reset_slot_levels!(length(st.slot_names))   # nouvelle génération → niveaux remis à zéro
     for i in 1:n
         src = render_synthdef(genomes[i], st.slot_names[i])
-        _send(osc, "/dirt/evalSC", Any[src])
+        send_osc(osc, "/dirt/evalSC", Any[src])
         st.ready[i] = true
     end
     return st
@@ -95,7 +91,7 @@ function audition_play!(st::AuditionState, osc, slot::Int,
     # OSC ne supporte pas Float64 → Float32 pour les args numériques.
     # `/ressac/preview` : comme `/ressac/play`, mais vers la sortie des
     # écoutes (le casque seul quand `:casque` est mis).
-    _send(osc, "/ressac/preview",
+    send_osc(osc, "/ressac/preview",
           Any[String(name), "freq", Float32(freq), "sustain", Float32(sustain)])
     return st
 end
@@ -106,14 +102,14 @@ function audition_hold!(st::AuditionState, osc, g::Genome,
     # La hauteur et la durée demandées partent avec la note, comme pour
     # `audition_play!` (sans elles, le son tenu jouait toujours les défauts
     # du génome).
-    _send(osc, "/ressac/evalAndPlay",
+    send_osc(osc, "/ressac/evalAndPlay",
           Any[String(_GA_HELD_NAME), src, "freq", Float32(freq), "sustain", Float32(sustain)])
     st.held_active = true
     return st
 end
 
 function audition_stop!(st::AuditionState, osc)
-    _send(osc, "/ressac/free", Any[String(_GA_HELD_NAME)])
+    send_osc(osc, "/ressac/free", Any[String(_GA_HELD_NAME)])
     st.held_active = false
     return st
 end

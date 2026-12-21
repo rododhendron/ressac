@@ -32,7 +32,7 @@ coupées.
 | A1 | Tests de frontière | 9 tests listés plus bas, verts ; FF-RELOAD et FF-SANDBOX écrites | fait (2026-12-18), voir le bilan plus bas |
 | A2 | Le chemin chaud ne remonte plus | FF-COUCHES : 0 entrée depuis `io_*.jl` ; cycle scheduler ↔ drones coupé | fait (2026-12-18), voir le bilan plus bas |
 | A3 | L'état du scope et les fils | FF-TÂCHES sans `app_transport.jl` ni `pane_synthdoc.jl`, `Timer` justifiés ; plus aucune écriture sans verrou depuis le listener | fait (2026-12-19), voir le bilan plus bas |
-| A4 | `SynthDSL` sans paramètres cachés | FF-COUCHES : 0 entrée depuis `synth_*.jl` ; `_AUDITION_ARGS`, `_DRONE_CAPTURE`, `_INSTALLING_SYNTH` sortent de FF-GLOBAUX | moyenne |
+| A4 | `SynthDSL` sans paramètres cachés | FF-COUCHES : 0 entrée depuis `synth_*.jl` ; `_AUDITION_ARGS`, `_DRONE_CAPTURE`, `_INSTALLING_SYNTH` sortent de FF-GLOBAUX | fait (2026-12-19), voir le bilan plus bas |
 | A5 | Un seul mode | FF-MODES : `mode` + l'overlay | grande |
 | A6 | `RessacApp` en parties | FF-APP : objectif ≤ 60 champs | grande |
 | A7 | `tick!` puis `view` | FF-VUE écrite et verte | moyenne |
@@ -220,6 +220,38 @@ justifiés (`docs/architecture.md`, R4). Ce qui a été fait :
 - Au passage, l'idiome `send_osc(osc, encode(OSCMessage(…)))`, recopié
   environ 26 fois dans `src/`, passe par une seule fonction : il existe
   déjà deux aides locales (`_send`, `_drone_send`) à unifier.
+
+**Bilan au 2026-12-19.** FF-COUCHES passe de 22 à 16 entrées (plus rien
+depuis `synth_*.jl`), FF-GLOBAUX de 182 à 180.
+
+- **`SynthOutput`** (`synth_dsl.jl`) dit ce que `play_synth` fait d'un son
+  compilé : `:play` (`/ressac/evalAndPlay`, avec la note d'audition),
+  `:install` (`/dirt/evalSC` du son et de son jumeau à porte) ou
+  `:capture` (rien n'est envoyé, la variante drone est rendue). Son client
+  OSC est un champ : `nothing` prend la session live.
+- **Écart au plan** : `play_synth` est appelé par la macro `@synth`, au
+  milieu d'un texte que l'appelant évalue ; il ne peut donc pas recevoir
+  d'arguments de cet appelant. La sortie se passe soit en argument
+  (`out = …`, pour un appel direct), soit par `with_synth_output(f, out)`,
+  un contexte propre à la tâche (`task_local_storage`, comme le
+  `SessionContext` de A2) qui se défait seul, même sur une erreur. Les
+  `ScopedValue` de Base le feraient aussi, et seraient vus des tâches
+  filles, mais ils arrivent avec Julia 1.11 et Ressac tient 1.10.
+- Les trois `Ref` de `plugin_registry.jl` disparaissent, avec les
+  sauvegardes et restaurations à la main des six appelants.
+- **L'inscription au registre** passe par un crochet :
+  `on_synth_compiled!` (couche synth), rempli par `plugin_handlers.jl`
+  avec `register_dsl_synth!` (couche plugin, public). FF-GLOBAUX : trois
+  `Ref` en moins, le crochet `_ON_SYNTH_COMPILED` en plus.
+- **L'idiome d'envoi** : `send_osc(client, adresse, args)` (`io_osc.jl`)
+  remplace les 30 copies de `send_osc(c, encode(OSCMessage(…)))` de `src/`
+  (le plan en comptait 26 : quatre tenaient sur plusieurs lignes), plus
+  deux dans le plugin `sc-discoverer` ; `live_send(adresse, args)`
+  (`io_scheduler.jl`) envoie par la session live et rend `false` sans
+  elle. `_send` (`synth_audition.jl`) et `_drone_send` (`synth_drone.jl`)
+  disparaissent.
+- Test de frontière 12 : un son compilé va où on le dit, sans session
+  live, et le contexte se défait après une erreur.
 
 ## A5 et A6 — Un seul mode, `RessacApp` en parties
 

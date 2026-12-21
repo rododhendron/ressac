@@ -178,11 +178,9 @@ end
         @test count("WhiteNoise.ar", heard) == 2
         dsl = Ressac.render_dsl(g, :rt)
         @test occursin("n1 = white()", dsl)
-        cap = Any[]; Ressac._DRONE_CAPTURE[] = cap
-        try
+        cap = Any[]
+        Ressac.with_synth_output(Ressac.SynthOutput(mode = :capture, capture = cap)) do
             Core.eval(Ressac.SynthDSL, Ressac.SynthDSL._dsl_parse_all(dsl))
-        finally
-            Ressac._DRONE_CAPTURE[] = nothing
         end
         @test count("WhiteNoise.ar", cap[end][2]) == 2          # le DSL exporté compile aussi deux bruits
         # …et il se relit en un génome qui rend le même SC.

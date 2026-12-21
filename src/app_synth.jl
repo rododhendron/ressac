@@ -153,11 +153,8 @@ function _audition_synth_text!(m::RessacApp, tab::Sound, src::AbstractString;
     extra = _audition_args(m, tab, src)
     src = _align_dsl_synth_name(src, tab.name)
     try
-        _AUDITION_ARGS[] = extra
-        try
+        with_synth_output(SynthOutput(audition = extra)) do
             Core.eval(SynthDSL, SynthDSL._dsl_parse_all(src))
-        finally
-            _AUDITION_ARGS[] = Any[]
         end
         _note_played!(src)
         _push_app_log!(m, "[INFO] $what $(tab.name)$(_audition_note_suffix(m, extra))")

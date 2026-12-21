@@ -136,15 +136,13 @@ function _explore_slot_adopt!(m::RessacApp)
     mkpath(dirname(path))
     write(path, "# trouvé dans l'explorateur pour $slot\n\n" * text)
     # Le son existe pour SuperCollider avant que la ligne ne le demande.
-    was = _INSTALLING_SYNTH[]
-    _INSTALLING_SYNTH[] = true
     try
-        Core.eval(SynthDSL, SynthDSL._dsl_parse_all(text))
+        with_synth_output(SynthOutput(mode = :install)) do
+            Core.eval(SynthDSL, SynthDSL._dsl_parse_all(text))
+        end
     catch err
         _push_app_log!(m, "[ERROR] le candidat ne se définit pas : $(first(sprint(showerror, err), 160))")
         return
-    finally
-        _INSTALLING_SYNTH[] = was
     end
     register_synth!(SynthEntry(Symbol(name), "user-synths",
         Dict{String,Any}("description" => "trouvé dans l'explorateur", "tags" => ["user", "dsl"],

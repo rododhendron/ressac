@@ -106,8 +106,10 @@ end
     keep = "@synth :e (freq=220) begin\n  n1 = saw(:freq) |> rlpf(800, 0.3)\n  f(n1 |> amp(2), 3)\nend\n"
     @test f(keep) == keep
     # le son joue pareil : même SynthDef avant et après
-    cap(t) = (c = Any[]; Ressac._DRONE_CAPTURE[] = c;
-              try Core.eval(Ressac.SynthDSL, Ressac.SynthDSL._dsl_parse_all(t)) finally Ressac._DRONE_CAPTURE[] = nothing end; c[end][2])
+    cap(t) = (c = Any[];
+              Ressac.with_synth_output(Ressac.SynthOutput(mode = :capture, capture = c)) do
+                  Core.eval(Ressac.SynthDSL, Ressac.SynthDSL._dsl_parse_all(t))
+              end; c[end][2])
     @test cap(one) == cap(f(one))
 end
 

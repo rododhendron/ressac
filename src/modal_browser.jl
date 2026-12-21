@@ -159,7 +159,7 @@ function _browser_preview!(m::RessacApp, entry::_BrowserEntry)
         push!(args, "release"); push!(args, Float32(0.4))
     end
     push!(args, "cut"); push!(args, Int32(_PREVIEW_CUT_GROUP))
-    send_osc(sched.osc, encode(OSCMessage("/dirt/play", args)))
+    send_osc(sched.osc, "/dirt/play", args)
 end
 
 function _browser_insert!(m::RessacApp, entry::_BrowserEntry)

@@ -117,8 +117,7 @@ function _sc_meta_roundtrip(; timeout::Real = 3.0)
         try; put!(ch, (v, c)); catch; end
     end
     try
-        Ressac.send_osc(sched.osc,
-            Ressac.encode(Ressac.OSCMessage("/ressac/sc-meta", Any[])))
+        Ressac.send_osc(sched.osc, "/ressac/sc-meta")
         _take_with_timeout(ch, timeout)
     finally
         Ressac.osc_reply_handler_remove!("/ressac/sc-meta-reply")
@@ -192,8 +191,7 @@ function _handle_sc_discover(plugin_dir, data, plugin_name;
         try; put!(ack_ch, count); catch; end
     end
     try
-        Ressac.send_osc(sched.osc,
-            Ressac.encode(Ressac.OSCMessage("/dirt/evalSC", Any[script])))
+        Ressac.send_osc(sched.osc, "/dirt/evalSC", Any[script])
         result = _take_with_timeout(ack_ch, discovery_timeout)
         if result === nothing
             @error "sc-autodiscover: discovery timed out after $(discovery_timeout)s"

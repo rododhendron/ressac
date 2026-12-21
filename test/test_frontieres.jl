@@ -340,4 +340,65 @@ end
         @test 2.0 in vus                                     # 1 s = 2 cycles à 2 cps
         @test count(==(2.0), vus) == 2                       # d1, et d2 qui le rejoue
     end
+
+    # ── 11. Les fils de la session (A3) ────────────────────────────────
+    # L'écoute OSC du scope appartient à la session : `stop_live!` l'arrête
+    # et rend son port, au lieu de la laisser tourner après le live.
+    @testset "11 — stop_live! ferme l'écoute OSC et libère son port" begin
+        prise(port) = (s = UDPSocket(); ok = bind(s, ip"127.0.0.1", port); close(s); !ok)
+        libre = something(findfirst(p -> !prise(p), 47000:47999), 1) + 46999
+        ancien = Ressac._SCOPE_LISTEN_PORT[]
+        Ressac._SCOPE_LISTEN_PORT[] = libre
+        try
+            _with_live_app() do app, frame
+                _exec_ex_command!(app, "scope wave")
+                @test Ressac.scope_type() === :wave
+                @test Ressac._SCOPE_LISTENER_SOCKET[] !== nothing
+                @test prise(libre)                           # l'écoute tient le port
+                Ressac.stop_live!()
+                @test Ressac.live_scheduler() === nothing
+                @test Ressac._SCOPE_LISTENER_SOCKET[] === nothing
+                @test !prise(libre)                          # rendu
+            end
+        finally
+            Ressac._SCOPE_LISTENER_SOCKET[] === nothing ||       # le test a cassé avant stop_live!
+                _with_live_app((app, frame) -> Ressac.stop_live!())
+            Ressac._SCOPE_LISTEN_PORT[] = ancien
+            Ressac.scope_type!(:off)
+        end
+    end
+
+    # ── 12. Le DSL de synthèse sans paramètres cachés (A4) ─────────────
+    # `play_synth` envoie où on le lui dit, sans session live, et inscrit
+    # le son par le crochet de la couche plugin ; le contexte posé autour
+    # d'un texte évalué se défait seul, même sur une erreur.
+    @testset "12 — un son compilé va où on le dit, et le contexte se défait" begin
+        D = Ressac.SynthDSL
+        @test Ressac.live_scheduler() === nothing
+        mock = MockOSCClient()
+        try
+            D.play_synth(:fr12, D.saw(:freq); params = (freq = 110,),
+                         out = Ressac.SynthOutput(mode = :install, osc = mock))
+            @test [m.address for m in _fr_messages(mock)] == ["/dirt/evalSC", "/dirt/evalSC"]
+            @test Ressac.synth_info(:fr12).metadata["params"]["freq"] == 110
+            empty!(mock.sent)
+            Ressac.with_synth_output(Ressac.SynthOutput(osc = mock, audition = Any["freq", 220.0f0])) do
+                Core.eval(D, Meta.parse("@synth :fr12 sin_osc(:freq)"))
+            end
+            m = only(_fr_messages(mock))
+            @test m.address == "/ressac/evalAndPlay" && m.args[1] == "fr12" && m.args[3:4] == Any["freq", 220.0f0]
+            # Sortie par défaut, hors contexte : sans session live, rien ne part.
+            @test Ressac.synth_output().mode === :play && isempty(Ressac.synth_output().audition)
+            empty!(mock.sent)
+            D.play_synth(:fr12, D.saw(:freq))
+            @test isempty(mock.sent)
+            cap = Any[]
+            @test_throws ErrorException Ressac.with_synth_output(Ressac.SynthOutput(mode = :capture, capture = cap)) do
+                D.play_synth(:fr12, D.saw(:freq)); error("boum")
+            end
+            @test length(cap) == 1 && Ressac.synth_output().mode === :play
+        finally
+            delete!(Ressac._SYNTH_REGISTRY, :fr12)
+        end
+    end
 end

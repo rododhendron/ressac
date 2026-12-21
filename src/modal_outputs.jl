@@ -53,8 +53,8 @@ function _audio_tell_sc!(m::RessacApp)
     osc = m.scheduler.osc
     has = !isempty(s.casque)
     try
-        send_osc(osc, encode(OSCMessage("/ressac/casque", Any[Int32(has ? 1 : 0)])))
-        send_osc(osc, encode(OSCMessage("/ressac/previewOut", Any[Int32(has && s.preview ? 2 : 0)])))
+        send_osc(osc, "/ressac/casque", Any[Int32(has ? 1 : 0)])
+        send_osc(osc, "/ressac/previewOut", Any[Int32(has && s.preview ? 2 : 0)])
     catch
     end
     return
