@@ -119,6 +119,7 @@ include("pane_synthdoc.jl")      # DOC du workspace synth : doc · explication �
 include("pixel_types.jl")        # PixelNote, PixelLane, PixelScene
 include("atelier_types.jl")      # LinkSpan, AtelierItem, AtelierState
 include("slot_state.jl")         # blocs @dN du texte + état de chaque ligne (pur)
+include("app_input_mode.jl")     # le mode de saisie exclusif (InputMode), un seul champ
 include("app_model.jl")          # RessacApp + accesseurs + workspace par défaut
 include("app_jobs.jl")           # travail lent hors de la tâche UI (_background!, _drain_jobs!)
 include("app_hover.jl")          # bulle de glossaire au survol (avant les étapes clavier)
@@ -688,7 +689,7 @@ end
         _panic!(app)
 
         # Pause + resume render path.
-        app.paused = true
+        app.mode = PausedMode()
         Tachikoma.view(app, frame)
         Tachikoma.update!(app, Tachikoma.KeyEvent(:char, 'x', Tachikoma.key_press))
         Tachikoma.view(app, frame)

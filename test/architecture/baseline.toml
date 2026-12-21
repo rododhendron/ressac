@@ -3,23 +3,19 @@
 # Ne s'édite pas à la main sauf pour retirer une entrée corrigée.
 # Voir docs/architecture.md § 4.
 
-app_field_count = 142
+app_field_count = 132
 
 app_mode_fields = [
     "help_return",
     "loop",
     "modal",
     "modul",
-    "paused",
     "pending_atelier",
     "pending_find",
     "pending_gc",
     "pending_leader",
     "pending_obj",
-    "piano_active",
-    "piano_rec",
     "placeholder_active",
-    "tap_recording",
     "vim_in_insert",
     "visual_active",
     "visual_kind",

@@ -48,23 +48,23 @@ const _PIANO_KEYMAP = Dict{Char,Int}(
 )
 
 function _piano_start!(m::RessacApp;
-                       synth::AbstractString = m.piano_synth,
+                       synth::AbstractString = m.piano.synth,
                        record::Bool = false)
-    m.piano_active = true
-    m.piano_rec = record
-    m.piano_synth = String(synth)
-    empty!(m.piano_events)
+    m.mode = PianoMode()
+    m.piano.rec = record
+    m.piano.synth = String(synth)
+    empty!(m.piano.events)
     mode_label = record ? "RECORD" : "PLAY"
-    _push_app_log!(m, "[INFO] piano $mode_label — synth=$(m.piano_synth) · " *
+    _push_app_log!(m, "[INFO] piano $mode_label — synth=$(m.piano.synth) · " *
                    "[/] octave · Enter " *
                    (record ? "commit" : "exit") * " · Esc exit")
     _push_app_log!(m, "         touches : z=C s=C# x=D d=D# c=E v=F g=F# b=G h=G# n=A j=A# ,=B")
 end
 
 function _piano_stop!(m::RessacApp)
-    m.piano_active = false
-    m.piano_rec = false
-    empty!(m.piano_events)
+    _leave_mode!(m, PianoMode)
+    m.piano.rec = false
+    empty!(m.piano.events)
     _push_app_log!(m, "[INFO] piano arrêté")
 end
 
@@ -79,12 +79,12 @@ is active, also stash the (timestamp, semitone) for later commit.
 function _piano_play!(m::RessacApp, semitone::Int)
     sched = live_scheduler()
     sched === nothing && return
-    midi = m.piano_octave * 12 + semitone
+    midi = m.piano.octave * 12 + semitone
     freq = 440.0 * 2.0 ^ ((midi - 69) / 12)
-    args = Any[m.piano_synth, "freq", Float32(freq)]
+    args = Any[m.piano.synth, "freq", Float32(freq)]
     send_osc(sched.osc, "/ressac/play", args)
-    if m.piano_rec
-        push!(m.piano_events, (time(), semitone))
+    if m.piano.rec
+        push!(m.piano.events, (time(), semitone))
     end
     _push_app_log!(m, "[INFO] piano ♪ midi=$midi freq=$(round(Int, freq))Hz")
 end
@@ -94,32 +94,32 @@ end
 
 Quantize the recorded note events into a `:synth |> n(p"...")`
 pattern and insert it below the cursor. Same quantization scheme
-as tap mode — bar = first→last interval over `piano_steps` cells.
+as tap mode — bar = first→last interval over `m.piano.steps` cells.
 """
 function _piano_commit!(m::RessacApp)
-    m.piano_active = false
-    n = length(m.piano_events)
+    _leave_mode!(m, PianoMode)
+    n = length(m.piano.events)
     if n < 2
         _push_app_log!(m, "[WARN] piano : il faut au moins 2 notes")
-        empty!(m.piano_events)
+        empty!(m.piano.events)
         return
     end
-    first_t = m.piano_events[1][1]
-    last_t  = m.piano_events[end][1]
+    first_t = m.piano.events[1][1]
+    last_t  = m.piano.events[end][1]
     bar = max(last_t - first_t, 1e-6)
-    N = m.piano_steps
+    N = m.piano.steps
     cells = fill("~", N)
-    for (t, semi) in m.piano_events
+    for (t, semi) in m.piano.events
         idx = clamp(round(Int, (t - first_t) / bar * (N - 1)) + 1, 1, N)
         cells[idx] = string(semi)
     end
     ed = _active_editor(m)
     ed === nothing && return
     slot = _next_free_slot(ed)
-    line = "@d$(slot) :$(m.piano_synth) |> n(p\"" * join(cells, " ") * "\")"
+    line = "@d$(slot) :$(m.piano.synth) |> n(p\"" * join(cells, " ") * "\")"
     _insert_line_after_cursor!(ed, line)
-    empty!(m.piano_events)
-    m.piano_rec = false
+    empty!(m.piano.events)
+    m.piano.rec = false
     _push_app_log!(m, "[INFO] piano validé → $(line)")
 end
 
@@ -139,12 +139,12 @@ function _tap_start!(m::RessacApp; sample::AbstractString = "bd",
                                     steps::Int = 16,
                                     bars::Int = 1,
                                     mode::Symbol = :loop)
-    m.tap_recording = true
-    empty!(m.tap_events)
-    m.tap_sample = String(sample)
-    m.tap_steps  = steps
-    m.tap_bars   = max(1, bars)
-    m.tap_mode   = mode
+    m.mode = TapMode()
+    empty!(m.tap.events)
+    m.tap.sample = String(sample)
+    m.tap.steps  = steps
+    m.tap.bars   = max(1, bars)
+    m.tap.kind   = mode
     if mode === :tempo
         _push_app_log!(m,
             "[INFO] tap-tempo — Space sur chaque temps (≥2), Enter applique le cps, Esc annule · 4 taps = 1 mesure")
@@ -161,10 +161,10 @@ function _tap_start!(m::RessacApp; sample::AbstractString = "bd",
 end
 
 function _tap_hit!(m::RessacApp)
-    push!(m.tap_events, time())
+    push!(m.tap.events, time())
     # Status bar already shows the live count; only log every 4 hits
     # (and always the very first) to keep the log panel readable.
-    n = length(m.tap_events)
+    n = length(m.tap.events)
     if n == 1 || n % 4 == 0
         _push_app_log!(m, "[INFO] tap n°$(n)")
     end
@@ -173,60 +173,60 @@ end
 """
     _tap_commit!(m)
 
-Quantize the recorded hits over `m.tap_steps` divisions, build a
+Quantize the recorded hits over `m.tap.steps` divisions, build a
 mini-notation string, and insert `@d<next-free-slot> p"..."` below
 the cursor. The bar length is taken from the first→last tap
 interval; both endpoints land on the first and last grid step
 respectively.
 """
 function _tap_commit!(m::RessacApp)
-    m.tap_recording = false
-    n = length(m.tap_events)
+    _leave_mode!(m, TapMode)
+    n = length(m.tap.events)
     if n < 2
         _push_app_log!(m, "[WARN] tap : il faut au moins 2 coups")
-        empty!(m.tap_events)
+        empty!(m.tap.events)
         return
     end
-    if m.tap_mode === :tempo
+    if m.tap.kind === :tempo
         _tap_apply_tempo!(m); return
     end
-    if m.tap_mode === :loop
+    if m.tap.kind === :loop
         _tap_commit_auto!(m); return
     end
-    if m.tap_bars > 1
+    if m.tap.bars > 1
         _tap_commit_fixed_bars!(m); return
     end
     # Default single-bar: same extend-by-one-interval quantization as
     # before, predictable and what most users expect.
-    first_t = m.tap_events[1]; last_t = m.tap_events[end]
+    first_t = m.tap.events[1]; last_t = m.tap.events[end]
     avg_interval = (last_t - first_t) / (n - 1)
     bar = (last_t - first_t) + avg_interval
-    N = m.tap_steps
+    N = m.tap.steps
     cells = fill("~", N)
-    for t in m.tap_events
+    for t in m.tap.events
         idx = clamp(floor(Int, (t - first_t) / bar * N) + 1, 1, N)
-        cells[idx] = m.tap_sample
+        cells[idx] = m.tap.sample
     end
     _tap_emit_line!(m, cells, "")
 end
 
 # ── Fixed-bar averaging (explicit `:tap sample steps bars`) ─────────
 function _tap_commit_fixed_bars!(m::RessacApp)
-    n = length(m.tap_events)
-    first_t = m.tap_events[1]; last_t = m.tap_events[end]
+    n = length(m.tap.events)
+    first_t = m.tap.events[1]; last_t = m.tap.events[end]
     avg_interval = (last_t - first_t) / (n - 1)
     total = (last_t - first_t) + avg_interval
-    bar = total / m.tap_bars
-    N = m.tap_steps
+    bar = total / m.tap.bars
+    N = m.tap.steps
     votes = zeros(Int, N)
-    for t in m.tap_events
+    for t in m.tap.events
         phase = mod(t - first_t, bar) / bar
         idx = clamp(floor(Int, phase * N) + 1, 1, N)
         votes[idx] += 1
     end
-    threshold = max(1, ceil(Int, m.tap_bars / 2))
-    cells = [v >= threshold ? m.tap_sample : "~" for v in votes]
-    _tap_emit_line!(m, cells, "(averaged over $(m.tap_bars) bars)")
+    threshold = max(1, ceil(Int, m.tap.bars / 2))
+    cells = [v >= threshold ? m.tap.sample : "~" for v in votes]
+    _tap_emit_line!(m, cells, "(averaged over $(m.tap.bars) bars)")
 end
 
 # ── Dynamic period & confidence detection ───────────────────────────
@@ -378,28 +378,28 @@ end
 function _tap_commit_auto!(m::RessacApp)
     sched = live_scheduler()
     cps_hint = sched === nothing ? nothing : sched.cps
-    analysis = _detect_tap_period(m.tap_events; cps_hint = cps_hint)
+    analysis = _detect_tap_period(m.tap.events; cps_hint = cps_hint)
     # In both branches we want to: pick a cps from the tap timing,
     # apply it immediately, insert the cps! line, then insert + eval
     # the pattern. The branches only differ in how the cells/period
     # are computed.
     bar_dur, cells, suffix = if analysis === nothing
         # No repetition detected — quantize the single pass over
-        # m.tap_steps divisions. Use total + avg as the bar so the
+        # m.tap.steps divisions. Use total + avg as the bar so the
         # last tap gets its own step.
-        n = length(m.tap_events)
-        first_t = m.tap_events[1]; last_t = m.tap_events[end]
+        n = length(m.tap.events)
+        first_t = m.tap.events[1]; last_t = m.tap.events[end]
         avg = (last_t - first_t) / (n - 1)
         bar = (last_t - first_t) + avg
-        N = m.tap_steps
+        N = m.tap.steps
         cs = fill("~", N)
-        for t in m.tap_events
+        for t in m.tap.events
             idx = clamp(floor(Int, (t - first_t) / bar * N) + 1, 1, N)
-            cs[idx] = m.tap_sample
+            cs[idx] = m.tap.sample
         end
         (bar, cs, "(no loop detected — single-bar fit)")
     else
-        cs = [v >= analysis.threshold ? m.tap_sample : "~" for v in analysis.votes]
+        cs = [v >= analysis.threshold ? m.tap.sample : "~" for v in analysis.votes]
         pct = round(Int, analysis.confidence * 100)
         rating = analysis.confidence > 0.75 ? "high" :
                  analysis.confidence > 0.55 ? "ok"   : "low — try more reps"
@@ -434,7 +434,7 @@ function _tap_emit_line!(m::RessacApp, cells, suffix)
     slot = _next_free_slot(ed)
     line = "@d$(slot) p\"" * join(cells, " ") * "\""
     _insert_line_after_cursor!(ed, line)
-    empty!(m.tap_events)
+    empty!(m.tap.events)
     _push_app_log!(m, "[INFO] tap → $(line)   $(suffix)")
     return slot
 end
@@ -448,33 +448,33 @@ With 3+ taps the average is more stable; 2 taps just take the
 single inter-tap interval.
 """
 function _tap_apply_tempo!(m::RessacApp)
-    n = length(m.tap_events)
+    n = length(m.tap.events)
     if n < 2
         _push_app_log!(m, "[WARN] tap-tempo : il faut au moins 2 taps")
-        empty!(m.tap_events)
+        empty!(m.tap.events)
         return
     end
-    avg_interval = (m.tap_events[end] - m.tap_events[1]) / (n - 1)
+    avg_interval = (m.tap.events[end] - m.tap.events[1]) / (n - 1)
     cps = 1.0 / (4.0 * avg_interval)   # 4 taps per cycle convention
     sched = live_scheduler()
     sched === nothing && (_push_app_log!(m, "[WARN] tap-tempo : pas de session live"); return)
     set_cps!(sched, cps)
     bpm = cps * 4 * 60
     _push_app_log!(m, "[INFO] tap-tempo → cps=$(round(cps; digits=3))  (~$(round(Int, bpm)) BPM, $(n) taps)")
-    empty!(m.tap_events)
+    empty!(m.tap.events)
 end
 
 # ── Gestes du registre (scopes :tap et :piano, voir app_keymap.jl) ────
 
 "Échap pendant un tap : on jette les coups déjà frappés."
 function _tap_cancel!(m::RessacApp)
-    m.tap_recording = false
-    empty!(m.tap_events)
+    _leave_mode!(m, TapMode)
+    empty!(m.tap.events)
     _push_app_log!(m, "[INFO] tap annulé")
 end
 
 "`[` / `]` au piano : une octave plus bas / plus haut (de 0 à 9)."
 function _piano_octave!(m::RessacApp, delta::Int)
-    m.piano_octave = clamp(m.piano_octave + delta, 0, 9)
-    _push_app_log!(m, "[INFO] piano octave $(m.piano_octave)")
+    m.piano.octave = clamp(m.piano.octave + delta, 0, 9)
+    _push_app_log!(m, "[INFO] piano octave $(m.piano.octave)")
 end

@@ -27,7 +27,7 @@ include(joinpath(@__DIR__, "helpers.jl"))
         @test length(mock.sent) == n0
         # Le piano ouvert : la note le joue à sa vraie hauteur, et s'enregistre.
         _exec_ex_command!(app, "piano-rec superpiano")
-        @test app.piano_active
+        @test app.mode isa Ressac.PianoMode
         n0 = length(mock.sent)
         Ressac._handle_midi!(Any["on", 69, 90, 0])            # la 440
         Ressac._handle_midi!(Any["on", 69, 0, 0])             # vélocité 0 = relâchement : ignoré
@@ -38,8 +38,8 @@ include(joinpath(@__DIR__, "helpers.jl"))
         @test msg.address == "/ressac/play"
         i = findfirst(==("freq"), msg.args)
         @test isapprox(msg.args[i + 1], 440.0; atol = 0.01)
-        @test length(app.piano_events) == 1
-        @test app.piano_octave * 12 + app.piano_events[1][2] == 69
+        @test length(app.piano.events) == 1
+        @test app.piano.octave * 12 + app.piano.events[1][2] == 69
         _key!(app, :escape)
     end
 end

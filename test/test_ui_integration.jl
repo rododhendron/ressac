@@ -881,31 +881,31 @@ end
 
 @testset ":tap enters tap-recording mode" begin
     app, _ = _new_app()
-    @test app.tap_recording == false
+    @test (app.mode isa Ressac.TapMode) == false
     _exec_ex_command!(app, "tap")
-    @test app.tap_recording == true
+    @test (app.mode isa Ressac.TapMode) == true
     # Esc cancels tap recording without affecting anything else.
     Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
-    @test app.tap_recording == false
+    @test (app.mode isa Ressac.TapMode) == false
 end
 
 @testset ":piano enters piano mode; Esc exits" begin
     app, _ = _new_app()
-    @test app.piano_active == false
+    @test (app.mode isa Ressac.PianoMode) == false
     _exec_ex_command!(app, "piano")
-    @test app.piano_active == true
+    @test (app.mode isa Ressac.PianoMode) == true
     Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
-    @test app.piano_active == false
+    @test (app.mode isa Ressac.PianoMode) == false
 end
 
 @testset ":piano octave shift via [ and ]" begin
     app, _ = _new_app()
     _exec_ex_command!(app, "piano")
-    pre = app.piano_octave
+    pre = app.piano.octave
     Tachikoma.update!(app, Tachikoma.KeyEvent(']'))
-    @test app.piano_octave == pre + 1
+    @test app.piano.octave == pre + 1
     Tachikoma.update!(app, Tachikoma.KeyEvent('['))
-    @test app.piano_octave == pre
+    @test app.piano.octave == pre
     Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
 end
 
@@ -1133,13 +1133,13 @@ end
 
 # ── :pause and resumption ──────────────────────────────────────────
 
-@testset ":pause flips m.paused" begin
+@testset ":pause passe en PausedMode" begin
     app, _ = _new_app()
     _exec_ex_command!(app, "pause")
-    @test app.paused == true
-    # Resume by sending any key — update! flips paused=false.
+    @test (app.mode isa Ressac.PausedMode) == true
+    # Resume by sending any key — the pause engine leaves PausedMode.
     Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
-    @test app.paused == false
+    @test (app.mode isa Ressac.PausedMode) == false
 end
 
 # ── :audio-in start / stop ────────────────────────────────────────

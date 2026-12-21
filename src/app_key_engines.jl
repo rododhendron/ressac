@@ -127,7 +127,7 @@ end
 # (pour qu'elle ne s'insère pas aussi comme caractère).
 function _paused_engine!(m::RessacApp, evt::TK.KeyEvent)
     if evt.action === TK.key_press
-        m.paused = false
+        _leave_mode!(m, PausedMode)
         _push_app_log!(m, "[INFO] reprise")
     end
     return true

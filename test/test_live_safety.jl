@@ -315,21 +315,21 @@ _count_sound(mock, name) = count(b -> occursin("\0$(name)\0", String(copy(b))), 
         @test !(Ressac._focused_pane_impl(app) isa Ressac.EditorPane)
 
         _exec_ex_command!(app, "pause")
-        @test app.paused
+        @test app.mode isa Ressac.PausedMode
         _key!(app, 'j')                                 # n'importe quelle touche reprend
-        @test !app.paused
+        @test !(app.mode isa Ressac.PausedMode)
 
         _exec_ex_command!(app, "tap")
-        @test app.tap_recording
+        @test app.mode isa Ressac.TapMode
         _key!(app, ' '); _key!(app, ' ')
-        @test length(app.tap_events) == 2
+        @test length(app.tap.events) == 2
         _key!(app, :escape)
-        @test !app.tap_recording && isempty(app.tap_events)
+        @test !(app.mode isa Ressac.TapMode) && isempty(app.tap.events)
 
         _exec_ex_command!(app, "piano")
-        @test app.piano_active
+        @test app.mode isa Ressac.PianoMode
         _key!(app, :escape)
-        @test !app.piano_active
+        @test !(app.mode isa Ressac.PianoMode)
     end
 
     @testset "L14 — dans une recherche, les touches globales sont du texte" begin

@@ -425,7 +425,7 @@ end
 bind!(:piano, ["[", "]"], "octave − / +"; group = :audio,
       action = (m, evt) -> _piano_octave!(m, evt.char == '[' ? -1 : +1))
 bind!(:piano, "Enter", "valider l'enregistrement"; group = :audio,
-      action = m -> (m.piano_rec ? _piano_commit!(m) : _piano_stop!(m)))
+      action = m -> (m.piano.rec ? _piano_commit!(m) : _piano_stop!(m)))
 bind!(:piano, "Esc", "quitter"; group = :audio, action = _piano_stop!)
 
 # Entrée en mode visuel (v / V), partagée par les deux bindings.

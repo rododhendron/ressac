@@ -54,9 +54,10 @@ function _active_layers(m::RessacApp)
     # États exclusifs de l'app — pause, piano, tap. Ils ne dépendent pas de
     # la pane focalisée : lancés depuis le wiki ou le journal, ils prennent
     # les touches tout pareil (sinon `:pause` gèle l'écran sans sortie).
-    m.paused        && (push!(L, Layer(:none,  m; engine = _paused_engine!, exclusive = true)); return L)
-    m.piano_active  && (push!(L, Layer(:piano, m; exclusive = true)); return L)
-    m.tap_recording && (push!(L, Layer(:tap,   m; exclusive = true)); return L)
+    mode = m.mode
+    mode isa PausedMode && (push!(L, Layer(:none,  m; engine = _paused_engine!, exclusive = true)); return L)
+    mode isa PianoMode  && (push!(L, Layer(:piano, m; exclusive = true)); return L)
+    mode isa TapMode    && (push!(L, Layer(:tap,   m; exclusive = true)); return L)
     m.loop !== nothing && (push!(L, Layer(:loop, m; exclusive = true)); return L)
     if m.modul !== nothing && m.modal === :none
         push!(L, Layer(:modul, m; engine = _modul_engine!, exclusive = true, engine_first = true,

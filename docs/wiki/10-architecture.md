@@ -146,6 +146,7 @@ src/
   editor_fuzzy.jl            complétion : score flou, contexte du curseur, candidats
 
   ── ui : l'application (chaque fichier prend un m::RessacApp) ──
+  app_input_mode.jl          InputMode (m.mode : normal, pause, piano, tap), PianoState, TapState
   app_model.jl             ★ RessacApp + accesseurs (_active_editor, _focused_pane_impl…)
   app_jobs.jl                travail lent hors de la tâche UI (_background!, _drain_jobs!)
   app_hover.jl               bulle de glossaire au survol
@@ -489,9 +490,13 @@ par les panes. Une pane ne connaît pas `RessacApp` : quand elle a
 besoin de l'app (ouvrir un son, exporter), elle poste une requête dans un
 `Ref` global que `update!` draine (« seams », voir globals).
 
-Les modes sont aujourd'hui une quinzaine de champs indépendants de
-`RessacApp` (`paused`, `piano_active`, `pending_*`…) ; la cible est un seul
-champ `mode` (`docs/journal/20261218_mode_unique_decision.md`).
+Le mode exclusif est le champ `m.mode` (`InputMode`, app_input_mode.jl) :
+`NormalMode`, `PausedMode`, `PianoMode`, `TapMode`. Entrer dans un mode,
+c'est remplacer ce champ ; `_leave_mode!(m, T)` revient au normal si l'on
+est encore en `T`. L'état du piano et du tap vit dans `m.piano` et `m.tap`,
+qui survivent au mode (l'octave reste). La boucle, MODUL, le mode pane, les
+`pending_*` et les modales sont encore des champs à part : ils migrent un
+par un (`docs/journal/20261218_mode_unique_decision.md`).
 
 ## Tâches de fond
 
