@@ -32,7 +32,7 @@ end
 @testset "help — ? depuis la pane patterns : contexte, toggle, Esc" begin
     app, tb, frame = _help_app()
     _hkey(app, '?')
-    @test app.modal === :help
+    @test Ressac.modal_kind(app) === :help
     @test app.help_scopes[1] === :patterns
     @test :leader in app.help_scopes && :global in app.help_scopes
     scr = _screen(app, tb, frame)
@@ -40,19 +40,19 @@ end
     @test occursin("Pane patterns", scr)
     @test occursin("évaluer la ligne", scr)
     _hkey(app, '?')                                  # toggle
-    @test app.modal === :none
+    @test Ressac.modal_kind(app) === :none
     _hkey(app, '?'); _hkey(app, :escape)
-    @test app.modal === :none
+    @test Ressac.modal_kind(app) === :none
     _hkey(app, '?'); _hkey(app, 'q')
-    @test app.modal === :none
+    @test Ressac.modal_kind(app) === :none
 end
 
 @testset "help — :help / :guide / Space ? ouvrent l'aide" begin
     app, tb, frame = _help_app()
-    _hex(app, "help");  @test app.modal === :help; _hkey(app, :escape)
-    _hex(app, "guide"); @test app.modal === :help; _hkey(app, :escape)
+    _hex(app, "help");  @test Ressac.modal_kind(app) === :help; _hkey(app, :escape)
+    _hex(app, "guide"); @test Ressac.modal_kind(app) === :help; _hkey(app, :escape)
     _hkey(app, ' '); _hkey(app, '?')
-    @test app.modal === :help
+    @test Ressac.modal_kind(app) === :help
 end
 
 @testset "help — le curseur dans un bloc @synth, la section du son vient en premier" begin
@@ -60,7 +60,7 @@ end
     _hex(app, "synth kick")
     @test Ressac._focused_role(app) === :synth
     _hkey(app, '?')
-    @test app.modal === :help
+    @test Ressac.modal_kind(app) === :help
     @test app.help_scopes[1] === :synth
     @test occursin("entendre le son", _screen(app, tb, frame))
 end
@@ -70,13 +70,13 @@ end
     _hex(app, "vsplit log")
     @test Ressac._focused_role(app) === :other
     _hkey(app, '?')
-    @test app.modal === :help
+    @test Ressac.modal_kind(app) === :help
     @test app.help_scopes[1] === :log
     _hkey(app, :escape)
     app2, tb2, frame2 = _help_app()
     _hex(app2, "vsplit explorer")
     _hkey(app2, '?')
-    @test app2.modal === :help
+    @test Ressac.modal_kind(app2) === :help
     @test app2.help_scopes[1] === :explorer
     scr = _screen(app2, tb2, frame2)
     @test occursin("Explorateur", scr)
@@ -87,21 +87,21 @@ end
 @testset "help — par-dessus un modal, et retour au modal à la fermeture" begin
     app, tb, frame = _help_app()
     _hex(app, "lib")
-    @test app.modal === :synth_library
+    @test Ressac.modal_kind(app) === :synth_library
     _hkey(app, '?')
-    @test app.modal === :help
+    @test Ressac.modal_kind(app) === :help
     @test app.help_scopes[1] === :modal_lib
     @test occursin("Librairie de synths", _screen(app, tb, frame))
     _hkey(app, :escape)
-    @test app.modal === :synth_library                # restauré
+    @test Ressac.modal_kind(app) === :synth_library                # restauré
     _hkey(app, :escape)
-    @test app.modal === :none
+    @test Ressac.modal_kind(app) === :none
     # browse : ? n'est pas avalé par le filtre texte
     _hex(app, "browse")
     _hkey(app, '?')
-    @test app.modal === :help
+    @test Ressac.modal_kind(app) === :help
     @test isempty(Ressac._browser_query(app))
-    _hkey(app, 'q'); @test app.modal === :browse
+    _hkey(app, 'q'); @test Ressac.modal_kind(app) === :browse
 end
 
 @testset "help — Tab montre toutes les sections, défilement borné" begin
@@ -294,6 +294,30 @@ end
     _hkey(app, :escape)
 end
 
+@testset "modales dans le champ de mode — l'aide rend ce qu'elle recouvre (A5)" begin
+    # L'aide ouverte par-dessus une modale la rend à la fermeture.
+    app, _, _ = _help_app()
+    _hex(app, "patterns")
+    @test Ressac.modal_kind(app) === :patterns
+    _hkey(app, '?'); @test Ressac.modal_kind(app) === :help
+    _hkey(app, :escape); @test Ressac.modal_kind(app) === :patterns
+    # Par-dessus MODUL (un clic sur « ? » l'ouvre de partout) : MODUL revient,
+    # avec sa réglette. Avant, MODUL restait dessous et cédait aux modales.
+    s = Ressac.ModulState("/drone/1/freq")
+    app.mode = Ressac.ModalMode(:help, Ressac.ModulMode(s))
+    _hkey(app, :escape)
+    @test app.mode isa Ressac.ModulMode && Ressac.modul_state(app) === s
+    # Une modale en remplace une autre : la fermer revient au mode d'en dessous.
+    app.mode = Ressac.ModalMode(:listing, Ressac.PianoMode())
+    _hex(app, "patterns")
+    @test app.mode == Ressac.ModalMode(:patterns, Ressac.PianoMode())
+    # Ctrl-w ne pose pas le mode pane sur une modale ouverte : il l'effacerait.
+    app.mode = Ressac.ModalMode(:patterns)
+    Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w'))
+    @test Ressac.modal_kind(app) === :patterns
+    app.mode = Ressac.NormalMode()
+end
+
 cd(_HELP_OLD_PWD)   # fin du sandbox
 
 # ── Look : bandeaux, pastilles, cadres arrondis colorés par le mode ──────
@@ -352,21 +376,21 @@ _click(app, x, y) = Tachikoma.update!(app, Tachikoma.MouseEvent(x, y, Tachikoma.
     @test app.mode isa Ressac.LeaderPending                  # « Space snippet… » = Space
     _hkey(app, :escape)
     _click(app, _col(rows[ky], "? aide"), ky)
-    @test app.modal === :help
+    @test Ressac.modal_kind(app) === :help
     # sous le modal, la barre montre ses raccourcis : « ? fermer » referme
     rows = split(_screen(app, tb, frame), "\n")
     _click(app, _col(rows[ky], ": commande"), ky)
     @test Ressac.is_active(app.command_line)
     _hkey(app, :escape)
     _hkey(app, :escape)
-    @test app.modal === :none
+    @test Ressac.modal_kind(app) === :none
 end
 
 @testset "boutons — la pastille RESSAC de la status line ouvre l'aide" begin
     app, tb, frame = _help_app()
     rows = split(_screen(app, tb, frame), "\n")
     _click(app, 3, 1)                                        # pastille RESSAC
-    @test app.modal === :help
+    @test Ressac.modal_kind(app) === :help
     _hkey(app, :escape)
 end
 

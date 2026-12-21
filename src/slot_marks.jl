@@ -277,7 +277,7 @@ function _render_slot_marks!(m::RessacApp, pane::EditorPane, rect::TK.Rect, buf:
     # (en MODUL, les réglettes sous sa ligne comptent : c'est elles qu'on regarde)
     over = rowy(ed.cursor_row) + (modul_state(m) === nothing ? 0 : get(gaps, ed.cursor_row, 0)) - bottom
     over > 0 && (ed.scroll_offset += over)
-    cursor_y = (ed.focused && m.modal === :none) ? rowy(ed.cursor_row) : 0
+    cursor_y = (ed.focused && modal_kind(m) === :none) ? rowy(ed.cursor_row) : 0
     text_end(row) = body.x + gw + max(length(ed.lines[row]) - ed.h_scroll, 0)   # première colonne libre après le texte
 
     zone = m.lanes ? _grid_zone(body; under_text = _pixels_on(m)) : nothing
@@ -293,7 +293,7 @@ function _render_slot_marks!(m::RessacApp, pane::EditorPane, rect::TK.Rect, buf:
     scene = pixon ? PixelScene(x0, body.y, w, body.height, PixelLane[], PixelPanel[], Tuple{PixelPanel,TK.Rect}[],
                                sched.t_start > 0 ? phase : -1.0,
                                (ed.mode === :normal && !m.visual_active) ? cursor_y : 0,
-                               m.modal !== :none) : nothing
+                               modal_kind(m) !== :none) : nothing
     pixon && (m.pixel_scene = scene)
     pix && push!(_PIXEL_HOLES, TK.Rect(x0, body.y, w, body.height))
     cursor_long = !pix && zone !== nothing && body.y <= cursor_y <= bottom &&
@@ -485,7 +485,7 @@ end
 function _render_cursor_line!(m::RessacApp, pane::EditorPane, rect::TK.Rect, buf::TK.Buffer)
     1 <= pane.current_tab <= length(pane.tabs) || return
     ed = pane.tabs[pane.current_tab].code_editor
-    (ed === _patterns_editor(m) || !ed.focused || ed.mode !== :normal || m.modal !== :none || m.visual_active) && return
+    (ed === _patterns_editor(m) || !ed.focused || ed.mode !== :normal || modal_kind(m) !== :none || m.visual_active) && return
     body = _editor_text_rect(pane, rect)
     y = body.y + (ed.cursor_row - 1 - ed.scroll_offset) + _gap_before(ed, ed.cursor_row)
     body.y <= y < body.y + body.height || return
@@ -564,7 +564,7 @@ clavier, en mode normal. Elle prend la place de la piste sur cette ligne.
 function _render_knob!(m::RessacApp, pane::EditorPane, rect::TK.Rect, buf::TK.Buffer)
     1 <= pane.current_tab <= length(pane.tabs) || return
     ed = pane.tabs[pane.current_tab].code_editor
-    (ed.focused && ed.mode === :normal && m.modal === :none) || return
+    (ed.focused && ed.mode === :normal && modal_kind(m) === :none) || return
     knob = _knob_at(m, ed)
     knob === nothing && return
     # Le bloc a sa rangée de réglages dessous : la réglette y est déjà.

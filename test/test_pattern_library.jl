@@ -111,7 +111,7 @@ end
                 # le sélecteur : Espace P, recherche, chargement au clavier
                 save_pattern!("hats", "@d3 p\"hh*16\" |> gain(0.3)"; tags = ["hh"])
                 _plkey(app, ' '); _plkey(app, 'P')
-                @test app.modal === :patterns
+                @test Ressac.modal_kind(app) === :patterns
                 scr = _plscreen(app, tb, frame)
                 @test occursin("RÉSERVE", scr) && occursin("motifs", scr) && occursin("jersey", scr) && occursin("hats", scr)
                 @test occursin("bd(3,8)", scr)                  # aperçu du code sélectionné
@@ -122,7 +122,7 @@ end
                 _plkey(app, :enter)                              # valide la recherche
                 @test !app.pats.searching
                 _plkey(app, '7')                                 # charge sur d7
-                @test app.modal === :none
+                @test Ressac.modal_kind(app) === :none
                 @test occursin("@d7 p\"hh*16\"", Tachikoma.text(ed))
                 @test haskey(app.scheduler.patterns, :d7)
                 # suppression depuis le sélecteur
@@ -131,7 +131,7 @@ end
                 _plkey(app, 'x')
                 @test length(list_patterns()) == 1
                 _plkey(app, :escape)
-                @test app.modal === :none
+                @test Ressac.modal_kind(app) === :none
             finally
                 Ressac._LIVE_SCHEDULER[] = old
             end
@@ -182,7 +182,7 @@ end
                 ed.cursor_row = 1
                 app.evolve_rng = Random.MersenneTwister(3)
                 _plex(app, "vary")
-                @test app.modal === :evolve
+                @test Ressac.modal_kind(app) === :evolve
                 @test app.evolve_seed == "@d1 p\"bd ~ sn bd\" |> gain(0.9)"
                 @test length(app.evolve_items) == app.evolve_count
                 @test all(Ressac.valid_pattern_code, app.evolve_items)
@@ -215,7 +215,7 @@ end
                 app.evolve_list.selected = 3
                 chosen = app.evolve_items[3]
                 _plkey(app, :enter)
-                @test app.modal === :none
+                @test Ressac.modal_kind(app) === :none
                 txt = Tachikoma.text(ed)
                 @test occursin(replace(chosen, "@d1 " => ""), txt)
                 @test count("@d1", txt) == 1
@@ -224,7 +224,7 @@ end
                 Tachikoma.set_text!(ed, "basse = p\"bd\"")
                 ed.cursor_row = 1
                 _plex(app, "vary")
-                @test app.modal === :none && occursin("pose le curseur", app.logs[end])
+                @test Ressac.modal_kind(app) === :none && occursin("pose le curseur", app.logs[end])
             finally
                 Ressac._LIVE_SCHEDULER[] = old
             end
@@ -243,7 +243,7 @@ end
             try
                 ed = Ressac._active_editor(app)
                 Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'p'))
-                @test app.modal === :palette
+                @test Ressac.modal_kind(app) === :palette
                 items = Ressac._palette_items(app)
                 kinds = unique(i.kind for i in items)
                 @test :cmd in kinds && :sound in kinds && :func in kinds && :pattern in kinds
@@ -261,20 +261,20 @@ end
                 Tachikoma.set_text!(ed, "@d1 p\"\"")
                 ed.cursor_row = 1; ed.cursor_col = 6
                 _plkey(app, :enter)
-                @test app.modal === :none
+                @test Ressac.modal_kind(app) === :none
                 @test Tachikoma.text(ed) == "@d1 p\"plkick\""
                 # une commande de la palette s'exécute
                 Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'p'))
                 for c in "hush"; _plkey(app, c); end
                 @test Ressac._palette_items(app)[1].label == ":hush"
                 _plkey(app, :enter)
-                @test app.modal === :none
+                @test Ressac.modal_kind(app) === :none
                 # retour arrière et Échap
                 Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'p'))
                 _plkey(app, 'z'); _plkey(app, :backspace)
                 @test isempty(Ressac._picker_query(app.palette))
                 _plkey(app, :escape)
-                @test app.modal === :none
+                @test Ressac.modal_kind(app) === :none
             finally
                 Ressac._LIVE_SCHEDULER[] = old
                 delete!(Ressac._SAMPLE_REGISTRY, :plkick)

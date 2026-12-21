@@ -334,8 +334,8 @@ function _view!(m::RessacApp, f::TK.Frame)
     end
     # Un onglet de la réserve se souvient d'être le dernier ouvert ; un motif
     # en écoute s'arrête dès qu'on quitte les motifs.
-    _reserve_index(m.modal) === nothing || (m.reserve_tab = m.modal)
-    m.modal === :patterns || _patterns_preview_stop!(m)
+    _reserve_index(modal_kind(m)) === nothing || (m.reserve_tab = modal_kind(m))
+    modal_kind(m) === :patterns || _patterns_preview_stop!(m)
     _redefine_tick!(m)                # un son dont on a tiré un nombre
     _drone_orphans_tick!(m)           # un drone dont le bloc @synth n'est plus dans le texte
     _modul_tick!(m)                   # liens et @cc dont la ligne est partie ; le mode MODUL suit ce qui reste
@@ -417,32 +417,32 @@ function _view!(m::RessacApp, f::TK.Frame)
 
     # Modal : par-dessus le workspace, JAMAIS sur la barre de touches (qui
     # montre ses raccourcis) ni sur le journal.
-    if m.modal !== :none
+    if modal_kind(m) !== :none
         marea = TK.Rect(area.x, ws_y, area.width, max(1, keybar_y - ws_y))
         _ui_dim!(buf, marea)          # ce qui flotte éteint le reste
-        if m.modal === :browse
+        if modal_kind(m) === :browse
             _render_browser_modal!(m, marea, buf)
-        elseif m.modal === :synth_library
+        elseif modal_kind(m) === :synth_library
             _render_synth_library_modal!(m, marea, buf)
-        elseif m.modal === :outputs
+        elseif modal_kind(m) === :outputs
             _render_outputs_modal!(m, marea, buf)
-        elseif m.modal === :sccode
+        elseif modal_kind(m) === :sccode
             _render_sccode_modal!(m, marea, buf)
-        elseif m.modal === :snippets
+        elseif modal_kind(m) === :snippets
             _render_snippets_modal!(m, marea, buf)
-        elseif m.modal === :mixer
+        elseif modal_kind(m) === :mixer
             _render_mixer_modal!(m, marea, buf)
-        elseif m.modal === :patterns
+        elseif modal_kind(m) === :patterns
             _render_patterns_modal!(m, marea, buf)
-        elseif m.modal === :sessions
+        elseif modal_kind(m) === :sessions
             _render_sessions_modal!(m, marea, buf)
-        elseif m.modal === :atelier
+        elseif modal_kind(m) === :atelier
             _render_atelier_modal!(m, marea, buf)
-        elseif m.modal === :evolve
+        elseif modal_kind(m) === :evolve
             _render_evolve_modal!(m, marea, buf)
-        elseif m.modal === :palette
+        elseif modal_kind(m) === :palette
             _render_palette_modal!(m, marea, buf)
-        elseif m.modal === :help
+        elseif modal_kind(m) === :help
             _render_help_modal!(m, marea, buf)
         else
             _render_modal!(m, marea, buf)
@@ -602,7 +602,7 @@ Nom de la surface focalisée pour la status line : le modal ouvert, la
 pane éditeur (PATTERNS / SON · nom) ou la pane (EXPLORER, ONDE…).
 """
 function _surface_label(m::RessacApp)
-    m.modal !== :none && return get(_MODAL_LABELS_FR, modal_scope(m), uppercase(String(m.modal)))
+    modal_kind(m) !== :none && return get(_MODAL_LABELS_FR, modal_scope(m), uppercase(String(modal_kind(m))))
     pane = _focused_pane_impl(m)
     pane === nothing && return "—"
     if pane isa EditorPane
@@ -668,11 +668,11 @@ function _keybar_layers(m::RessacApp)
     # Une pane de lecture du côté des patterns (wiki, fiche, journal) montre
     # d'abord ses propres touches : celles des patterns, on les connaît.
     pane = _focused_pane_impl(m)
-    (m.modal === :none && pane !== nothing && !(pane isa EditorPane) && _workspace_mode(m) === :play) &&
+    (modal_kind(m) === :none && pane !== nothing && !(pane isa EditorPane) && _workspace_mode(m) === :play) &&
         return pairs, prefix
     # Dans le texte d'un son, ses gestes d'abord (évaluer, l'atelier), puis
     # ceux du mode (entendre, tenir).
-    (m.modal === :none && pane isa EditorPane && _focused_role(m) === :synth) && return pairs, prefix
+    (modal_kind(m) === :none && pane isa EditorPane && _focused_role(m) === :synth) && return pairs, prefix
     i = findfirst(((sc, _),) -> scope_layer(sc) === :mode, pairs)
     i === nothing || i == 1 || (p = pairs[i]; deleteat!(pairs, i); pushfirst!(pairs, p))
     return pairs, prefix
@@ -695,7 +695,7 @@ function _render_footer(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     m._keybar_y = area.y
     # À gauche : le mode (pastille de sa couleur), puis où l'on est.
     x = area.x
-    ms = m.modal === :none ? modul_state(m) : nothing
+    ms = modul_state(m)                 # `nothing` sous une modale : elle est le mode
     mode = ms === nothing ? " " * _MODE_LABELS_FR[_current_mode_symbol(m)] * " " : ms.learn ? " BOUTON " : " MODUL "
     TK.set_string!(buf, x, area.y, mode, _chip(ms === nothing ? _ui_rgb(_mode_color(m)) : ms.learn ? p.v : p.o)); x += textwidth(mode) + 2
     where_ = ms === nothing ? _surface_label(m) : ms.target      # en MODUL : l'adresse de la réglette tenue
@@ -704,7 +704,7 @@ function _render_footer(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
         for (txt, color, bold) in _modul_status(m)
             TK.set_string!(buf, x, area.y, txt, on(color; bold = bold)); x += textwidth(txt) + 2
         end
-    elseif m.modal === :none && (ed = _active_editor(m)) !== nothing
+    elseif modal_kind(m) === :none && (ed = _active_editor(m)) !== nothing
         pos = "$(ed.cursor_row):$(ed.cursor_col + 1)"
         TK.set_string!(buf, x, area.y, pos, on(p.n)); x += textwidth(pos) + 2
         # Sur une ligne vide : ce qu'on peut y créer.
@@ -734,7 +734,7 @@ function _render_footer(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     else
         right = area.x + area.width
     end
-    if m.modal !== :none
+    if modal_kind(m) !== :none
         cmd = ": commande"
         right -= textwidth(cmd) + 3
         if right > left_end
@@ -746,7 +746,7 @@ function _render_footer(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     # Les touches se posent de droite à gauche, dans l'ordre du registre.
     shown = NamedTuple[]
     budget = right - left_end - 3
-    limit = m.modal === :none ? 6 : 8
+    limit = modal_kind(m) === :none ? 6 : 8
     for e in entries
         length(shown) >= limit && break
         w = textwidth(e.key) + (isempty(e.label) ? 0 : 1 + textwidth(e.label)) + 3
@@ -880,7 +880,7 @@ Préfixe en attente : `:leader` (Space, immédiat), `:g` (g de l'éditeur,
 après délai), `:pane_mode` (Ctrl-w, après délai), ou `:none`.
 """
 function _whichkey_state(m::RessacApp)
-    m.modal !== :none && return (:none, "", (), false)
+    modal_kind(m) !== :none && return (:none, "", (), false)
     layers, prefix = _visible_layers(m)
     isempty(prefix) && return (:none, "", (), false)
     kind = prefix == "Space" ? :leader : prefix == "Ctrl-w" ? :pane_mode : prefix == "&" ? :atelier : :g

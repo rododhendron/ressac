@@ -59,19 +59,20 @@ function _active_layers(m::RessacApp)
     mode isa PianoMode  && (push!(L, Layer(:piano, m; exclusive = true)); return L)
     mode isa TapMode    && (push!(L, Layer(:tap,   m; exclusive = true)); return L)
     mode isa LoopMode   && (push!(L, Layer(:loop,  m; exclusive = true)); return L)
-    # MODUL cède encore aux modales, qui ne sont pas dans `m.mode` (A5).
-    if mode isa ModulMode && m.modal === :none
+    # Une modale ouverte depuis MODUL (l'aide, d'un clic) le recouvre : `m.mode`
+    # est alors la modale, et MODUL revient quand elle se ferme.
+    if mode isa ModulMode
         push!(L, Layer(:modul, m; engine = _modul_engine!, exclusive = true, engine_first = true,
                        after_hit = mm -> (modul_state(mm) === nothing || (modul_state(mm).count = ""))))
         return L
     end
-    if m.mode isa PaneMode
+    if mode isa PaneMode
         push!(L, Layer(:pane_mode, m; exclusive = true, prefix = "Ctrl-w"))
         return L
     end
     # Ouvrir le mode pane (Ctrl-w) ou la ligne « : » / « / ».
     push!(L, Layer(:none, m; engine = _open_transient_engine!))
-    if m.modal !== :none
+    if mode isa ModalMode
         push!(L, Layer(modal_scope(m), m; engine = _modal_engine!, exclusive = true, engine_first = true))
         return L
     end

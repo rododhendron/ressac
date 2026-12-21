@@ -5,21 +5,21 @@
 
 # Le picker de la modale ouverte, s'il y en a un.
 _modal_picker(m::RessacApp) =
-    m.modal === :palette       ? m.palette :
-    m.modal === :patterns      ? m.pats :
-    m.modal === :sessions      ? m.sess :
-    m.modal === :outputs       ? m.outs :
-    m.modal === :atelier       ? m.at_pk :
-    m.modal === :synth_library ? m.synthlib :
-    m.modal === :snippets      ? m.snips :
-    m.modal === :sccode        ? m.sccode : nothing
+    modal_kind(m) === :palette       ? m.palette :
+    modal_kind(m) === :patterns      ? m.pats :
+    modal_kind(m) === :sessions      ? m.sess :
+    modal_kind(m) === :outputs       ? m.outs :
+    modal_kind(m) === :atelier       ? m.at_pk :
+    modal_kind(m) === :synth_library ? m.synthlib :
+    modal_kind(m) === :snippets      ? m.snips :
+    modal_kind(m) === :sccode        ? m.sccode : nothing
 
 # La liste (SelectableList ou DataTable) de la modale ouverte, pour la souris.
 function _modal_list(m::RessacApp)
     pk = _modal_picker(m)
     pk === nothing || return pk.list
-    m.modal === :evolve && return m.evolve_list
-    m.modal === :mixer  && return m.mixer_table
+    modal_kind(m) === :evolve && return m.evolve_list
+    modal_kind(m) === :mixer  && return m.mixer_table
     return nothing
 end
 
@@ -73,10 +73,10 @@ function _guide_spans(line::AbstractString)
 end
 
 _modal_lines(m::RessacApp) =
-    m.modal === :synth_guide ? _SYNTH_GUIDE_LINES :
-    m.modal === :dsl_guide   ? _DSL_GUIDE_LINES :
-    m.modal === :explain     ? m.explain_lines :
-    m.modal === :listing     ? m.listing_lines :
+    modal_kind(m) === :synth_guide ? _SYNTH_GUIDE_LINES :
+    modal_kind(m) === :dsl_guide   ? _DSL_GUIDE_LINES :
+    modal_kind(m) === :explain     ? m.explain_lines :
+    modal_kind(m) === :listing     ? m.listing_lines :
     String[]
 
 """
@@ -89,7 +89,7 @@ ferme, `j`/`k` et PgUp/PgDn défilent.
 function _show_listing!(m::RessacApp, title::AbstractString, lines::AbstractVector{<:AbstractString})
     m.listing_title = String(title)
     m.listing_lines = collect(String, lines)
-    m.modal = :listing
+    m.mode = ModalMode(:listing, _below_modals(m.mode))
     m.modal_scroll = 0
     return nothing
 end
@@ -223,37 +223,37 @@ const _DSL_GUIDE_LINES = String[
 ]
 
 function _handle_modal_key!(m::RessacApp, evt::TK.KeyEvent)
-    if m.modal === :browse
+    if modal_kind(m) === :browse
         _handle_browser_key!(m, evt)
         return
-    elseif m.modal === :synth_library
+    elseif modal_kind(m) === :synth_library
         _handle_synthlib_key!(m, evt)
         return
-    elseif m.modal === :sccode
+    elseif modal_kind(m) === :sccode
         _handle_sccode_key!(m, evt)
         return
-    elseif m.modal === :snippets
+    elseif modal_kind(m) === :snippets
         _handle_snippets_key!(m, evt)
         return
-    elseif m.modal === :mixer
+    elseif modal_kind(m) === :mixer
         _handle_mixer_key!(m, evt)
         return
-    elseif m.modal === :patterns
+    elseif modal_kind(m) === :patterns
         _handle_patterns_key!(m, evt)
         return
-    elseif m.modal === :sessions
+    elseif modal_kind(m) === :sessions
         _handle_sessions_key!(m, evt)
         return
-    elseif m.modal === :atelier
+    elseif modal_kind(m) === :atelier
         _handle_atelier_key!(m, evt)
         return
-    elseif m.modal === :outputs
+    elseif modal_kind(m) === :outputs
         _handle_outputs_key!(m, evt)
         return
-    elseif m.modal === :evolve
+    elseif modal_kind(m) === :evolve
         _handle_evolve_key!(m, evt)
         return
-    elseif m.modal === :palette
+    elseif modal_kind(m) === :palette
         _handle_palette_key!(m, evt)
         return
     end
@@ -275,7 +275,7 @@ const _MODAL_SCOPES = Dict{Symbol,Symbol}(
 Scope du registre pour le modal ouvert (`:modal_text` pour les modaux à
 défilement : guide, tutoriel, explain…). `:none` si aucun modal.
 """
-modal_scope(m::RessacApp) = m.modal === :none ? :none : get(_MODAL_SCOPES, m.modal, :modal_text)
+modal_scope(m::RessacApp) = modal_kind(m) === :none ? :none : get(_MODAL_SCOPES, modal_kind(m), :modal_text)
 
 # Entrées communes à tous les modaux (documentaires : la navigation j/k
 # et la fermeture Esc/q sont gérées par la liste Tachikoma et par chaque
@@ -300,7 +300,7 @@ end
 scope!(:modal_text, "Texte (guide, tutoriel, explication)"; layer = :modal)
 mixin_scroll_nav!(:modal_text, m -> m.modal_view; up_when = _always)
 bind!(:modal_text, ["Esc", "q"], "fermer"; group = :nav,
-      action = m -> (m.modal = :none; _scroll_top!(m.modal_view)))
+      action = m -> (_close_modal!(m); _scroll_top!(m.modal_view)))
 
 """
     _render_modal!(m, area, buf)
@@ -312,10 +312,10 @@ scrolls, clips and draws its bar.
 function _render_modal!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     lines = _modal_lines(m)
     isempty(lines) && return
-    title = m.modal === :synth_guide ? "SYNTH GUIDE" :
-            m.modal === :dsl_guide   ? "DSL GUIDE" :
-            m.modal === :explain     ? "EXPLAIN" :
-            m.modal === :listing     ? m.listing_title : "INFO"
+    title = modal_kind(m) === :synth_guide ? "SYNTH GUIDE" :
+            modal_kind(m) === :dsl_guide   ? "DSL GUIDE" :
+            modal_kind(m) === :explain     ? "EXPLAIN" :
+            modal_kind(m) === :listing     ? m.listing_title : "INFO"
     inner = _render_modal_block!(buf, area;
         title = title,
         title_right = _modal_hint_text(m, :modal_text),
@@ -391,13 +391,15 @@ end
 """
     _open_modal!(m, kind)
 
-L'entrée commune des modales : pose `m.modal = kind` et remet en haut le
+L'entrée commune des modales : ouvre `ModalMode(kind)` à la place de la
+modale ouverte (on retrouvera en la fermant le mode d'en dessous, MODUL ou
+piano par exemple) et remet en haut le
 défilement du texte (`modal_view`) et celui des modales à curseur
 (`modal_scroll`). Chaque modale remet ensuite son propre état (picker,
 liste, requête).
 """
 function _open_modal!(m::RessacApp, kind::Symbol)
-    m.modal = kind
+    m.mode = ModalMode(kind, _below_modals(m.mode))
     m.modal_scroll = 0
     _scroll_top!(m.modal_view)
     return nothing
@@ -409,6 +411,10 @@ end
 # sections. L'aide s'ouvre par-dessus un modal et le restaure à la
 # fermeture. `?` / Esc / q ferment.
 
+# Le mode sous l'aide quand elle est ouverte ; sinon le mode courant (celui
+# sur lequel elle va s'ouvrir).
+_help_under(m::RessacApp) = (mode = m.mode; mode isa ModalMode && mode.kind === :help ? mode.ret : mode)
+
 """
     _help_scopes(m) -> Vector{Symbol}
 
@@ -416,8 +422,9 @@ Sections de l'aide pour le contexte courant (ou toutes si `help_expanded`).
 """
 function _help_scopes(m::RessacApp)
     m.help_expanded && return scopes_for_mode(_workspace_mode(m))
-    if m.help_return !== :none                       # aide ouverte depuis un modal
-        return Symbol[get(_MODAL_SCOPES, m.help_return, :modal_text), :modal_help]
+    under = _help_under(m)
+    if under isa ModalMode                           # aide ouverte depuis un modal
+        return Symbol[get(_MODAL_SCOPES, under.kind, :modal_text), :modal_help]
     end
     layers, _ = _visible_layers(m)
     out = Symbol[]
@@ -465,18 +472,17 @@ function _help_targets(m::RessacApp)
 end
 
 function _open_help!(m::RessacApp)
-    m.modal === :help && return
-    m.help_return = m.modal
+    modal_kind(m) === :help && return
     m.help_expanded = false
-    m.help_scopes = _help_scopes(m)
-    m.modal = :help
+    m.help_scopes = _help_scopes(m)       # le contexte d'avant l'aide
+    m.mode = ModalMode(:help, m.mode)     # par-dessus une modale, MODUL, le normal…
     _scroll_top!(m.modal_view)
     return
 end
 
 function _close_help!(m::RessacApp)
-    m.modal = m.help_return
-    m.help_return = :none
+    mode = m.mode
+    mode isa ModalMode && mode.kind === :help && (m.mode = mode.ret)
     _scroll_top!(m.modal_view)
     return
 end

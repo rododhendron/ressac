@@ -212,12 +212,12 @@ include(joinpath(@__DIR__, "helpers.jl"))
     @testset "_open_modal! pose la modale et remet les défilements en haut" begin
         mock = MockOSCClient()
         app = Ressac.RessacApp(; scheduler = Scheduler(mock; cps=0.5))
-        app.modal = :none
+        app.mode = Ressac.NormalMode()
         app.modal_scroll = 42
         app.modal_view.offset = 7
         app.browser_cursor = 5                     # l'état propre d'une modale n'est pas touché
         Ressac._open_modal!(app, :snippets)
-        @test app.modal === :snippets
+        @test Ressac.modal_kind(app) === :snippets
         @test app.modal_scroll == 0 && app.modal_view.offset == 0
         @test app.browser_cursor == 5
     end

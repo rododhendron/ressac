@@ -112,7 +112,7 @@ function _handle_snippets_key!(m::RessacApp, evt::TK.KeyEvent)
         elseif !isempty(m.snip_category)
             m.snip_category = ""; pk.list.selected = 1; pk.list.offset = 0
         else
-            m.modal = :none
+            _close_modal!(m)
         end
         return
     end
@@ -167,7 +167,7 @@ function _insert_snippet!(m::RessacApp)
     _edit_text!(ed, join(new_lines, '\n'))
     ed.cursor_row = row + 1
     ed.cursor_col = 0
-    m.modal = :none
+    _close_modal!(m)
     _push_app_log!(m, "[INFO] snippet $(s.name) inséré ($(length(inserted)) lignes)")
 end
 

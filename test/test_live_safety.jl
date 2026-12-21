@@ -336,7 +336,7 @@ _count_sound(mock, name) = count(b -> occursin("\0$(name)\0", String(copy(b))), 
         app, frame = _new_app()
         Ressac._active_editor(app).mode = :normal
         _key!(app, :ctrl, 'p')
-        @test app.modal === :palette && Ressac._text_entry_active(app)
+        @test Ressac.modal_kind(app) === :palette && Ressac._text_entry_active(app)
         n_logs = length(app.logs)
         for c in "é!:"; _key!(app, c); end
         @test Tachikoma.text(app.palette.input) == "é!:"
@@ -345,7 +345,7 @@ _count_sound(mock, name) = count(b -> occursin("\0$(name)\0", String(copy(b))), 
         _key!(app, :ctrl, 'w')
         @test !(app.mode isa Ressac.PaneMode)
         _key!(app, :escape)
-        @test app.modal === :none && !Ressac._text_entry_active(app)
+        @test Ressac.modal_kind(app) === :none && !Ressac._text_entry_active(app)
         # Hors saisie, `!` reste le PANIC.
         _key!(app, '!')
         @test any(l -> occursin("PANIC", l), app.logs)

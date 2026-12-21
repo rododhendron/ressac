@@ -77,7 +77,7 @@ _at_last_sc(app) = (ms = [m for m in _at_sent(app) if m.address == "/ressac/eval
     @testset "o propose ce qui peut suivre ; chaque proposition s'entend ; rien n'est écrit avant Entrée" begin
         _at_app() do app, ed, frame
             _key!(app, 'o')
-            @test app.modal === :atelier && app.atelier.action === :after
+            @test Ressac.modal_kind(app) === :atelier && app.atelier.action === :after
             names = [it.name for it in Ressac._atelier_entries(app)]
             @test "moog_ff" in names && "free_verb" in names && "env_perc" in names && "chorus" in names
             @test !("saw" in names)                                              # une source ne suit pas un maillon
@@ -92,7 +92,7 @@ _at_last_sc(app) = (ms = [m for m in _at_sent(app) if m.address == "/ressac/eval
             @test Tachikoma.text(ed) == _AT_SRC                                  # toujours rien d'écrit
             @test (Tachikoma.view(app, frame); true)
             _key!(app, :enter)
-            @test app.modal === :none && app.atelier === nothing
+            @test Ressac.modal_kind(app) === :none && app.atelier === nothing
             lines = split(Tachikoma.text(ed), '\n')
             @test startswith(lines[4], "  |> free_verb(") && lines[5] == "  |> tanh_drive(2)"
             @test ed.cursor_row == 4 && ed.mode === :normal
@@ -106,7 +106,7 @@ _at_last_sc(app) = (ms = [m for m in _at_sent(app) if m.address == "/ressac/eval
             _key!(app, 'o'); _type!(app, "moog"); _key!(app, :down)
             @test occursin("MoogFF", _at_last_sc(app))
             _key!(app, :escape)
-            @test app.modal === :none && Tachikoma.text(ed) == _AT_SRC
+            @test Ressac.modal_kind(app) === :none && Tachikoma.text(ed) == _AT_SRC
             @test !occursin("MoogFF", _at_last_sc(app))
         end
     end
@@ -114,7 +114,7 @@ _at_last_sc(app) = (ms = [m for m in _at_sent(app) if m.address == "/ressac/eval
     @testset "cim remplace : les cousins d'abord, l'original en tête" begin
         _at_app() do app, ed, _
             _type!(app, "cim")
-            @test app.modal === :atelier && app.atelier.action === :replace
+            @test Ressac.modal_kind(app) === :atelier && app.atelier.action === :replace
             items = Ressac._atelier_entries(app)
             @test items[1].name == "rlpf"
             @test all(it -> Ressac._atelier_role(it.name) === :filter, items[2:6])
@@ -134,17 +134,17 @@ _at_last_sc(app) = (ms = [m for m in _at_sent(app) if m.address == "/ressac/eval
     @testset "O avant un maillon ; rien avant la source ; o hors d'une chaîne reste celui de vim" begin
         _at_app() do app, ed, _
             _key!(app, 'O')
-            @test app.modal === :atelier && app.atelier.action === :before
+            @test Ressac.modal_kind(app) === :atelier && app.atelier.action === :before
             _type!(app, "high_pass"); _key!(app, :enter)
             @test startswith(String(ed.lines[3]), "  |> high_pass(") && String(ed.lines[4]) == "  |> rlpf(900, 0.3)"
         end
         _at_app(; row = 2) do app, ed, _
             _key!(app, 'O')
-            @test app.modal === :none                                            # la source : O est celui de vim
+            @test Ressac.modal_kind(app) === :none                                            # la source : O est celui de vim
         end
         _at_app(; row = 1) do app, ed, _
             _key!(app, 'o')
-            @test app.modal === :none && ed.mode === :insert                     # l'en-tête : une ligne s'ouvre, comme dans vim
+            @test Ressac.modal_kind(app) === :none && ed.mode === :insert                     # l'en-tête : une ligne s'ouvre, comme dans vim
         end
     end
 
@@ -210,7 +210,7 @@ _at_last_sc(app) = (ms = [m for m in _at_sent(app) if m.address == "/ressac/eval
             @test Tachikoma.text(ed) == pats * _AT_SRC
             ed.cursor_row = 6; ed.cursor_col = 6
             _key!(app, 'o')
-            @test app.modal === :atelier && app.atelier.action === :after
+            @test Ressac.modal_kind(app) === :atelier && app.atelier.action === :after
             _type!(app, "free"); _key!(app, :down); _key!(app, :up)
             sc = _at_last_sc(app)
             @test occursin(r"FreeVerb\.ar\(RLPF\.ar\(", sc)                     # l'essai est le son seul, pas les patterns
@@ -221,7 +221,7 @@ _at_last_sc(app) = (ms = [m for m in _at_sent(app) if m.address == "/ressac/eval
             ed.cursor_row = 1; ed.cursor_col = 0
             @test Ressac._focused_role(app) === :patterns
             _key!(app, 'o')
-            @test app.modal === :none && ed.mode === :insert
+            @test Ressac.modal_kind(app) === :none && ed.mode === :insert
         end
     end
 

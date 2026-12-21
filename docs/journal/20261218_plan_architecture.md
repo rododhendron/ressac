@@ -33,7 +33,7 @@ coupées.
 | A2 | Le chemin chaud ne remonte plus | FF-COUCHES : 0 entrée depuis `io_*.jl` ; cycle scheduler ↔ drones coupé | fait (2026-12-18), voir le bilan plus bas |
 | A3 | L'état du scope et les fils | FF-TÂCHES sans `app_transport.jl` ni `pane_synthdoc.jl`, `Timer` justifiés ; plus aucune écriture sans verrou depuis le listener | fait (2026-12-19), voir le bilan plus bas |
 | A4 | `SynthDSL` sans paramètres cachés | FF-COUCHES : 0 entrée depuis `synth_*.jl` ; `_AUDITION_ARGS`, `_DRONE_CAPTURE`, `_INSTALLING_SYNTH` sortent de FF-GLOBAUX | fait (2026-12-19), voir le bilan plus bas |
-| A5 | Un seul mode | FF-MODES : `mode` + l'overlay | grande ; en cours, quatre lots faits (2026-12-21), voir les bilans plus bas |
+| A5 | Un seul mode | FF-MODES : `mode` + l'overlay | grande ; en cours, cinq lots faits (2026-12-21), voir les bilans plus bas |
 | A6 | `RessacApp` en parties | FF-APP : objectif ≤ 60 champs | grande |
 | A7 | `tick!` puis `view` | FF-VUE écrite et verte | moyenne |
 | A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | moyenne |
@@ -322,7 +322,41 @@ de 130 à 125 ; FF-GLOBAUX et FF-TESTS-PRIVÉS ne bougent pas.
   `vim_in_insert`, que la décision ne range nulle part. *À trancher* au
   moment de la superposition.
 
-- Prochain lot : les modales.
+**Bilan du cinquième lot, au 2026-12-21.** `modal` et `help_return`
+deviennent `ModalMode(kind, ret)` dans `m.mode` : FF-MODES passe de 6 à 4,
+FF-APP de 125 à 123 ; FF-GLOBAUX et FF-TESTS-PRIVÉS ne bougent pas (les
+tests lisent `Ressac.modal_kind(app)`, un nom public).
+
+- `kind` reste un symbole, comme dans la décision : une vingtaine de
+  modales sont dispatchées par symbole (`_MODAL_SCOPES`, le rendu, la
+  souris), et un type par modale serait un autre chantier.
+- `ret` généralise `help_return`. Une modale garde le mode qu'elle
+  recouvre et le rend en se fermant (`_close_modal!`) ; une modale qui en
+  remplace une autre hérite de ce mode ; l'aide garde la modale entière et
+  la rend (`_close_help!`). La règle « MODUL cède aux modales » n'a plus
+  lieu d'être : une modale ouverte sur MODUL (l'aide, d'un clic) est le
+  mode, et MODUL revient à sa fermeture avec sa réglette.
+- Changements de comportement voulus, testés dans `test_help.jl`
+  (« modales dans le champ de mode ») :
+  - `Ctrl-w` ne pose plus le mode pane sur une modale ouverte (il
+    l'effacerait) ; avant, le mode pane passait devant la modale.
+  - Une modale ouverte d'un clic sur le piano, le tap ou la pause prend le
+    clavier, puis rend ce mode ; avant, ces modes passaient devant elle et
+    la modale restait affichée sans touches. *Analyse :* conséquence non
+    testée, le MIDI ne joue plus dans le piano tant qu'une modale le
+    recouvre (`app_midi.jl` lit `m.mode isa PianoMode`).
+- **Écart au plan** : la décision voulait faire migrer les 37 champs des
+  modales avec elles. Ce lot ne déplace que le mode ; l'état de chaque
+  modale (environ 35 champs selon le relevé de la décision : `browse_*`, `sccode_*`, `evolve_*`,
+  `listing_*`…) devient une partie à l'étape A6, dont c'est l'objet
+  (`RessacApp` ≤ 60 champs). *Analyse :* un seul lot aurait touché la
+  plupart des fichiers `modal_*` en plus des ~200 lectures de `m.modal`.
+- Restent dans FF-MODES : `visual_active`, `visual_kind`,
+  `placeholder_active` (la superposition de la décision) et
+  `vim_in_insert`, que la décision ne range nulle part. *À trancher* : la
+  superposition est le dernier lot d'A5.
+
+- Prochain lot : la superposition (visuel, placeholders) et `vim_in_insert`.
 
 ## A7 — `tick!` puis `view`
 

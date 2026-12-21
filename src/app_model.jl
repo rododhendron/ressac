@@ -49,14 +49,12 @@ non-empty), and the focus toggle for keystroke routing.
     # EditorPanes (role :patterns / :synth). Resolve dynamically via
     # `_active_editor(m)` / `_focused_buffer(m)` / `_focused_role(m)`
     # / `_all_synth_buffers(m)`.
-    # Modal overlay state — `:none`, `:guide`, `:synth_guide`, `:browse`,
-    # `:synth_library`.
-    modal::Symbol                = :none
+    # La modale ouverte est `ModalMode(kind)` dans `m.mode` (lue par
+    # `modal_kind(m)`) ; ici, le défilement des modales à curseur.
     modal_scroll::Int            = 0
-    # Aide `?` (modal :help) : sections affichées, modal à restaurer à la
-    # fermeture (l'aide s'ouvre PAR-DESSUS un modal), et « tout montrer ».
+    # Aide `?` (ModalMode(:help, ce qu'elle recouvre)) : sections affichées
+    # et « tout montrer ».
     help_scopes::Vector{Symbol}  = Symbol[]
-    help_return::Symbol          = :none
     help_expanded::Bool          = false
     # Which-key : préfixe en attente (:leader, :g, :pane_mode ou :none) et
     # depuis quand — le popup apparaît tout de suite (Space) ou après un
@@ -251,7 +249,8 @@ non-empty), and the focus toggle for keystroke routing.
     # gèle le rendu pour copier du texte, une touche reprend), PianoMode,
     # TapMode, LoopMode (une boucle s'enregistre), ModulMode (gm, la
     # réglette tenue), PaneMode (Ctrl-w), et les touches en attente de la
-    # suivante (PendingMode : leader, f/t, gc, objet texte, atelier).
+    # suivante (PendingMode : leader, f/t, gc, objet texte, atelier),
+    # ModalMode (une modale ; la fermer rend le mode d'en dessous).
     # Entrer dans un mode, c'est remplacer ce champ.
     mode::InputMode              = NormalMode()
     # Held-T acceleration state. last_t_fire = time() of the previous

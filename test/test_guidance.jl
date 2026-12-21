@@ -36,7 +36,7 @@ _gdpanes(app, T) = [t for leaf in Ressac._all_leaves(Ressac.current_workspace(ap
 @testset "wiki en pane — :wiki, :wiki <page>, navigation, :q" begin
     app, tb, frame = _gd_app()
     _gdex(app, "wiki")
-    @test app.modal === :none
+    @test Ressac.modal_kind(app) === :none
     wp = Ressac._focused_pane_impl(app)
     @test wp isa Ressac.WikiPane && !isempty(wp.pages)
     @test length(_gdpanes(app, Ressac.EditorPane)) == 1            # les patterns sont toujours là
@@ -181,7 +181,7 @@ end
     Ressac.register_sample!(Ressac.SampleEntry(:gdjazz, "test", "", String[], Dict{String,Any}()))
     try
         _gdex(app, "browse")
-        @test app.modal === :browse && !app.browser_search.focused
+        @test Ressac.modal_kind(app) === :browse && !app.browser_search.focused
         scr = _gdscreen(app, tb, frame)
         @test occursin("/ pour chercher", scr) && occursin("sons", scr)
         n = length(Ressac._browser_entries(app))
@@ -207,14 +207,14 @@ end
         _gdkey(app, :enter)                                # valide : filtre gardé, nav revient
         @test !app.browser_search.focused && Ressac._browser_query(app) == "jazz"
         _gdkey(app, :escape)                               # 1er Esc efface le filtre
-        @test isempty(Ressac._browser_query(app)) && app.modal === :browse
+        @test isempty(Ressac._browser_query(app)) && Ressac.modal_kind(app) === :browse
         _gdkey(app, :escape)                               # 2e ferme
-        @test app.modal === :none
+        @test Ressac.modal_kind(app) === :none
         # Esc pendant la recherche efface aussi
         _gdex(app, "browse"); _gdkey(app, '/'); _gdkey(app, 'k')
         @test Ressac._browser_query(app) == "k"
         _gdkey(app, :escape)
-        @test !app.browser_search.focused && isempty(Ressac._browser_query(app)) && app.modal === :browse
+        @test !app.browser_search.focused && isempty(Ressac._browser_query(app)) && Ressac.modal_kind(app) === :browse
         _gdkey(app, :escape)
     finally
         for nm in names; delete!(Ressac._SAMPLE_REGISTRY, nm); end

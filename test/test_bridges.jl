@@ -382,7 +382,7 @@ end
 @testset "défilement maintenu — key_repeat fait défiler le wiki, l'aide, le journal" begin
     app, tb, frame = _br_app()
     _bex(app, "wiki")
-    @test app.modal === :none
+    @test Ressac.modal_kind(app) === :none
     wp = Ressac._focused_pane_impl(app)
     @test wp isa Ressac.WikiPane                                # le wiki est une pane
     Tachikoma.view(app, frame)                                  # rendu : le ScrollPane reçoit son contenu
@@ -451,7 +451,7 @@ end
             _bex(app, "browse"); pick("brdsl")
             @test occursin("o écrit son @synth", _bscreen(app, tb, frame))
             _bkey(app, 'o')
-            @test app.modal === :none
+            @test Ressac.modal_kind(app) === :none
             @test occursin("@synth :brdsl (freq=220, sustain=0.5) saw(:freq) |> lpf(900)", _bwhole(app))
             @test _bsound(app) !== nothing && _bsound(app).name == "brdsl"
             # un synth sans texte (SuperDirt) : rien n'est écrit, on le dit, la liste reste
@@ -459,15 +459,15 @@ end
             _bex(app, "browse"); pick("brsuper")
             @test !occursin("o écrit son @synth", _bscreen(app, tb, frame))
             _bkey(app, 'o')
-            @test app.modal === :browse && _bwhole(app) == withdsl
+            @test Ressac.modal_kind(app) === :browse && _bwhole(app) == withdsl
             @test occursin("n'a pas de texte @synth", app.logs[end])
             # un sample non plus
             pick("brsample"); _bkey(app, 'o')
-            @test app.modal === :browse && _bwhole(app) == withdsl
+            @test Ressac.modal_kind(app) === :browse && _bwhole(app) == withdsl
             @test occursin("sample", app.logs[end])
             # Entrée écrit toujours le nom seul
             pick("brsuper"); _bkey(app, :enter)
-            @test app.modal === :none && occursin("brsuper", _bwhole(app))
+            @test Ressac.modal_kind(app) === :none && occursin("brsuper", _bwhole(app))
             @test !occursin("@synth :brsuper", _bwhole(app))
             # gs / :synth sur un synth sans texte ne pose pas de point de départ à sa place
             _bex(app, "synth brsuper")

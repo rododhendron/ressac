@@ -36,7 +36,7 @@ bind!(:global, "S", "scope suivant"; group = :view, when = _km_normal,
 bind!(:global, ":", "commande"; group = :misc)                 # app_input.jl (structurel)
 bind!(:global, "/", "chercher dans le texte (n / N : occurrence suivante / précédente)"; short = "chercher", group = :misc, hint = false)
 bind!(:global, "Ctrl-p", "palette : commandes, sons, fonctions, patterns"; short = "palette",
-      group = :help, when = m -> m.modal === :none, action = _open_palette!)
+      group = :help, when = m -> modal_kind(m) === :none, action = _open_palette!)
 bind!(:global, "Ctrl-w", "mode pane"; group = :layout, hint = false)
 bind!(:global, "Ctrl-f", "montrer/cacher les floats"; group = :layout, hint = false)
 bind!(:global, ":son · :wiki · :explorer · :back",

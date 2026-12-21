@@ -165,7 +165,7 @@ const _TUTO_STEPS = _TutoStep[
 
         Ouvre-la, regarde, `Esc` la ferme.
         """,
-        (m, p) -> m.modal === :palette),
+        (m, p) -> modal_kind(m) === :palette),
     _TutoStep("L'aide du contexte",
         """
         `?` ouvre l'aide de l'endroit où tu es : les touches de la pane
@@ -173,7 +173,7 @@ const _TUTO_STEPS = _TutoStep[
 
         Appuie sur `?`, puis `Esc`.
         """,
-        (m, p) -> m.modal === :help),
+        (m, p) -> modal_kind(m) === :help),
     _TutoStep("Concevoir un son",
         """
         Tu sais écrire, jouer, changer, couper, contrôler et arrêter.

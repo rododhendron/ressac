@@ -130,7 +130,7 @@ function _handle_browser_key!(m::RessacApp, evt::TK.KeyEvent)
     end
     # Esc ferme, sauf si un filtre est posé : il l'efface d'abord.
     if evt.key === :escape || evt.char == 'q'
-        isempty(_browser_query(m)) ? (m.modal = :none) : _browser_clear_query!(m)
+        isempty(_browser_query(m)) ? (_close_modal!(m)) : _browser_clear_query!(m)
         return
     end
     dispatch!(((:modal_browse, m),), evt) && return
@@ -203,7 +203,7 @@ function _browser_open_dsl!(m::RessacApp)
             "[INFO] « $(e.name) » est un $(e.kind === :sample ? "sample" : "instrument") : seul un synth a un texte — Entrée écrit son nom")
         return
     end
-    m.modal = :none
+    _close_modal!(m)
     _open_sound!(m, String(e.name))
     return
 end
@@ -268,7 +268,7 @@ end
 _browser_cur(m::RessacApp) = (e = _browser_entries(m); 1 <= m.browser_cursor <= length(e) ? e[m.browser_cursor] : nothing)
 scope!(:modal_browse, "Sons (samples, instruments, synths)"; layer = :modal, modes = (:play, :design))
 bind!(:modal_browse, "Enter", "insérer son nom dans le pattern"; short = "nom", group = :edit,
-      action = m -> (e = _browser_cur(m); e === nothing || _browser_insert!(m, e); m.modal = :none))
+      action = m -> (e = _browser_cur(m); e === nothing || _browser_insert!(m, e); _close_modal!(m)))
 bind!(:modal_browse, "o", "écrire son @synth dans le texte"; short = "@synth", group = :edit,
       action = _browser_open_dsl!)
 bind!(:modal_browse, ["K", "Space"], "écouter"; group = :audio,

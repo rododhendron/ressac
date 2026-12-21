@@ -129,18 +129,18 @@ end
     @testset "la réserve : quatre onglets, Tab passe de l'un à l'autre" begin
         app, _ = _ss_app()
         _exec_ex_command!(app, "réserve")
-        @test app.modal === :patterns                              # les motifs, par défaut
+        @test Ressac.modal_kind(app) === :patterns                              # les motifs, par défaut
         @test [t[2] for t in Ressac._RESERVE_TABS] == ["sons", "motifs", "sessions", "recettes"]
-        _key!(app, :tab);     @test app.modal === :sessions
-        _key!(app, :tab);     @test app.modal === :snippets
-        _key!(app, :tab);     @test app.modal === :synth_library
-        _key!(app, :backtab); @test app.modal === :snippets
-        _key!(app, :escape);  @test app.modal === :none
+        _key!(app, :tab);     @test Ressac.modal_kind(app) === :sessions
+        _key!(app, :tab);     @test Ressac.modal_kind(app) === :snippets
+        _key!(app, :tab);     @test Ressac.modal_kind(app) === :synth_library
+        _key!(app, :backtab); @test Ressac.modal_kind(app) === :snippets
+        _key!(app, :escape);  @test Ressac.modal_kind(app) === :none
         Tachikoma.view(app, _new_app()[2])                         # (la vue note le dernier onglet)
         # Les entrées d'avant mènent à leur onglet.
-        _exec_ex_command!(app, "sessions"); @test app.modal === :sessions
+        _exec_ex_command!(app, "sessions"); @test Ressac.modal_kind(app) === :sessions
         _key!(app, :escape)
-        _exec_ex_command!(app, "lib");      @test app.modal === :synth_library
+        _exec_ex_command!(app, "lib");      @test Ressac.modal_kind(app) === :synth_library
         _key!(app, :escape)
     end
 
@@ -151,7 +151,7 @@ end
         _exec_ex_command!(app, "sessions")
         @test Ressac._sessions_sync!(app) == ["alpha", "beta"]
         _key!(app, :enter)                                          # la première : alpha
-        @test app.modal === :none && app.session_name == "alpha" && _ss_text(app) == "@d1 p\"a\""
+        @test Ressac.modal_kind(app) === :none && app.session_name == "alpha" && _ss_text(app) == "@d1 p\"a\""
         _exec_ex_command!(app, "sessions")
         _key!(app, 'j'); _key!(app, 'x')                            # supprime beta
         @test Ressac.list_sessions() == ["alpha"]

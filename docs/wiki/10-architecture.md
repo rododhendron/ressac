@@ -146,7 +146,7 @@ src/
   editor_fuzzy.jl            complétion : score flou, contexte du curseur, candidats
 
   ── ui : l'application (chaque fichier prend un m::RessacApp) ──
-  app_input_mode.jl          InputMode (m.mode : normal, pause, piano, tap, boucle, MODUL, pane, touches en attente), PianoState, TapState
+  app_input_mode.jl          InputMode (m.mode : normal, pause, piano, tap, boucle, MODUL, pane, touches en attente, modale), PianoState, TapState
   app_model.jl             ★ RessacApp + accesseurs (_active_editor, _focused_pane_impl…)
   app_jobs.jl                travail lent hors de la tâche UI (_background!, _drain_jobs!)
   app_hover.jl               bulle de glossaire au survol
@@ -467,11 +467,11 @@ Dans l'ordre de priorité :
 1. la bulle de survol (hover), si elle est ouverte ;
 2. la barre de commande active → elle prend tout ;
 3. `_pre_engine!` : `!` (panic) et Ctrl-f, depuis n'importe où (sauf saisie) ;
-4. les états exclusifs : pause, piano, tap, boucle (`loop`), puis le mode
-   MODUL, seulement si aucune modale n'est ouverte ;
+4. les états exclusifs (`m.mode`) : pause, piano, tap, boucle (`loop`),
+   MODUL ;
 5. le mode pane (`Ctrl-w`) ;
-6. l'ouverture d'un transitoire (`Ctrl-w`, `:`, `/`) ;
-7. la modale ouverte ;
+6. l'ouverture d'un transitoire (`:`, `/`, et `Ctrl-w` hors modale) ;
+7. la modale ouverte (`m.mode` aussi) ;
 8. le leader Espace en attente ;
 9. une pane focalisée qui n'est pas l'éditeur → ses touches, puis le mode,
    puis le global ;
@@ -491,13 +491,17 @@ Le mode exclusif est le champ `m.mode` (`InputMode`, app_input_mode.jl) :
 `NormalMode`, `PausedMode`, `PianoMode`, `TapMode`, `LoopMode(rec)`,
 `ModulMode(s)`, `PaneMode`, et les touches qui attendent la suivante
 (`PendingMode` : `LeaderPending`, `FindPending(motion)`,
-`CommentPending(obj)`, `ObjectPending(op, kind)`, `AtelierPending`).
+`CommentPending(obj)`, `ObjectPending(op, kind)`, `AtelierPending`), et
+la modale ouverte, `ModalMode(kind, ret)` (lue par `modal_kind(m)`).
 Entrer dans un mode, c'est remplacer ce champ ;
 `_leave_mode!(m, T)` revient au normal si l'on est encore en `T`. L'état
 du piano et du tap vit dans `m.piano` et `m.tap`, qui survivent au mode
 (l'octave reste) ; celui de la boucle et de MODUL meurt avec lui
-(`loop_recording(m)`, `modul_state(m)`). Les modales sont encore des
-champs à part : elles migrent en dernier
+(`loop_recording(m)`, `modul_state(m)`). Une modale garde dans `ret` le
+mode qu'elle recouvre : `_close_modal!(m)` le rend (une modale qui en
+remplace une autre hérite de ce mode), et l'aide, ouverte par-dessus une
+modale, rend cette modale (`_close_help!`). L'état de chaque modale est
+encore dans des champs de `RessacApp` (A6)
 (`docs/journal/20261218_mode_unique_decision.md`).
 
 ## Tâches de fond

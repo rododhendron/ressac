@@ -122,14 +122,14 @@ end
         Tachikoma.set_text!(ed, "@synth :essai (freq=220, sustain=0.5) saw(:freq) |> rlpf(800, 0.3) |> tanh_drive(2)\n")
         ed.cursor_row = 1; ed.cursor_col = 53; draw()              # sur rlpf
         _tf_key(app, 'o'); draw()
-        @test app.modal === :atelier
+        @test Ressac.modal_kind(app) === :atelier
         @test Tachikoma.text(ed) == "@synth :essai (freq=220, sustain=0.5) saw(:freq)\n  |> rlpf(800, 0.3)\n  |> tanh_drive(2)\n"
         @test ed.cursor_row == 2                                   # le curseur a suivi son maillon
         _tf_key(app, :escape); draw()
         # sur la source, écrite sur la ligne @synth
         ed.cursor_row = 1; ed.cursor_col = 40; draw()
         _tf_key(app, 'o'); draw()
-        @test app.modal === :atelier
+        @test Ressac.modal_kind(app) === :atelier
         st = app.atelier
         (lines, row, _) = Ressac._atelier_text(st, st.items[1])
         @test row == 2 && startswith(lines[2], "  |> ")           # rangé un cran sous @synth

@@ -199,7 +199,7 @@ le curseur se pose sur son premier réglage.
 function _atelier_accept!(m::RessacApp)
     st = m.atelier
     item = st === nothing ? nothing : _atelier_cur(m)
-    m.modal = :none
+    _close_modal!(m)
     m.atelier = nothing
     item === nothing && return
     (lines, row, col) = _atelier_text(st, item)
@@ -213,7 +213,7 @@ end
 # Échap : rien n'a été écrit ; on refait entendre le son tel qu'il est.
 function _atelier_cancel!(m::RessacApp)
     st = m.atelier
-    m.modal = :none
+    _close_modal!(m)
     m.atelier = nothing
     (st === nothing || isempty(st.heard)) && return
     _audition_synth_text!(m, st.tab, _sound_text_in(st.base, st.row); what = "retour à")
@@ -242,7 +242,7 @@ end
 
 function _render_atelier_modal!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     st = m.atelier
-    st === nothing && (m.modal = :none; return)
+    st === nothing && (_close_modal!(m); return)
     where_ = st.action === :after ? "après $(st.link.name)" :
              st.action === :before ? "avant $(st.link.name)" : "à la place de $(st.link.name)"
     inner = _render_modal_block!(buf, area;

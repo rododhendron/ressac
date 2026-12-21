@@ -32,7 +32,7 @@ end
 
 function _mouse_update!(m::RessacApp, evt::TK.MouseEvent)
     # La bulle de glossaire suit la souris (déplacements, clic dedans).
-    m.modal === :none && _hover_mouse!(m, evt) && return
+    modal_kind(m) === :none && _hover_mouse!(m, evt) && return
     evt.action === TK.mouse_move && return
     # Boutons du chrome (barre de touches, status line) — même sous un
     # modal, dont la barre montre les raccourcis.
@@ -40,7 +40,7 @@ function _mouse_update!(m::RessacApp, evt::TK.MouseEvent)
         _chrome_click!(m, evt.x, evt.y) && return
     end
     # Une modale ouverte prend la souris (clic, molette) avant tout le reste.
-    m.modal !== :none && _modal_mouse!(m, evt) && return
+    modal_kind(m) !== :none && _modal_mouse!(m, evt) && return
     # Wheel — context-aware. Give the pane under the cursor first dibs
     # (the explorer rates candidates on scroll); fall back to the general
     # wheel handler (log / editor scroll) when no pane consumes it.
@@ -95,7 +95,7 @@ touche, même quand elle en a un autre usage (le navigateur de sons a sa
 propre recherche sur `/`).
 """
 _modal_owns_key(m::RessacApp, chord::AbstractString) =
-    m.modal !== :none && lookup(modal_scope(m), chord; target = m) !== nothing
+    modal_kind(m) !== :none && lookup(modal_scope(m), chord; target = m) !== nothing
 
 """
     _text_entry_active(m) -> Bool
@@ -106,8 +106,8 @@ c'est le cas, aucune touche globale ne passe devant : `!` est un caractère,
 pas un PANIC ; `:` et Ctrl-w aussi.
 """
 function _text_entry_active(m::RessacApp)
-    m.modal === :none && return false
-    m.modal === :browse && return m.browser_search.focused
+    modal_kind(m) === :none && return false
+    modal_kind(m) === :browse && return m.browser_search.focused
     pk = _modal_picker(m)
     return pk !== nothing && pk.searching
 end

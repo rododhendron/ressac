@@ -164,7 +164,7 @@ function _handle_sccode_key!(m::RessacApp, evt::TK.KeyEvent)
     end
     # Échap pèle : le filtre d'abord, puis la modale.
     if evt.key === :escape || evt.char == 'q'
-        isempty(_picker_query(pk)) ? (m.modal = :none) : _picker_clear!(pk)
+        isempty(_picker_query(pk)) ? (_close_modal!(m)) : _picker_clear!(pk)
         return
     end
     dispatch!(((:modal_sccode, m),), evt)
@@ -202,7 +202,7 @@ end
 
 # Entrée sur une ligne : importe, et ferme la modale une fois le synth ouvert.
 _load_sccode_by_entry!(m::RessacApp, entry::_SccodeEntry) =
-    _sccode_import!(m, entry.id; title = entry.title, then = _ -> (m.modal === :sccode && (m.modal = :none)))
+    _sccode_import!(m, entry.id; title = entry.title, then = _ -> (modal_kind(m) === :sccode && (_close_modal!(m))))
 
 function _sccode_paginate!(m::RessacApp, delta::Int)
     new_page = max(1, m.sccode_page + delta)

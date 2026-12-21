@@ -198,7 +198,7 @@ function _casque_toggle!(m::RessacApp)
 end
 
 function _handle_outputs_key!(m::RessacApp, evt::TK.KeyEvent)
-    (evt.key === :escape || evt.char == 'q') && (m.modal = :none; return)
+    (evt.key === :escape || evt.char == 'q') && (_close_modal!(m); return)
     dispatch!(((:modal_outputs, m),), evt)
     return
 end

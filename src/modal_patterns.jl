@@ -45,7 +45,7 @@ function _handle_patterns_key!(m::RessacApp, evt::TK.KeyEvent)
     end
     if evt.key === :escape || evt.char == 'q'
         # Échap pèle : la recherche d'abord, puis la modale.
-        isempty(_picker_query(pk)) ? (m.modal = :none) : _picker_clear!(pk)
+        isempty(_picker_query(pk)) ? (_close_modal!(m)) : _picker_clear!(pk)
         return
     end
     dispatch!(((:modal_patterns, m),), evt) && return
@@ -212,7 +212,7 @@ end
 function _patterns_load_selected!(m::RessacApp, slot::Union{Nothing,Int} = nothing)
     e = _pattern_cur(m)
     e === nothing && return
-    m.modal = :none
+    _close_modal!(m)
     _load_pattern_cmd!(m, e.name, slot)
 end
 

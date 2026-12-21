@@ -609,7 +609,7 @@ end
             try _handle_ex_command!(app, verb) catch end
         end
         # Close modals back to none.
-        app.modal = :none
+        _close_modal!(app)
 
         # Render twice with config + theme.
         Tachikoma.view(app, frame)
@@ -659,10 +659,10 @@ end
         _synthlib_all_entries()
         _preview_synth_from_library!(app)
         # don't actually instantiate (writes to disk); just touch the picker.
-        app.modal = :none
+        _close_modal!(app)
 
         # Sccode in-memory paths (no network): seed entries, drive nav + filter.
-        app.modal = :sccode
+        app.mode = ModalMode(:sccode)
         app.sccode_entries = [_SccodeEntry("1-aaa", "Warm Synth"),
                               _SccodeEntry("1-bbb", "Warm Bass"),
                               _SccodeEntry("1-ccc", "Cold Pad")]
@@ -674,7 +674,7 @@ end
         Tachikoma.update!(app, Tachikoma.KeyEvent(:enter, '\0', Tachikoma.key_press))
         _sccode_filtered(app)
         Tachikoma.view(app, frame)
-        app.modal = :none
+        _close_modal!(app)
 
         # Log dedup + multi-line flatten + level styling.
         _push_app_log!(app, "[INFO] warm")

@@ -82,7 +82,7 @@ end
     Tachikoma.view(app, frame)
     Ressac._active_editor(app).mode = :normal
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'p'))
-    @test app.modal === :palette
+    @test Ressac.modal_kind(app) === :palette
     for c in "hu"; Tachikoma.update!(app, _ev(c)); end
     Tachikoma.view(app, frame)
     items = Ressac._palette_items(app)
@@ -105,11 +105,11 @@ end
     Tachikoma.view(app, frame)
     sel_y = app.palette.list.last_area.y + (app.palette.list.selected - app.palette.list.offset) - 1
     Tachikoma.update!(app, _click(area.x + 3, sel_y))
-    @test app.modal === :none
+    @test Ressac.modal_kind(app) === :none
     # rouvrir : saisie vide, sélection en tête
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'p'))
     @test isempty(Ressac._picker_query(app.palette)) && app.palette.list.selected == 1
-    Tachikoma.update!(app, _ev(:escape)); @test app.modal === :none
+    Tachikoma.update!(app, _ev(:escape)); @test Ressac.modal_kind(app) === :none
 end
 
 @testset "aide et guides — touches colorées, code coloré, molette et barre" begin
@@ -129,7 +129,7 @@ end
     # l'aide : une ligne de raccourci a sa touche en accent
     _ev(c) = Tachikoma.KeyEvent(c)
     Tachikoma.update!(app, _ev('?')); Tachikoma.view(app, frame)
-    @test app.modal === :help
+    @test Ressac.modal_kind(app) === :help
     entries = Ressac._help_entries(app)
     row = findfirst(e -> e[1] === :row, entries)
     sp = Ressac._help_spans(entries[row]...)
@@ -148,7 +148,7 @@ end
     @test sb.width == 1
     Tachikoma.update!(app, _click(sb.x, sb.y + sb.height - 1))
     @test app.modal_view.offset > 1
-    Tachikoma.update!(app, _ev(:escape)); @test app.modal === :none
+    Tachikoma.update!(app, _ev(:escape)); @test Ressac.modal_kind(app) === :none
     # une pane : glisser sur sa barre fait défiler (l'événement va à la pane focalisée)
     if wp !== nothing
         Ressac._focus_pane!(app, wp); Tachikoma.view(app, frame)
