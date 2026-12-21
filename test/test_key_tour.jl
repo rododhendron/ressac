@@ -119,7 +119,7 @@ const _KT_PANES = [
                 end
                 @test ok
                 # une modale ouverte par la touche ? on la referme
-                app.modal === :none || (_kt_key(app, :escape); app.modal === :none || (app.modal = :none))
+                Ressac.modal_kind(app) === :none || (_kt_key(app, :escape); Ressac.modal_kind(app) === :none || (app.mode = Ressac.NormalMode()))
                 app.mode = Ressac.NormalMode()
                 # la pane a été fermée ou remplacée ? on la rouvre
                 if Ressac._focused_pane_impl(app) !== p
@@ -140,8 +140,8 @@ end
     Tachikoma.view(app, frame)
     @test Ressac._focused_pane_impl(app) isa Ressac.ScopePane
     _kt_key(app, 'j')                                  # ignorée, sans exception
-    _kt_key(app, '?'); @test app.modal === :help       # le global répond
-    _kt_key(app, :escape); @test app.modal === :none
+    _kt_key(app, '?'); @test Ressac.modal_kind(app) === :help       # le global répond
+    _kt_key(app, :escape); @test Ressac.modal_kind(app) === :none
     @test (Tachikoma.view(app, frame); true)
 end
 
@@ -160,12 +160,12 @@ end
     _kt_key(app, 'j'); @test wp.pane.offset == 1
     _kt_key(app, :escape); @test !Ressac.is_active(app.command_line)
     # `?` depuis la pane : le scope global ouvre l'aide
-    _kt_key(app, '?'); @test app.modal === :help
-    _kt_key(app, :escape); @test app.modal === :none
+    _kt_key(app, '?'); @test Ressac.modal_kind(app) === :help
+    _kt_key(app, :escape); @test Ressac.modal_kind(app) === :none
     # une modale possède les touches : « j » filtre la palette, le wiki ne bouge pas
-    Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'p')); @test app.modal === :palette
+    Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'p')); @test Ressac.modal_kind(app) === :palette
     _kt_key(app, 'j'); @test Ressac._picker_query(app.palette) == "j" && wp.pane.offset == 1
-    _kt_key(app, :escape); @test app.modal === :none
+    _kt_key(app, :escape); @test Ressac.modal_kind(app) === :none
     # panic depuis la pane latérale : les patterns s'arrêtent (le panic vise le scheduler live)
     old_live = Ressac._LIVE_SCHEDULER[]
     Ressac._LIVE_SCHEDULER[] = app.scheduler

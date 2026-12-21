@@ -52,7 +52,7 @@ include(joinpath(@__DIR__, "helpers.jl"))
         try
             _exec_ex_command!(app, "sccode")
             # Pas de gel : la modale est là, en chargement, et l'app répond aux touches.
-            @test app.modal === :sccode && app.sccode_loading && isempty(app.sccode_entries)
+            @test Ressac.modal_kind(app) === :sccode && app.sccode_loading && isempty(app.sccode_entries)
             Tachikoma.view(app, frame)
             put!(gate, nothing)
             @test timedwait(() -> Ressac._JOBS_PENDING[] == 0, 10.0) === :ok

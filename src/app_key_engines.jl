@@ -77,7 +77,8 @@ function _open_transient_engine!(m::RessacApp, evt::TK.KeyEvent)
     ed = _active_editor(m)
     in_normal = ed === nothing || ed.mode === :normal
     in_normal || return false
-    if evt.key === :ctrl && evt.char == 'w'
+    # Une modale garde Ctrl-w : le mode pane la remplacerait (un seul mode).
+    if evt.key === :ctrl && evt.char == 'w' && !(m.mode isa ModalMode)
         m.mode = PaneMode()
         return true
     end

@@ -5,7 +5,9 @@
 # touches, et des combinaisons impossibles restaient représentables : on
 # pouvait être en piano et en tap à la fois, seul l'ordre des tests de
 # `_active_layers` tranchait. Un mode est désormais une valeur : entrer dans
-# un mode, c'est remplacer `m.mode`, ce qui fait sortir du précédent.
+# un mode, c'est remplacer `m.mode`, ce qui fait sortir du précédent. Seule
+# une modale (`ModalMode`) garde le mode qu'elle recouvre, pour le rendre
+# en se fermant.
 #
 # Décision : docs/journal/20261218_mode_unique_decision.md (règle R6 de
 # docs/architecture.md). La migration se fait mode par mode ; ce fichier
@@ -14,8 +16,7 @@
 """
     InputMode
 
-Le mode exclusif de l'app, celui qui prend les touches avant les panes
-(sauf les modales, encore à part : elles passent devant MODUL).
+Le mode exclusif de l'app, celui qui prend les touches avant les panes.
 `NormalMode()` quand aucun ne l'est.
 """
 abstract type InputMode end
@@ -86,6 +87,35 @@ end
 
 "`&` pressé : la touche suivante choisit dans l'atelier (atelier.jl)."
 struct AtelierPending <: PendingMode end
+
+"""
+    ModalMode(kind, ret = NormalMode())
+
+Une modale ouverte (`kind` : `:help`, `:palette`, `:mixer`…) : elle prend
+toutes les touches. `ret` est le mode à retrouver en la fermant, celui
+sur lequel elle s'est ouverte (MODUL, piano… ; une modale pour l'aide,
+qui s'ouvre par-dessus et la rend à la fermeture). L'état de chaque
+modale est encore dans des champs de `RessacApp` (étape A6).
+"""
+struct ModalMode <: InputMode
+    kind::Symbol
+    ret::InputMode
+end
+ModalMode(kind::Symbol) = ModalMode(kind, NormalMode())
+
+"La modale ouverte (`:help`, `:palette`…), ou `:none`."
+modal_kind(m) = (mode = m.mode; mode isa ModalMode ? mode.kind : :none)
+
+# Le mode sous les modales : celui qu'on retrouve en les fermant toutes.
+_below_modals(mode::InputMode) = mode isa ModalMode ? _below_modals(mode.ret) : mode
+
+"""
+    _close_modal!(m)
+
+Ferme la modale ouverte (et l'aide posée dessus) : `m` retrouve le mode
+sur lequel elles s'étaient ouvertes. Sans modale, ne change rien.
+"""
+_close_modal!(m) = (m.mode isa ModalMode && (m.mode = _below_modals(m.mode)); nothing)
 
 "La boucle en cours d'enregistrement, ou `nothing`."
 loop_recording(m) = (mode = m.mode; mode isa LoopMode ? mode.rec : nothing)

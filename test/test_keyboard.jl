@@ -74,7 +74,7 @@ end
         @test Ressac._KEYBOARD[] === :azerty && occursin("azerty", app.logs[end])
         # Maj+, envoyé par un terminal sans touches alternatives ouvre l'aide
         Tachikoma.update!(app, ev(Int(',')))
-        @test app.modal === :help
+        @test Ressac.modal_kind(app) === :help
         Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
         ex("keyboard qwerty"); @test Ressac._KEYBOARD[] === :qwerty
         ex("keyboard"); @test occursin("qwerty", app.logs[end])

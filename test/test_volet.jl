@@ -73,7 +73,7 @@ _vl_rows(tb, h = 40) = [Tachikoma.row_text(tb, y) for y in 1:h]
         @test app.volet === :fiche
         # Hors d'un son, :explain n'a rien à expliquer : il le dit, le volet ne bouge pas.
         _exec_ex_command!(app, "explain")
-        @test app.volet === :fiche && app.modal === :explain
+        @test app.volet === :fiche && Ressac.modal_kind(app) === :explain
         _key!(app, :escape)
         _set_buffer!(app, "@d1 p\"bd\"\n\n@synth :vol (freq=220) saw(:freq)"; row = 3)
         _exec_ex_command!(app, "explain")

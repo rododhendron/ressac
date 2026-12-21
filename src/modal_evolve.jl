@@ -112,7 +112,7 @@ function _evolve_accept!(m::RessacApp)
     _edit_text!(ed, join(lines, '\n'))
     ed.cursor_row = clamp(row, 1, length(ed.lines))
     ed.cursor_col = 0
-    m.modal = :none
+    _close_modal!(m)
     _push_app_log!(m, "[INFO] variation posée sur d$slot")
     _eval_current_line!(m)
 end
@@ -133,7 +133,7 @@ end
 function _handle_evolve_key!(m::RessacApp, evt::TK.KeyEvent)
     if evt.key === :escape || evt.char == 'q'
         _evolve_stop_preview!(m)
-        m.modal = :none
+        _close_modal!(m)
         return
     end
     dispatch!(((:modal_evolve, m),), evt) && return

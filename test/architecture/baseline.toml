@@ -3,11 +3,9 @@
 # Ne s'édite pas à la main sauf pour retirer une entrée corrigée.
 # Voir docs/architecture.md § 4.
 
-app_field_count = 125
+app_field_count = 123
 
 app_mode_fields = [
-    "help_return",
-    "modal",
     "placeholder_active",
     "vim_in_insert",
     "visual_active",

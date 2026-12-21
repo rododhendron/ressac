@@ -125,13 +125,13 @@ end
 function _palette_run!(m::RessacApp)
     it = _palette_cur(m)
     it === nothing && return
-    m.modal = :none
+    _close_modal!(m)
     it.action(m)
 end
 
 function _handle_palette_key!(m::RessacApp, evt::TK.KeyEvent)
     if evt.key === :escape
-        m.modal = :none
+        _close_modal!(m)
         return
     end
     dispatch!(((:modal_palette, m),), evt) && return
@@ -164,5 +164,5 @@ bind!(:modal_palette, ["PgDn"], "page suivante"; group = :nav, hint = false, rep
       action = m -> (_palette_sync!(m); _picker_nav!(m.palette, :pagedown)))
 bind!(:modal_palette, ["PgUp"], "page précédente"; group = :nav, hint = false, repeat = true,
       action = m -> (_palette_sync!(m); _picker_nav!(m.palette, :pageup)))
-bind!(:modal_palette, "Esc", "fermer"; group = :nav, action = m -> (m.modal = :none))
+bind!(:modal_palette, "Esc", "fermer"; group = :nav, action = m -> (_close_modal!(m)))
 bind!(:modal_palette, "a-z", "filtrer en tapant"; group = :edit, hint = false)

@@ -95,7 +95,7 @@ _ao_has(osc, addr) = any(b -> occursin(addr, String(copy(b))), osc.sent)
                 _exec_ex_command!(app, "casque")
                 @test occursin("pas de casque choisi", app.logs[end]) && !Ressac._audio_settings().preview
                 _exec_ex_command!(app, "sorties")
-                @test app.modal === :outputs && length(app.audio_graph.sinks) == 4
+                @test Ressac.modal_kind(app) === :outputs && length(app.audio_graph.sinks) == 4
                 Tachikoma.view(app, frame)
                 buf = frame.buffer
                 screen() = (Tachikoma.view(app, frame); join((join(buf.content[Tachikoma.buf_index(buf, x, y)].char for x in 1:buf.area.width) for y in 1:buf.area.height), "\n"))
@@ -128,7 +128,7 @@ _ao_has(osc, addr) = any(b -> occursin(addr, String(copy(b))), osc.sent)
                 @test s2.main == _AO_HP && s2.casque == _AO_BT && s2.preview
                 # la barre d'état le rappelle, modale fermée
                 _key!(app, :escape)
-                @test app.modal === :none && occursin("casque · essais", screen())
+                @test Ressac.modal_kind(app) === :none && occursin("casque · essais", screen())
                 _exec_ex_command!(app, "casque")
                 @test !Ressac._audio_settings().preview && occursin("de nouveau partout", app.logs[end])
                 # c de nouveau sur le casque : plus de casque, ses liens sont défaits

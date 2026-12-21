@@ -20,7 +20,7 @@ et rend ce qui reste pour le contenu de l'onglet.
 """
 function _reserve_frame!(m::RessacApp, buf::TK.Buffer, inner::TK.Rect)
     inner.height < 3 && return inner
-    i = something(_reserve_index(m.modal), 1)
+    i = something(_reserve_index(modal_kind(m)), 1)
     _render_tabs!(buf, TK.Rect(inner.x, inner.y, inner.width, 1), String[t[2] for t in _RESERVE_TABS], i)
     return TK.Rect(inner.x, inner.y + 1, inner.width, inner.height - 1)
 end
@@ -39,7 +39,7 @@ end
 `Tab` / `Maj-Tab` dans la réserve : l'onglet suivant, précédent.
 """
 function _reserve_cycle!(m::RessacApp, dir::Int = +1)
-    i = _reserve_index(m.modal)
+    i = _reserve_index(modal_kind(m))
     i === nothing && return
     _patterns_preview_stop!(m)
     _reserve_open_tab!(m, _RESERVE_TABS[mod1(i + dir, length(_RESERVE_TABS))][1])
@@ -86,7 +86,7 @@ _session_cur(m::RessacApp) = (_sessions_sync!(m); _picker_selected(m.sess))
 function _sessions_open_selected!(m::RessacApp; force::Bool = false)
     name = _session_cur(m)
     name === nothing && return
-    _session_open!(m, name; force) && (m.modal = :none)
+    _session_open!(m, name; force) && (_close_modal!(m))
     return
 end
 
@@ -111,7 +111,7 @@ function _handle_sessions_key!(m::RessacApp, evt::TK.KeyEvent)
         _picker_type!(pk, evt) && return
     end
     if evt.key === :escape || evt.char == 'q'
-        isempty(_picker_query(pk)) ? (m.modal = :none) : _picker_clear!(pk)
+        isempty(_picker_query(pk)) ? (_close_modal!(m)) : _picker_clear!(pk)
         return
     end
     dispatch!(((:modal_sessions, m),), evt)

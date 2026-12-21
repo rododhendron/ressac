@@ -83,7 +83,7 @@ function _handle_synthlib_key!(m::RessacApp, evt::TK.KeyEvent)
         _picker_type!(pk, evt) && return
     end
     if evt.key === :escape || evt.char == 'q'
-        isempty(_picker_query(pk)) ? (m.modal = :none) : _picker_clear!(pk)
+        isempty(_picker_query(pk)) ? (_close_modal!(m)) : _picker_clear!(pk)
         return
     end
     dispatch!(((:modal_lib, m),), evt)
@@ -130,7 +130,7 @@ the copy without affecting the canonical template.
 function _instantiate_synth_from_library!(m::RessacApp)
     entry = _synthlib_cur(m)
     entry === nothing && return
-    m.modal = :none
+    _close_modal!(m)
     _instantiate_synth_entry!(m, entry)
 end
 

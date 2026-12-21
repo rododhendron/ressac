@@ -228,9 +228,9 @@ end
     app, _ = _new_app()
     Ressac._active_editor(app).mode = :normal
     for kind in (:help, :browse, :synth_library, :snippets, :mixer)
-        app.modal = kind
+        app.mode = Ressac.ModalMode(kind)
         Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
-        @test app.modal === :none
+        @test Ressac.modal_kind(app) === :none
     end
 end
 
@@ -455,10 +455,10 @@ end
     # The modal is opened by app code; set it directly to verify
     # Esc closes it. Real opener wiring is per-modal and tested in
     # each picker's own unit suite.
-    app.modal = :browse
-    @test app.modal === :browse
+    app.mode = Ressac.ModalMode(:browse)
+    @test Ressac.modal_kind(app) === :browse
     Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
-    @test app.modal === :none
+    @test Ressac.modal_kind(app) === :none
 end
 
 # ── Layout persistence e2e (round-trip via real keystrokes) ────────
@@ -593,22 +593,22 @@ end
 @testset ":scale ouvre la liste des gammes dans un modal défilable" begin
     app, _ = _new_app()
     _exec_ex_command!(app, "scale list")
-    @test app.modal === :listing
+    @test Ressac.modal_kind(app) === :listing
     @test app.listing_title == "GAMMES"
     @test any(l -> occursin("major", l) || occursin("minor", l), app.listing_lines)
     @test any(l -> occursin("degrés", l), app.listing_lines)
     Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
-    @test app.modal === :none
+    @test Ressac.modal_kind(app) === :none
     # `:scale` tout court ouvre la même liste
     _exec_ex_command!(app, "scale")
-    @test app.modal === :listing && !isempty(app.listing_lines)
+    @test Ressac.modal_kind(app) === :listing && !isempty(app.listing_lines)
     Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
     # les autres listes passent par le même modal
     for (cmd, title) in (("samples", "SAMPLES"), ("synths", "SYNTHS"),
                          ("instruments", "INSTRUMENTS"), ("chords", "ACCORDS"),
                          ("themes", "THÈMES"))
         _exec_ex_command!(app, cmd)
-        @test app.modal === :listing
+        @test Ressac.modal_kind(app) === :listing
         @test app.listing_title == title
         Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
     end
@@ -708,15 +708,15 @@ end
 @testset ":browse opens browser modal" begin
     app, _ = _new_app()
     _exec_ex_command!(app, "browse")
-    @test app.modal === :browse
+    @test Ressac.modal_kind(app) === :browse
 end
 
 @testset ":snippets opens picker; Esc closes" begin
     app, _ = _new_app()
     _exec_ex_command!(app, "snippets")
-    @test app.modal === :snippets
+    @test Ressac.modal_kind(app) === :snippets
     Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
-    @test app.modal === :none
+    @test Ressac.modal_kind(app) === :none
 end
 
 @testset ":synthlib + :mixer open their modals (Esc closes)" begin
@@ -724,23 +724,23 @@ end
     for (cmd, kind) in (("synthlib", :synth_library),
                         ("mixer", :mixer))
         _exec_ex_command!(app, cmd)
-        @test app.modal === kind
+        @test Ressac.modal_kind(app) === kind
         Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
-        @test app.modal === :none
+        @test Ressac.modal_kind(app) === :none
     end
     # :wiki ouvre une pane (plus un modal) : jamais de modal, pas de crash
     # même si docs/wiki/ n'est pas accessible depuis pwd().
     _exec_ex_command!(app, "wiki")
-    @test app.modal === :none
+    @test Ressac.modal_kind(app) === :none
 end
 
 @testset ":guide + :tutorial set modal to help/tutorial" begin
     app, _ = _new_app()
     _exec_ex_command!(app, "guide")
-    @test app.modal === :help
+    @test Ressac.modal_kind(app) === :help
     Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
     _exec_ex_command!(app, "tutorial")
-    @test app.modal === :none && Ressac._find_pane(app, Ressac.TutorialPane) !== nothing
+    @test Ressac.modal_kind(app) === :none && Ressac._find_pane(app, Ressac.TutorialPane) !== nothing
 end
 
 # ── Scope ex commands ──────────────────────────────────────────────
@@ -790,10 +790,10 @@ end
     @testset ":explain <name> on a missing synth → graceful modal" begin
         app, _ = _new_app()
         Ressac._handle_ex_command!(app, "explain __does_not_exist__")
-        @test app.modal === :explain
+        @test Ressac.modal_kind(app) === :explain
         @test !isempty(app.explain_lines)
         Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))   # Esc ferme
-        @test app.modal === :none
+        @test Ressac.modal_kind(app) === :none
     end
 
     @testset ":explain (no arg) explains the sound under the cursor" begin
@@ -807,13 +807,13 @@ end
         # Sur un pattern : rien à expliquer, un modal le dit.
         ed.cursor_row = 1
         Ressac._handle_ex_command!(app, "explain")
-        @test app.modal === :explain && app.volet !== :son
+        @test Ressac.modal_kind(app) === :explain && app.volet !== :son
         @test any(l -> occursin("@synth", l), app.explain_lines)
         Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
         # Dans le bloc @synth : la DOC du son s'ouvre à droite, sur l'explication.
         ed.cursor_row = 4
         Ressac._handle_ex_command!(app, "explain")
-        @test app.modal === :none && app.volet === :son
+        @test Ressac.modal_kind(app) === :none && app.volet === :son
         sdoc = Ressac._sound_doc(app)
         @test sdoc !== nothing && sdoc.mode === :explain
         @test sdoc.synced_name == "b" && sdoc.genome !== nothing
@@ -835,7 +835,7 @@ end
     @testset "fires from inside a modal (synth library)" begin
         app, _ = _new_app()
         Ressac._active_editor(app).mode = :normal
-        app.modal = :synth_library
+        app.mode = Ressac.ModalMode(:synth_library)
         Tachikoma.update!(app, Tachikoma.KeyEvent('!'))
         @test _npanic(app) >= 1
     end

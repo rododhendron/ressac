@@ -24,7 +24,7 @@ function _mixer_slots(m::RessacApp)
 end
 
 function _handle_mixer_key!(m::RessacApp, evt::TK.KeyEvent)
-    (evt.key === :escape || evt.char == 'q') && (m.modal = :none; return)
+    (evt.key === :escape || evt.char == 'q') && (_close_modal!(m); return)
     dispatch!(((:modal_mixer, m),), evt)
     return
 end
