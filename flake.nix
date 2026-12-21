@@ -71,6 +71,11 @@
         # Le shell de la CI (.github/workflows/CI.yml, job « nix ») : le même
         # Julia que le shell de travail, sans SuperCollider ni les ~250 Mo de
         # Dirt-Samples, inutiles aux tests.
+        # `julia-bin` est la stable de nixpkgs : c'est flake.lock qui fixe sa
+        # version (1.13.4 au rev 23bf328 du 2026-12-16 ; au rev précédent,
+        # 1.12.6, sous le plancher `[compat] julia = "1.13"`). Monter le lock
+        # peut donc changer de Julia : relancer `nix develop .#ci --command
+        # julia --version`. Le plancher lui-même est testé par le job `min`.
         devShells.ci = pkgs.mkShell {
           packages = [ pkgs.julia-bin pkgs.git ];
         };

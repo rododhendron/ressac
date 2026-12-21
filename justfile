@@ -50,9 +50,11 @@ diag:
     julia --project=. -t auto scripts/diag.jl
 
 # Launch the Ressac TUI (needs `just audio` running elsewhere for sound).
-# `-t auto` is REQUIRED — without real threads, Threads.@spawn falls back
-# to @async, and the scheduler task can never run while Crossterm.poll
-# blocks the main thread (no UDP shipped → no sound).
+# `-t auto`: several worker threads, so the scheduler (Threads.@spawn) does
+# not share one with background jobs. Since Julia 1.12 the default is
+# `-t1,1` (one worker + one interactive thread for the TUI); `-t 1` drops the
+# interactive thread, and the scheduler then waits behind Crossterm.poll on
+# the main thread (no UDP shipped → no sound).
 live:
     julia --project=. -t auto scripts/live.jl
 

@@ -14,7 +14,7 @@ running" in a single command. Pick the one for your platform.
 
 Each script installs:
 
-1. **Julia ≥ 1.10** via [juliaup](https://github.com/JuliaLang/juliaup)
+1. **Julia ≥ 1.13** via [juliaup](https://github.com/JuliaLang/juliaup)
    (or your distro's package, depending on the OS)
 2. **SuperCollider** + `sc3-plugins` (audio engine)
 3. **SuperDirt** + **Dirt-Samples** + **Vowel** Quarks (sample playback +

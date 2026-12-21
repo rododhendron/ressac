@@ -43,6 +43,13 @@ else
     say "Julia already installed: $(julia --version)"
 fi
 
+# Ressac needs Julia ≥ 1.13 (Project.toml, `[compat] julia`); an older
+# Julia already on PATH (a distro package, say) would fail later in Pkg.
+if ! julia --startup-file=no -e 'exit(VERSION >= VersionNumber(1, 13) ? 0 : 1)'; then
+    echo "Ressac needs Julia >= 1.13, found: $(julia --version). Update it (juliaup update) and re-run." >&2
+    exit 1
+fi
+
 say "Installing SuperDirt Quark + Dirt-Samples (~250 MB)…"
 # sclang on macOS lives inside the .app bundle.
 if command -v sclang >/dev/null; then

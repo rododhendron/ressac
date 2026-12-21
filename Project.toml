@@ -28,7 +28,7 @@ Sockets = "1"
 Supposition = "0.3.5"
 TOML = "1"
 Tachikoma = "=2.1.0"
-julia = "1.10"
+julia = "1.13"
 
 # Supposition ne sert qu'aux tests par propriétés ; PackageCompiler n'est
 # pas une dépendance (scripts/build_sysimage.jl l'installe à la demande).

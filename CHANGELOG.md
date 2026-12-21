@@ -7,6 +7,13 @@ commit history.
 ## [Unreleased] — Julia 1.13 (2026-12-21)
 
 ### Changed — behaviour you may notice
+- **Ressac needs Julia ≥ 1.13** (`[compat] julia = "1.13"`). Pkg refuses
+  the project on an older Julia, and the install scripts stop with a message
+  when the Julia already on `PATH` is older. CI tests the floor (`min`) and
+  the latest stable (`1`); the Nix shells get 1.13.4 (the flake's nixpkgs
+  pin moved from May to 2026-12-16: it still gave 1.12.6).
+- `-t auto` is recommended rather than required: since Julia 1.12 the TUI
+  gets its own interactive thread by default. Never use `-t 1`.
 - **Random draws no longer depend on the Julia version.** `rand_pat`,
   `perlin`, `uniform`, `walk`, `?`, `[a|b]`, `shuffle`, `degradeBy`,
   `sometimes`… used Julia's `hash`, whose values changed in Julia 1.13
