@@ -10,8 +10,8 @@
 #   `        - <line>`  → not executable (comment, blank, struct decl)
 #   `        0 <line>`  → executable but never ran (uncovered)
 # Lines with no recognised prefix are skipped — happens when an `include`d
-# file isn't reinstrumented (a Julia 1.12 / PkgImages artifact rather than
-# a real gap).
+# file isn't reinstrumented (seen with Julia 1.12 and PkgImages, not
+# rechecked on 1.13; an artifact rather than a real gap).
 
 using Printf
 

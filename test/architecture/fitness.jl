@@ -297,7 +297,13 @@ unlayered_files() = Set(f for f in src_files()
 
 const _MUTABLE_CTORS = (:Ref, :RefValue, :Dict, :IdDict, :Set, :WeakKeyDict, :Vector,
                         :Channel, :Atomic, :IOBuffer, :BitVector, :Condition, :Event,
-                        :zeros, :ones, :fill, :similar)
+                        :zeros, :ones, :fill, :similar,
+                        # Disponibles depuis que Ressac demande Julia ≥ 1.13 :
+                        # `Memory`, `AtomicMemory`, `Lockable` (1.11),
+                        # `OncePerProcess`, `OncePerThread`, `OncePerTask`
+                        # (1.12). Ils portent un état de module comme un `Ref`.
+                        :Memory, :AtomicMemory, :Lockable,
+                        :OncePerProcess, :OncePerThread, :OncePerTask)
 # Les verrous (`ReentrantLock()`) ne comptent pas : ils gardent un état, ils
 # n'en sont pas un.
 

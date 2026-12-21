@@ -220,8 +220,8 @@ end
             @test_logs min_level = Base.CoreLogging.Warn foreach(load_plugin, ms)
             # … et ne change rien de ce qu'on peut observer.
             @test _fr_registries() == before
-            # L'alias `chaos` suit le module rechargé (le bug corrigé le
-            # 2026-12-18 laissait `chaos` sur l'ancien module sous 1.10).
+            # L'alias `chaos` suit le module rechargé (`const` redéfinie,
+            # permise depuis Julia 1.12).
             @test Core.eval(Main, :(chaos === Chaos))
             @test nameof(Main.Chaos) === nameof(chaos_before)
         end
@@ -247,6 +247,13 @@ end
                     restart_live!(; client = MockOSCClient(), plugins = true)
                     @test _fr_registries() == before
                     @test Core.eval(Main, :(chaos === Chaos))
+                    @test Core.eval(Main, :(reservoir === Reservoir))
+                    # Au second chargement, `using .Reservoir` laisse dans Main
+                    # deux modules qui exportent `adex` : le nom nu devient
+                    # ambigu (UndefVarError ; Julia ≥ 1.12 résout les `using`
+                    # par âge du monde). `reservoir.adex` marche toujours.
+                    # À corriger avec A8, chaque plugin dans son module.
+                    @test_broken Core.eval(Main, :(adex isa Function))
                 finally
                     stop_live!()
                 end

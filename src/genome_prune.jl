@@ -190,10 +190,11 @@ function replace_synth_block(text::AbstractString, block::AbstractString)
     m === nothing && return s
     from = m.offset
     # `Meta.parse(s, pos)` rend l'expression et la position où il s'est
-    # arrêté — mais ce qu'il avale après le bloc dépend de Julia : la fin de
-    # la ligne (JuliaSyntax ≥ 1.0, Julia ≥ 1.12), ou aussi les lignes vides
-    # et les commentaires qui suivent (Julia 1.10, 1.11), qui partiraient
-    # avec le bloc.
+    # arrêté : sous Julia ≥ 1.12 (JuliaSyntax), juste après la fin de la
+    # ligne du bloc. Avant, il avalait aussi les lignes vides et les
+    # commentaires suivants. La boucle ci-dessous ne se fie pas à cette
+    # position (le test par propriétés `synth_block_replacement_keeps_context`
+    # la couvre).
     ex, nextpos = try Meta.parse(s, from) catch; return s end
     (ex isa Expr && ex.head === :macrocall) || return s
     # Le bloc finit à la première fin de ligne où le texte depuis `from` se
