@@ -36,7 +36,7 @@ coupées.
 | A5 | Un seul mode | FF-MODES : `mode` + l'overlay | fait (2026-12-21, six lots), voir les bilans plus bas |
 | A6 | `RessacApp` en parties | FF-APP : objectif ≤ 60 champs | fait (2026-12-21) : 45 champs, voir le bilan plus bas |
 | A7 | `tick!` puis `view` | FF-VUE écrite et verte | fait (2026-12-21), voir le bilan plus bas |
-| A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | moyenne |
+| A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | fait (2026-12-21), voir le bilan plus bas |
 | A9 | Le joueur dans un bac à sable | FF-MAIN vide | moyenne |
 | A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | grande |
 | A11 | Fitness functions dynamiques | FF-ALLOC en CI, FF-GIGUE et FF-RENDU en nightly | moyenne |
@@ -444,6 +444,51 @@ mord : en injectant `m.tick += 1` et une bascule de `m.help.expanded` dans
   écrit à chaque frame, pas une écriture faite une seule fois au premier
   rendu. La largeur des volets se règle ainsi au rendu (la taille de
   l'écran n'est connue que là), et c'est voulu.
+
+## Bilan d'A8 (2026-12-21)
+
+**Le code `[julia]` d'un plugin vit dans son module.** `_handle_julia`
+(`src/plugin_handlers.jl`) crée un module neuf à chaque chargement et y
+inclut les fichiers ; `plugin_module(nom)` le rend
+(`src/plugin_capabilities.jl`). Ce que le joueur voit
+(`plugin_exports`) : les noms publics du module (`Chaos`, `chaos`,
+`Reservoir`, `reservoir`, `ScDiscoverer`) et ce qu'il fait entrer par
+`using .Sous` (`adex`, `spike_burst`… du plugin reservoir). Ces noms sont
+liés chez le joueur en `const`, remplacées à chaque rechargement, au lieu
+d'empiler des `using` : c'est ce qui rendait `adex` ambigu au second
+chargement (test 5b, maintenant `@test`). Les noms d'un joueur restent ceux
+d'avant : `Chaos.lorenz()`, `reservoir.adex(…)`, `adex(…)` nu.
+
+**Le cœur demande des capacités.** Le scope passe par
+`scope_attach`/`scope_graph`, que le plugin reservoir remplit
+(`register_scope_adapter!`) ; `:sc-rediscover` et `:sc-cache-info` sont
+des commandes du plugin sc-discoverer (`register_plugin_command!`), que le
+dispatch `:`, la complétion et la palette trouvent comme les autres ; le
+dossier des sons du joueur est `user_synths_dir()`. FF-PLUGIN-NOMMÉ : 13 →
+0. Tests ajoutés : test 6 (deux plugins ne s'écrasent pas ; un nom repris
+par un autre plugin est signalé), l'adaptateur de scope
+(`test_reservoir.jl`), les commandes du plugin (`test_plugin_rules.jl`,
+`test_command_docs.jl`).
+
+**Écarts avec la décision.**
+
+- Le module n'est pas lié en `Ressac.Plugins.<Nom>` : il est anonyme et
+  rangé dans un registre (`plugin_module`). *Analyse :* lier un nom dans le
+  module du paquet au moment de l'exécution est possible, mais un registre
+  se vide avec les autres (`_reset_registries!`) et ne laisse rien derrière
+  un plugin retiré.
+- Les noms sont encore liés dans `Main` (`_expose_plugin!(Main, …)`) : le
+  module de session est A9. FF-MAIN compte cet appel (le détecteur le
+  reconnaît désormais, directement ou par `invokelatest`). Conséquence
+  jusqu'à A9 : un plugin retiré laisse ses anciens noms dans `Main`.
+- FF-PLUGIN-NOMMÉ ignore la déclaration d'un nom de plugin en `const`
+  (`USER_SYNTHS_PLUGIN = "user-synths"`) : c'est le réglage, pas une
+  répétition.
+- FF-GLOBAUX passe de 179 à 183 (les quatre registres de
+  `plugin_capabilities.jl`) et FF-TESTS-PRIVÉS de 464 à 465
+  (`_capability_registries`, pour que la suite remette ces registres entre
+  deux fichiers). Ces registres sont ceux que demande la décision ; ils
+  suivent la règle d'enregistrement commune (`_register!`).
 
 ## A8 et A9 — Plugins et joueur hors de `Main`
 

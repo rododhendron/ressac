@@ -321,7 +321,7 @@ _sound_has_dsl(name::AbstractString) =
 # Enregistré par un plugin qui ne l'écrit pas en DSL (SuperDirt, un `.scd`).
 function _synth_without_text(name::AbstractString)
     e = synth_info(Symbol(name))
-    return e !== nothing && !(e.plugin in ("user-dsl", "user-synths"))
+    return e !== nothing && !(e.plugin in (_LIVE_OWNER, USER_SYNTHS_PLUGIN))
 end
 
 _is_known_synth(name::AbstractString) =

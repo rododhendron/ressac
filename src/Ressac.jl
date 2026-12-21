@@ -42,6 +42,7 @@ include("live_api.jl")           # @d1..@d64 macros, _route_to_slot!
 # ─── Plugin registry ─────────────────────────────────────────────
 include("plugin_registry.jl")    # _SAMPLE/INSTRUMENT/SYNTH_REGISTRY,
                                  # _SYNTH_ALIASES
+include("plugin_capabilities.jl") # module de chaque plugin, commandes, adaptateurs de scope (R9)
 
 # ─── Synth DSL submodule (sortie OSC par SynthOutput, registre par crochet) ─
 include("synth_dsl.jl")          # SynthDSL: @synth, Sig, every ugen wrapper
@@ -231,6 +232,8 @@ export OSCMessage, OSCBundle, OSCClient, encode, send_osc, decode_message, decod
 export Scheduler, start!, stop!, set_pattern!, unset_pattern!, set_cps!, hush!, schedule_pattern!, step_to!
 export live, start_live!, stop_live!, restart_live!, d!, unset!, hush_all!, cps!
 export register_section_handler!, unregister_section_handler!, get_section_handler
+export plugin_module, plugin_exports, loading_plugin, register_plugin_command!, list_plugin_commands
+export register_scope_adapter!, user_synths_dir
 export load_plugin, parse_manifest, discover_plugins, default_plugin_path
 export SampleEntry, sample_info, list_samples, register_sample!
 export InstrumentEntry, instrument_info, list_instruments, register_instrument!

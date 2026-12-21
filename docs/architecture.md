@@ -131,7 +131,8 @@ partout ; un objet passé en argument dit qui y a accès.
 construits dans un `let`, instances d'une `mutable struct` de `src/`, et
 globaux non constants ; les verrous ne comptent pas). Limites au § 4.3.
 
-*État :* 179 entrées gelées (`mutable_globals`), dont une partie sont des
+*État :* 183 entrées gelées (`mutable_globals`, dont les 4 registres de
+plugins ajoutés par A8), dont une partie sont des
 tables constantes en pratique. Décision :
 [`20261218_etat_possede_decision.md`](journal/20261218_etat_possede_decision.md).
 
@@ -259,8 +260,14 @@ que le charger une fois.
 
 *Mesure :* **FF-PLUGIN-NOMMÉ** ; **FF-RELOAD** (charger deux fois le
 même plugin, ou `restart_live!`, donne les mêmes registres et les mêmes
-liaisons ; `test/test_frontieres.jl`, tests 5 à 5c). *État :* 13 entrées
-gelées (`plugin_name_refs`). Décision :
+liaisons ; `test/test_frontieres.jl`, tests 5 à 6). *État :* **vide**
+depuis A8 (`plugin_name_refs`) : chaque plugin a son module
+(`plugin_module`), le scope demande `scope_attach`/`scope_graph` aux
+adaptateurs que les plugins enregistrent, `:sc-rediscover` et
+`:sc-cache-info` sont des commandes du plugin sc-discoverer
+(`register_plugin_command!`), et les noms des deux plugins que remplit le
+joueur sont déclarés une fois, en constantes (`USER_SYNTHS_PLUGIN`,
+`SYNTH_SEEDS_PLUGIN`, `src/paths.jl`). Décision :
 [`20261218_plugins_bac_a_sable_decision.md`](journal/20261218_plugins_bac_a_sable_decision.md).
 
 ### R10 — Le code du joueur s'évalue dans un bac à sable
@@ -345,16 +352,16 @@ qui note la variance d'un job à l'autre).
 | FF-INCLUDES | R2 | chaque fichier inclus une fois, pas d'include fantôme | parse de `Ressac.jl` | statique, atomique | CI | **en place** |
 | FF-RANGEMENT | R2 | chaque fichier a une couche | `layers.toml` | statique | CI | **en place** |
 | FF-COUCHES | R1 | noms utilisés venant d'une couche plus haute | parse des fichiers, propriétaire de chaque nom | statique, holiste | CI | **en place**, 16 gelées |
-| FF-GLOBAUX | R3 | conteneurs mutables et globaux non constants | parse | statique | CI | **en place**, 179 gelés |
+| FF-GLOBAUX | R3 | conteneurs mutables et globaux non constants | parse | statique | CI | **en place**, 183 gelés |
 | FF-TÂCHES | R4 | sites `@async` / `@spawn` / `Task` / `Timer(f, …)`, par fichier | parse | statique | CI | **en place**, 5 fichiers gelés |
 | FF-MODES | R6 | champs de mode de `RessacApp` | `fieldnames` | statique | CI | **en place**, `mode` et `overlay` (cible) |
 | FF-APP | R7 | nombre de champs de `RessacApp` | `fieldcount` | statique | CI | **en place**, 45 (objectif ≤ 60 atteint) |
-| FF-PLUGIN-NOMMÉ | R9 | `Main.X` et noms de dossiers de plugins dans `src/` | parse | statique | CI | **en place**, 13 gelés |
-| FF-MAIN | R10 | `Core.eval(Main, …)`, `include(Main, …)`, `@eval Main`, par fichier | parse | statique | CI | **en place**, 9 fichiers gelés |
-| FF-TESTS-PRIVÉS | R11 | noms privés de Ressac atteints par `test/` | regex | statique | CI | **en place**, 464 gelés |
+| FF-PLUGIN-NOMMÉ | R9 | `Main.X` et noms de dossiers de plugins dans `src/` (hors leur déclaration en `const`) | parse | statique | CI | **en place**, vide (A8) |
+| FF-MAIN | R10 | `Core.eval(Main, …)`, `include(Main, …)`, `@eval Main`, `_expose_plugin!(Main, …)`, par fichier | parse | statique | CI | **en place**, 9 fichiers gelés |
+| FF-TESTS-PRIVÉS | R11 | noms privés de Ressac atteints par `test/` | regex | statique | CI | **en place**, 465 gelés |
 | FF-DOUBLONS | R1 | noms définis dans deux couches (ils échappent à FF-COUCHES) | parse | statique | CI | **en place**, 5 gelés |
 | FF-CARTE | R12 | la carte du wiki nomme tout `src/`, rien de fantôme | regex | statique | CI | **en place** |
-| FF-RELOAD | R9 | charger un plugin deux fois, ou `restart_live!` = même état ; `using Ressac` part de registres vides | test de comportement | dynamique | CI | **en place** (`test_frontieres.jl`) |
+| FF-RELOAD | R9 | charger un plugin deux fois, ou `restart_live!` = même état ; `using Ressac` part de registres vides ; deux plugins `[julia]` ne s'écrasent pas | test de comportement | dynamique | CI | **en place** (`test_frontieres.jl`, tests 5 à 6, sans `@test_broken` depuis A8) |
 | FF-SANDBOX | R10 | une erreur du joueur ne fait perdre aucune fenêtre aux autres slots | injection d'erreur, `step_to!` | dynamique | CI | **en place** pour l'erreur ; la boucle longue reste à mesurer |
 | FF-VUE | R8 | `view` ne modifie pas l'app (hors `m.screen`) | empreinte de l'état avant/après un rendu sur `TestBackend`, cinq situations | dynamique | CI | **en place** (A7) |
 | FF-ALLOC | R5 | zéro allocation par tick après chauffe | `@allocated`, puis [AllocCheck.jl](https://julialang.github.io/AllocCheck.jl/dev) | dynamique + statique | CI | à écrire (plan A11) |

@@ -384,7 +384,8 @@ _registry_get(registry::Dict{Symbol,E}, name::Symbol) where {E} =
 """
     _reset_registries!()
 
-Vide samples, instruments, synths et alias — avant de recharger les plugins
+Vide samples, instruments, synths, alias, et ce que les plugins ont apporté
+(modules de code, commandes, adaptateurs de scope) — avant de recharger les plugins
 (`restart_live!`), pour repartir de ce que disent les manifestes aujourd'hui.
 """
 function _reset_registries!()
@@ -392,6 +393,7 @@ function _reset_registries!()
         empty!(_SAMPLE_REGISTRY); empty!(_INSTRUMENT_REGISTRY)
         empty!(_SYNTH_REGISTRY);  empty!(_SYNTH_ALIASES)
     end
+    _reset_capabilities!()   # modules, commandes, adaptateurs (plugin_capabilities.jl)
     return nothing
 end
 

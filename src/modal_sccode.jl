@@ -93,7 +93,7 @@ function _sccode_import!(m::RessacApp, id::AbstractString; title::AbstractString
             _push_app_log!(m, "[ERROR] sccode/$(id) ne se convertit pas en DSL : $why")
             return
         end
-        dir = joinpath(_project_dir(), "plugins", "user-synths")
+        dir = user_synths_dir()
         isdir(dir) || mkpath(dir)
         final_name = base
         target = joinpath(dir, "$(final_name).jl")
@@ -108,7 +108,7 @@ function _sccode_import!(m::RessacApp, id::AbstractString; title::AbstractString
             "# importé de sccode.org/$(id) — « $(title) », converti en DSL\n\n"
         text = header * _align_dsl_synth_name(dsl, final_name)
         write(target, text)
-        register_synth!(SynthEntry(Symbol(final_name), "user-synths",
+        register_synth!(SynthEntry(Symbol(final_name), USER_SYNTHS_PLUGIN,
                                    Dict{String,Any}("description" => "importé de sccode",
                                                     "tags" => ["sccode"],
                                                     "params" => _dsl_params_from_text(text))); update = true)

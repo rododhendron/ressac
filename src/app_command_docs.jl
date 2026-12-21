@@ -65,8 +65,6 @@ const _COMMAND_DOC_TABLE = Pair{Tuple{Vararg{String}},String}[
     ("add",)                            => "installer une recette — :add nom",
     ("sccode", "sc")                    => "chercher un son sur sccode.org",
     ("sccode-tag", "sctag")             => "sccode.org par étiquette — :sctag bass",
-    ("sc-rediscover",)                  => "redemander à SuperCollider la liste de ses UGens",
-    ("sc-cache-info",)                  => "ce que Ressac sait des UGens de SuperCollider",
     ("audio-in",)                       => "écouter l'entrée audio — :audio-in start / stop",
     # ── Notes et gammes ──────────────────────────────────────────────
     ("scale", "scale list", "scales", "gammes") => "les gammes",
@@ -122,6 +120,12 @@ end
     _command_doc(verb) -> String
 
 La description d'une ligne de la commande `verb` (avec ou sans son `:`),
-vide si elle n'en a pas.
+vide si elle n'en a pas. Une commande de plugin porte la sienne.
 """
-_command_doc(verb::AbstractString) = get(_COMMAND_DOCS, String(lstrip(verb, ':')), "")
+function _command_doc(verb::AbstractString)
+    v = String(lstrip(verb, ':'))
+    d = get(_COMMAND_DOCS, v, "")
+    isempty(d) || return d
+    pc = plugin_command(v)
+    return pc === nothing ? "" : pc.doc
+end

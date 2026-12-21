@@ -871,4 +871,18 @@ include(joinpath(@__DIR__, "helpers.jl"))
         @test Ressac.preview_query(md, 3, 4)[1].value == v0      # l'interface reçoit la dernière valeur, sans avancer
     end
 
+
+    # ── Le scope passe par l'adaptateur du plugin (A8) ──────────────
+    @testset "scope : le plugin dit ce qu'il sait montrer" begin
+        R = Main.Reservoir
+        r = Base.invokelatest(R.adex; N = 8, seed = 4)
+        @test Ressac.scope_attach(r, 50) === r               # l'historique est allumé
+        @test Ressac.scope_graph(r) == (r.W, r.N)
+        r2 = Base.invokelatest(R.adex; N = 8, seed = 5)
+        g = Base.invokelatest(R.couple, [r, r2]; output_idx = 2)
+        @test Ressac.scope_attach(g, 50) === r2              # d'un groupe, le membre de sortie
+        @test Ressac.scope_attach("pas un réservoir", 50) === nothing
+        @test Ressac.scope_graph("pas un réservoir") === nothing
+    end
+
 end

@@ -17,5 +17,8 @@ include(joinpath(@__DIR__, "helpers.jl"))
         it = first(i for i in Ressac._palette_items(app) if i.label == ":mixer")
         @test it.detail == Ressac._command_doc("mixer")
         _key!(app, :escape)
+        # Une commande de plugin passe par le même dispatch (A8).
+        Ressac._handle_ex_command!(app, "sc-cache-info")
+        @test any(l -> occursin("répertoire du cache", l), app.logs)
     end
 end

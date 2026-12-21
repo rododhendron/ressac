@@ -685,5 +685,5 @@ _refs_any(::Any, ::Set{Symbol}) = false
 # ---------------------------------------------------------------------
 
 _app_synth_path(name::AbstractString; mode::Symbol = :dsl) =
-    joinpath(_project_dir(), "plugins", "user-synths",
+    joinpath(user_synths_dir(),
              String(name) * (mode === :dsl ? ".jl" : ".scd"))

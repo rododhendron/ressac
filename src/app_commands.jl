@@ -567,7 +567,7 @@ function _explain_command!(m::RessacApp, name::AbstractString)
     lines = if isempty(nm)
         ["(pose le curseur sur un son — un bloc @synth — ou donne un nom : :explain <nom>)"]
     else
-        path = joinpath(_project_dir(), "plugins", "user-synths", "$nm.jl")
+        path = joinpath(user_synths_dir(), "$nm.jl")
         g = isfile(path) ? genome_from_dsl(read(path, String)) : nothing
         g === nothing ? explain_synth_file(path) : vcat(explain_genome(g), prune_report_lines(g))
     end
@@ -583,63 +583,9 @@ _register_regex!(r"^explain\s+([\w.-]+)$",
     (m, mt) -> _explain_command!(m, mt.captures[1]))
 
 # ── Découverte des UGens SC ────────────────────────
-_register_literal!(m -> _sc_rediscover_command!(m), "sc-rediscover")
-_register_literal!(m -> _sc_cache_info_command!(m), "sc-cache-info")
-
-"""
-    _sc_rediscover_command!(m)
-
-Force re-discovery of SC UGen docs. Deletes `cache_meta.toml` so the
-next `_handle_sc_discover` invocation treats the cache as invalid,
-then calls the handler synchronously. The docs/*.md files stay in
-place during the delete — if discovery fails halfway, the user
-still has the old docs to fall back on.
-"""
-function _sc_rediscover_command!(m::RessacApp)
-    sched = live_scheduler()
-    if sched === nothing
-        _push_app_log!(m,
-            "[ERROR] :sc-rediscover demande une session SC active — lance d'abord le live")
-        return
-    end
-    cache_dir = Main.ScDiscoverer._sc_cache_dir()
-    meta_path = joinpath(cache_dir, "cache_meta.toml")
-    if isfile(meta_path)
-        rm(meta_path)
-        _push_app_log!(m, "[INFO] :sc-rediscover — cache vidé, redécouverte en cours")
-    end
-    plugin_dir = joinpath(_project_dir(), "plugins", "sc-discoverer")
-    try
-        Main.ScDiscoverer._handle_sc_discover(plugin_dir, Dict{String,Any}(), "sc-discoverer")
-        _push_app_log!(m, "[INFO] :sc-rediscover — terminé. Relance le live pour recharger les docs.")
-    catch err
-        _push_app_log!(m, "[ERROR] :sc-rediscover a échoué : $(sprint(showerror, err))")
-    end
-end
-
-"""
-    _sc_cache_info_command!(m)
-
-Print the contents of `cache_meta.toml` + cache dir path to the log.
-Useful for debugging stale caches or verifying SC version matches.
-"""
-function _sc_cache_info_command!(m::RessacApp)
-    cache_dir = Main.ScDiscoverer._sc_cache_dir()
-    _push_app_log!(m, "[INFO] :sc-cache-info — répertoire du cache : $cache_dir")
-    meta_path = joinpath(cache_dir, "cache_meta.toml")
-    if !isfile(meta_path)
-        _push_app_log!(m, "[INFO] :sc-cache-info — pas encore de cache_meta.toml (jamais découvert)")
-        return
-    end
-    for line in eachline(meta_path)
-        _push_app_log!(m, "[INFO]   $line")
-    end
-    docs_dir = joinpath(cache_dir, "docs")
-    if isdir(docs_dir)
-        n = count(f -> endswith(f, ".md"), readdir(docs_dir))
-        _push_app_log!(m, "[INFO] :sc-cache-info — $n fichiers MD en cache")
-    end
-end
+# `:sc-rediscover` et `:sc-cache-info` viennent du plugin sc-discoverer
+# (register_plugin_command!, plugins/sc-discoverer/bootstrap.jl) : le cœur ne
+# le nomme plus (R9, étape A8).
 
 # :import path  →  copies a .wav into plugins/user-samples/<basename>/
 #                  and registers it so it's usable as a sample name.

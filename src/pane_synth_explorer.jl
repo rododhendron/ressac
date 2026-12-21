@@ -926,7 +926,7 @@ function _explorer_commit_named!(p::SynthExplorerPane)
         save_seed(p.name_buf, g; dir = dir)
     elseif p.naming === :synth
         dir = p.user_synth_dir_override === nothing ?
-              joinpath(_project_dir(), "plugins", "user-synths") : p.user_synth_dir_override
+              user_synths_dir() : p.user_synth_dir_override
         isdir(dir) || mkpath(dir)
         write(joinpath(dir, "$(p.name_buf).jl"), _explorer_export_text(g, p.name_buf))
     elseif p.naming === :export

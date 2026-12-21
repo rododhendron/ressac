@@ -3,13 +3,16 @@ using Test
 using Ressac
 
 @testset "plugin_handlers" begin
-    @testset "[julia] handler includes each file into Main" begin
-        Main.eval(:(_ressac_jul_hook_loaded = false))
+    @testset "[julia] handler includes each file into the plugin's module" begin
         m = Ressac.parse_manifest(joinpath(@__DIR__, "fixtures", "plugins", "jul"))
         h = Ressac.get_section_handler(:julia)
         @test h !== nothing
         h(m.dir, m.sections["julia"], m.name)
-        @test Main._ressac_jul_hook_loaded === true
+        mod = plugin_module(m.name)
+        @test mod isa Module
+        @test Base.invokelatest(getglobal, mod, :_ressac_jul_hook_loaded) === true
+        # Un nom en `_` reste au plugin : rien n'en arrive dans Main (A8).
+        @test !isdefined(Main, :_ressac_jul_hook_loaded)
     end
 
     @testset "[julia] missing file logs error, does not throw" begin

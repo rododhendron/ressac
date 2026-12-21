@@ -46,6 +46,7 @@ const _GLOBAL_REGISTRIES = Any[
     Ressac._SAMPLE_REGISTRY, Ressac._INSTRUMENT_REGISTRY, Ressac._SYNTH_REGISTRY,
     Ressac._SYNTH_ALIASES, Ressac._PANE_KINDS, Ressac._SCALES,
     Ressac._SECTION_HANDLERS, Ressac._APP_MUTED_PATTERNS,
+    Ressac._capability_registries()...,   # modules, commandes, adaptateurs de plugin (A8)
 ]
 const _GLOBAL_SNAPSHOT = Any[copy(r) for r in _GLOBAL_REGISTRIES]
 

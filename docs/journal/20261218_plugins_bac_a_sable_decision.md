@@ -1,6 +1,8 @@
 # Décision : plugins par contrat, joueur dans un bac à sable — 18 décembre 2026
 
-**Statut :** en vigueur. Complète `20260520_plugin_architecture_design.md`
+**Statut :** en vigueur ; points 1 à 3 mis en œuvre par l'étape A8
+(2026-12-21, voir le bilan d'A8 dans `20261218_plan_architecture.md`), le
+point 4 attend A9. Complète `20260520_plugin_architecture_design.md`
 (le contrat `plugin.toml` reste). **Règles :** R9, R10 de
 `docs/architecture.md`. **Mesure :** FF-PLUGIN-NOMMÉ, FF-MAIN ; plus tard
 FF-RELOAD, FF-SANDBOX.

@@ -38,7 +38,7 @@ description, so the modal renders them alongside the built-ins.
 """
 function _synthlib_all_entries()
     entries = copy(_SYNTH_LIBRARY)
-    dir = joinpath(_project_dir(), "plugins", "user-synths")
+    dir = user_synths_dir()
     isdir(dir) || return entries
     for f in sort!(readdir(dir))
         name, ext = splitext(f)
@@ -161,7 +161,7 @@ renommant si un fichier du même nom existe déjà.
 """
 function _write_library_synth(entry::_SynthLibEntry)
     name = entry.name
-    dir = joinpath(_project_dir(), "plugins", "user-synths")
+    dir = user_synths_dir()
     isdir(dir) || mkpath(dir)
     ext = ".jl"
     target = joinpath(dir, "$name$ext")
@@ -206,7 +206,7 @@ function _add_synth_from_library!(m::RessacApp, name::AbstractString)
         _push_app_log!(m, "[WARN] :add — pas de session audio, $final_name est écrit mais pas chargé")
         return false
     end
-    _load_synth_file!(sched, "user-synths", path)
+    _load_synth_file!(sched, USER_SYNTHS_PLUGIN, path)
     _push_app_log!(m, "[INFO] $final_name installé — @d1 :$final_name le joue · :synth $final_name pour l'éditer")
     return true
 end

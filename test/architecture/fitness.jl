@@ -401,15 +401,20 @@ end
 
 # FF-MAIN : le code du joueur et des plugins est évalué dans Main.
 # `Core.eval(Main, …)`, `include(Main, …)`, `include_string(Main, …)`,
-# `Main.eval(…)`, `Main.include(…)` et `@eval Main …`.
+# `Main.eval(…)`, `Main.include(…)` et `@eval Main …`, directement ou par
+# `invokelatest`.
+# `_expose_plugin!(Main, …)` lie les noms d'un plugin chez le joueur (A8) :
+# c'est une écriture dans `Main` comme une autre.
+const _MAIN_EVAL_FNS = ("Core.eval", "Base.eval", "eval", "Base.include", "include",
+                        "include_string", "Base.include_string", "_expose_plugin!")
 function is_main_eval(e)
     e isa Expr || return false
     if e.head === :call
         d = _dotted(e.args[1])
         d in ("Main.eval", "Main.include", "Main.include_string") && return true
-        return d in ("Core.eval", "Base.eval", "eval", "Base.include", "include",
-                     "include_string", "Base.include_string") &&
-               length(e.args) >= 2 && e.args[2] === :Main
+        d in ("invokelatest", "Base.invokelatest") && length(e.args) >= 3 &&
+            return _dotted(e.args[2]) in _MAIN_EVAL_FNS && e.args[3] === :Main
+        return d in _MAIN_EVAL_FNS && length(e.args) >= 2 && e.args[2] === :Main
     elseif e.head === :macrocall
         return _dotted(e.args[1]) in ("@eval", "Base.@eval") &&
                count(a -> !(a isa LineNumberNode), e.args[2:end]) >= 2 &&
@@ -437,6 +442,8 @@ end
 is_main_access(e) = main_access_name(e) !== nothing
 # Les noms de dossiers de plugins (« chaos », « reservoir » sont aussi des mots
 # ordinaires du texte : seuls les noms à tiret sont sans ambiguïté).
+is_plugin_const(e) = e isa Expr && e.head === :const && e.args[1] isa Expr &&
+                     e.args[1].head === :(=) && is_plugin_literal(e.args[1].args[2])
 is_plugin_literal(e) = e isa String && e in ("user-synths", "sc-discoverer", "synth-seeds",
                                              "starter-instruments", "superdirt-synths")
 
@@ -453,6 +460,9 @@ function plugin_name_refs()
             n = main_access_name(e)
             n === nothing || push!(out, "$f → Main.$n")
             is_plugin_literal(e) && (lits += 1)
+            # Le nom déclaré une fois en constante (`const USER_SYNTHS_PLUGIN =
+            # "user-synths"`, paths.jl) est le réglage, pas une répétition.
+            is_plugin_const(e) && (lits -= 1)
         end
         lits > 0 && push!(out, "$f → littéral de plugin ×$lits")
     end

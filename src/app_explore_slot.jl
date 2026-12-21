@@ -144,7 +144,7 @@ function _explore_slot_adopt!(m::RessacApp)
         _push_app_log!(m, "[ERROR] le candidat ne se définit pas : $(first(sprint(showerror, err), 160))")
         return
     end
-    register_synth!(SynthEntry(Symbol(name), "user-synths",
+    register_synth!(SynthEntry(Symbol(name), USER_SYNTHS_PLUGIN,
         Dict{String,Any}("description" => "trouvé dans l'explorateur", "tags" => ["user", "dsl"],
                          "params" => _dsl_params_from_text(text))); update = true)
     # La ligne : chaque son qu'elle jouait devient le nouveau.

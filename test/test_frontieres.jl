@@ -248,12 +248,14 @@ end
                     @test _fr_registries() == before
                     @test Core.eval(Main, :(chaos === Chaos))
                     @test Core.eval(Main, :(reservoir === Reservoir))
-                    # Au second chargement, `using .Reservoir` laisse dans Main
-                    # deux modules qui exportent `adex` : le nom nu devient
-                    # ambigu (UndefVarError ; Julia ≥ 1.12 résout les `using`
-                    # par âge du monde). `reservoir.adex` marche toujours.
-                    # À corriger avec A8, chaque plugin dans son module.
-                    @test_broken Core.eval(Main, :(adex isa Function))
+                    # Le nom nu reste un nom : avant A8, le second chargement
+                    # laissait dans Main deux `using .Reservoir` qui exportent
+                    # `adex`, et le nom devenait ambigu (UndefVarError).
+                    @test Core.eval(Main, :(adex isa Function))
+                    @test Core.eval(Main, :(adex === reservoir.adex))
+                    # Chaque chargement donne un module neuf ; les noms du
+                    # joueur suivent le dernier.
+                    @test Core.eval(Main, :(Reservoir)) === Base.invokelatest(getglobal, plugin_module("reservoir"), :Reservoir)
                 finally
                     stop_live!()
                 end
@@ -273,24 +275,28 @@ end
         @test readchomp(cmd) == "0 0 0"
     end
 
-    # ── 6. Isolation des plugins [julia] (spécification de A8) ─────────
-    @testset "6 — deux plugins [julia] ne s'écrasent pas (A8, pas encore)" begin
+    # ── 6. Isolation des plugins [julia] (A8) ──────────────────────────
+    @testset "6 — deux plugins [julia] ne s'écrasent pas" begin
         with_clean_registries() do
             root = mktempdir()
             for (n, v) in (("frontiere-a", "a"), ("frontiere-b", "b"))
                 _fr_plugin(root, n, "[julia]\nfiles = [\"./code.jl\"]\n";
-                           files = Dict("code.jl" => "frontiere_qui() = \"$v\"\n"))
+                           files = Dict("code.jl" => "frontiere_qui() = \"$v\"\n_frontiere_privee = 1\n"))
             end
             load_plugin(_fr_manifest("frontiere-a", root))
-            a = Base.invokelatest(Core.eval, Main, :(frontiere_qui()))
-            load_plugin(_fr_manifest("frontiere-b", root))
-            a_after = Base.invokelatest(Core.eval, Main, :(frontiere_qui()))
-            @test a == "a"
-            # Aujourd'hui, les deux plugins écrivent dans `Main` : le second
-            # remplace la fonction du premier. A8 donne un module à chaque
-            # plugin ; ce test passera alors (et sera à réécrire en
-            # `@test`, avec l'accès au module du plugin).
-            @test_broken a_after == "a"
+            # Les deux montrent `frontiere_qui` au joueur : le second l'emporte, et le dit.
+            @test_logs (:warn, r"remplace celui du plugin 'frontiere-a'") load_plugin(_fr_manifest("frontiere-b", root))
+            ma, mb = plugin_module("frontiere-a"), plugin_module("frontiere-b")
+            @test ma isa Module && mb isa Module && ma !== mb
+            # Le code de chaque plugin vit dans son module : b n'a pas remplacé a.
+            @test Base.invokelatest(Base.invokelatest(getglobal, ma, :frontiere_qui)) == "a"
+            @test Base.invokelatest(Base.invokelatest(getglobal, mb, :frontiere_qui)) == "b"
+            # Ce qu'un plugin montre au joueur : ses noms publics, pas ses `_`.
+            @test plugin_exports(ma) == [:frontiere_qui]
+            # Recharger donne un module neuf, sans rien dire, et le joueur suit.
+            @test_logs min_level = Base.CoreLogging.Warn load_plugin(_fr_manifest("frontiere-b", root))
+            @test plugin_module("frontiere-b") !== mb
+            @test Base.invokelatest(Core.eval, Main, :(frontiere_qui())) == "b"
         end
     end
 

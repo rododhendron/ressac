@@ -237,9 +237,7 @@ register_chaos!(:standard, standard)
 end # module Chaos
 
 # `chaos.lorenz()` JS-style namespace alias for the lowercase preference.
-# Recharger le plugin (`restart_live!`, un second `live()`) remplace le
-# module ; depuis Julia 1.12, redéfinir une constante est permis et suit
-# l'âge du monde (NEWS 1.12 : « Redefinition of constants is now well
-# defined and follows world age semantics ») : l'alias suit le nouveau
-# module dès l'instruction suivante.
+# Ce fichier est inclus dans un module neuf à chaque chargement
+# (`plugin_module("chaos")`, étape A8) ; le loader lie `Chaos` et `chaos`
+# chez le joueur, et les remplace quand le plugin est rechargé.
 const chaos = Chaos

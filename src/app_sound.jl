@@ -191,7 +191,7 @@ function _save_sound!(m::RessacApp, s::Sound; new_name::Union{Nothing,AbstractSt
     existed = isfile(path)
     mkpath(dirname(path))
     write(path, text * "\n")
-    register_synth!(SynthEntry(Symbol(name), "user-synths",
+    register_synth!(SynthEntry(Symbol(name), USER_SYNTHS_PLUGIN,
         Dict{String,Any}("description" => "live-edited synth",
                          "tags" => ["user", "dsl"],
                          "params" => _dsl_params_from_text(text))); update = true)

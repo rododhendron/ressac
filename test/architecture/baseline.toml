@@ -183,6 +183,10 @@ mutable_globals = [
     "pixel_layer.jl :: _PIXELS_FORCE",
     "pixel_layer.jl :: _PIXEL_BUFFER",
     "pixel_layer.jl :: _PIXEL_HOLES",
+    "plugin_capabilities.jl :: _EXPOSED_NAMES",
+    "plugin_capabilities.jl :: _PLUGIN_COMMANDS",
+    "plugin_capabilities.jl :: _PLUGIN_MODULES",
+    "plugin_capabilities.jl :: _SCOPE_ADAPTERS",
     "plugin_registry.jl :: _INSTRUMENT_REGISTRY",
     "plugin_registry.jl :: _SAMPLE_REGISTRY",
     "plugin_registry.jl :: _SECTION_HANDLERS",
@@ -232,19 +236,6 @@ mutable_globals = [
 ]
 
 plugin_name_refs = [
-    "app_commands.jl → Main.ScDiscoverer",
-    "app_commands.jl → littéral de plugin ×3",
-    "app_explore_slot.jl → littéral de plugin ×1",
-    "app_patterns.jl → littéral de plugin ×1",
-    "app_scope.jl → Main.Reservoir",
-    "app_sound.jl → littéral de plugin ×1",
-    "app_synth.jl → littéral de plugin ×1",
-    "genome_archetypes.jl → littéral de plugin ×1",
-    "modal_palette.jl → littéral de plugin ×1",
-    "modal_sccode.jl → littéral de plugin ×2",
-    "modal_synth_library.jl → littéral de plugin ×3",
-    "pane_synth_explorer.jl → littéral de plugin ×1",
-    "plugin_routing.jl → littéral de plugin ×1",
 ]
 
 private_test_names = [
@@ -388,6 +379,7 @@ private_test_names = [
     "_cache_dir",
     "_calc_nodes",
     "_calc_plan",
+    "_capability_registries",
     "_capture_output!",
     "_cc_path",
     "_chain_at",
