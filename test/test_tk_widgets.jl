@@ -80,7 +80,6 @@ end
     tb = Tachikoma.TestBackend(120, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 120, 40), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
     Tachikoma.view(app, frame)
-    Ressac._PANE_MODE.active = false
     Ressac._active_editor(app).mode = :normal
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'p'))
     @test app.modal === :palette
@@ -117,7 +116,7 @@ end
     app = Ressac.RessacApp(; scheduler = Ressac.Scheduler(MockOSCClient(); cps = 0.5))
     tb = Tachikoma.TestBackend(120, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 120, 40), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame); Ressac._PANE_MODE.active = false; Ressac._active_editor(app).mode = :normal
+    Tachikoma.view(app, frame); Ressac._active_editor(app).mode = :normal
     # les lignes de guide : titre, code — explication, prose avec `code`
     t = Ressac._guide_spans("▓ MINI-NOTATION")
     @test length(t) == 1 && t[1].style.bold

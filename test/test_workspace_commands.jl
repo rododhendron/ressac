@@ -71,7 +71,7 @@ end
         app, frame = _new_app()
         Ressac._active_editor(app).mode = :normal
         _key!(app, :ctrl, 'w')
-        @assert Ressac._PANE_MODE.active
+        @assert (app.mode isa Ressac.PaneMode)
         return app, Ressac.current_workspace(app.workspaces)
     end
     leaves(ws) = length(Ressac._all_leaves(ws.tree))
@@ -80,10 +80,10 @@ end
         app, ws = pm_app()
         _key!(app, 'v')
         @test ws.tree isa Ressac.Container && ws.tree.direction === :h && leaves(ws) == 2
-        @test Ressac._PANE_MODE.active
+        @test (app.mode isa Ressac.PaneMode)
         right = ws.focused_pane
         _key!(app, 'h')
-        @test ws.focused_pane != right && Ressac._PANE_MODE.active
+        @test ws.focused_pane != right && (app.mode isa Ressac.PaneMode)
         _key!(app, :right)                                  # les flèches aussi
         @test ws.focused_pane == right
         _key!(app, 's')
@@ -98,22 +98,22 @@ end
         @test ws.tree.direction === :v
         _key!(app, 'z')
         @test app.zoom_leaf == ws.focused_pane
-        Ressac._PANE_MODE.active = false
+        app.mode = Ressac.NormalMode()
     end
 
     @testset "une touche inconnue est avalée, sans sortir ni toucher au texte" begin
         app, ws = pm_app()
         before = _buffer_text(app)
         _key!(app, 'x'); _key!(app, 'q')
-        @test Ressac._PANE_MODE.active && _buffer_text(app) == before && leaves(ws) == 1
-        Ressac._PANE_MODE.active = false
+        @test (app.mode isa Ressac.PaneMode) && _buffer_text(app) == before && leaves(ws) == 1
+        app.mode = Ressac.NormalMode()
     end
 
     @testset "Échap, Entrée et Ctrl-w sortent" begin
         for exit! in (a -> _key!(a, :escape), a -> _key!(a, :enter), a -> _key!(a, :ctrl, 'w'))
             app, ws = pm_app()
             exit!(app)
-            @test !Ressac._PANE_MODE.active
+            @test !(app.mode isa Ressac.PaneMode)
         end
     end
 

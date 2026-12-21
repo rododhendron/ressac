@@ -18,7 +18,6 @@ function _help_app()
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 120, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
     Tachikoma.view(app, frame)
-    Ressac._PANE_MODE.active = false
     Ressac._active_editor(app).mode = :normal
     return app, tb, frame
 end
@@ -178,11 +177,11 @@ end
     _hkey(app, :escape)
     @test !app.pending_leader
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w'))
-    @test Ressac._PANE_MODE.active
+    @test (app.mode isa Ressac.PaneMode)
     bar = _bottom_bar(app, tb, frame)
     @test occursin("v split vertical", bar)
     _hkey(app, :escape)
-    Ressac._PANE_MODE.active = false
+    app.mode = Ressac.NormalMode()
     _hkey(app, 'i')
     bar = _bottom_bar(app, tb, frame)
     @test occursin("Esc retour", bar)
@@ -240,7 +239,7 @@ end
     scr = _screen(app, tb, frame)
     @test occursin("Ctrl-w + …", scr) && occursin("split vertical", scr)
     _hkey(app, :escape)
-    Ressac._PANE_MODE.active = false
+    app.mode = Ressac.NormalMode()
 end
 
 @testset "wiki — docs/wiki/04-keys.md est à jour avec le registre" begin

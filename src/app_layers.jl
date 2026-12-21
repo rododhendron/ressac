@@ -65,7 +65,7 @@ function _active_layers(m::RessacApp)
                        after_hit = mm -> (modul_state(mm) === nothing || (modul_state(mm).count = ""))))
         return L
     end
-    if _PANE_MODE.active
+    if m.mode isa PaneMode
         push!(L, Layer(:pane_mode, m; exclusive = true, prefix = "Ctrl-w"))
         return L
     end

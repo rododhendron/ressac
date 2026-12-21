@@ -13,7 +13,6 @@ function _br_app()
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
     Tachikoma.view(app, frame)
     _only_patterns!(app)
-    Ressac._PANE_MODE.active = false
     Ressac._active_editor(app).mode = :normal
     return app, tb, frame
 end
@@ -186,7 +185,7 @@ end
         sdoc = Ressac._sound_doc(app)
         @test app.volet === :son && Ressac._focused_pane_impl(app) === sdoc
         Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w')); _bkey(app, 'c'); _bkey(app, :escape)
-        Ressac._PANE_MODE.active = false
+        app.mode = Ressac.NormalMode()
         @test app.volet === :fiche                             # Ctrl-w c ferme le volet
         @test Ressac._focused_role(app) === :synth             # le clavier est revenu sur le son
         # depuis la DOC aussi, U envoie le son dans un pattern
@@ -222,7 +221,7 @@ end
     scr = _bscreen(app, tb, frame)
     @test occursin("JOURNAL", scr) && occursin("PATTERNS", scr)
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w')); _bkey(app, 'z'); _bkey(app, :escape)
-    Ressac._PANE_MODE.active = false
+    app.mode = Ressac.NormalMode()
     @test app.zoom_leaf == ws.focused_pane
     scr = _bscreen(app, tb, frame)
     @test occursin("JOURNAL", scr) && !occursin("─ PATTERNS", scr)   # seule la pane journal
@@ -232,7 +231,7 @@ end
     @test length(rects) == 1 && first(values(rects)).w == 120
     # changement de focus → dézoom
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w')); _bkey(app, 'h'); _bkey(app, :escape)
-    Ressac._PANE_MODE.active = false
+    app.mode = Ressac.NormalMode()
     _bscreen(app, tb, frame)
     @test app.zoom_leaf == 0
     _bex(app, "zoom"); @test app.zoom_leaf != 0

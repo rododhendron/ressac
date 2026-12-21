@@ -19,7 +19,6 @@ function _ek_app()
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 120, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
     Tachikoma.view(app, frame)
-    Ressac._PANE_MODE.active = false
     ed = Ressac._active_editor(app)
     ed.mode = :normal
     return app, ed, tb, frame

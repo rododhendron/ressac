@@ -31,7 +31,7 @@ function _dr_app()
             ws.tree = leaf; ws.focused_pane = leaf.id; break
         end
     end
-    Ressac._PANE_MODE.active = false
+    app.mode = Ressac.NormalMode()
     Ressac._active_editor(app).mode = :normal
     return app, tb, frame, mock
 end

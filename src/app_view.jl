@@ -637,7 +637,7 @@ mode strip + focus border:
   4. editor :normal / :insert
 """
 function _current_mode_symbol(m::RessacApp)
-    _PANE_MODE.active && return :pane
+    m.mode isa PaneMode && return :pane
     m.command_line.mode === :command && return :command
     m.command_line.mode === :search  && return :search
     m.visual_active && return :visual

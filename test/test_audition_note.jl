@@ -21,7 +21,6 @@ function _an_app()
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
     Tachikoma.view(app, frame)
     _only_patterns!(app)
-    Ressac._PANE_MODE.active = false
     Ressac._active_editor(app).mode = :normal
     return app, tb, frame, mock
 end

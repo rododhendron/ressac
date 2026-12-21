@@ -25,7 +25,6 @@ function _gl_app()
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 140, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
     Tachikoma.view(app, frame)
-    Ressac._PANE_MODE.active = false
     return app, tb, frame
 end
 function _gl_screen(app, tb, frame)

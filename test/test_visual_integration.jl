@@ -25,7 +25,6 @@ function _vis_app()
     # cmd_vsplit / cmd_focus / etc. operate on a real workspace
     # instead of no-op'ing on an empty manager.
     Tachikoma.view(app, frame)
-    Ressac._PANE_MODE.active = false
     _only_patterns!(app)
     return app, tb, frame
 end

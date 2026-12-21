@@ -238,7 +238,6 @@ mutable_globals = [
     "usage.jl :: _PLAYED",
     "usage.jl :: _PLAYED_EPOCH",
     "usage.jl :: _PLAYED_LOADED",
-    "workspace_keymap.jl :: _PANE_MODE",
 ]
 
 plugin_name_refs = [
@@ -319,7 +318,6 @@ private_test_names = [
     "_OUTPUT_PENDING",
     "_PALETTE_ORDER",
     "_PANE_KINDS",
-    "_PANE_MODE",
     "_PAS",
     "_PIANO_KEYMAP",
     "_PIXELS_FORCE",

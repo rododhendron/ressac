@@ -343,7 +343,7 @@ _count_sound(mock, name) = count(b -> occursin("\0$(name)\0", String(copy(b))), 
         @test !any(l -> occursin("PANIC", l), app.logs[n_logs+1:end])
         @test !Ressac.is_active(app.command_line)
         _key!(app, :ctrl, 'w')
-        @test !Ressac._PANE_MODE.active
+        @test !(app.mode isa Ressac.PaneMode)
         _key!(app, :escape)
         @test app.modal === :none && !Ressac._text_entry_active(app)
         # Hors saisie, `!` reste le PANIC.

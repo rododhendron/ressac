@@ -21,7 +21,6 @@ function _mf_app()
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 160, 44),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
     Tachikoma.view(app, frame)
-    Ressac._PANE_MODE.active = false
     return app, tb, frame
 end
 _mfkey(app, c::Char) = Tachikoma.update!(app, Tachikoma.KeyEvent(c))

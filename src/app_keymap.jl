@@ -373,7 +373,7 @@ bind!(:pane_mode, ["Ctrl-w -", "Ctrl-w +"], "moins / plus haut (5 %)"; short = "
 bind!(:pane_mode, "Ctrl-w =", "des parts égales"; group = :layout, action = m -> cmd_equalize!(m.workspaces))
 bind!(:pane_mode, "Ctrl-w r", "tourner la coupe (horizontal ⟷ vertical)"; group = :layout, action = m -> cmd_rotate!(m.workspaces))
 bind!(:pane_mode, ["Ctrl-w Esc", "Ctrl-w Enter", "Ctrl-w Ctrl-w"], "quitter le mode pane"; group = :layout,
-      action = m -> (_PANE_MODE.active = false))
+      action = m -> (_leave_mode!(m, PaneMode)))
 
 scope!(:visual, "Sélection visuelle (v / V)"; layer = :transient)
 _km_visual_char(m::RessacApp) = m.visual_kind === :char
