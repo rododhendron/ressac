@@ -127,11 +127,11 @@ end
             _ratchet_set("FF-MAIN", m["main_eval_sites"], base["main_eval_sites"])
         end
         @testset "FF-SOUS-MODULES — Ressac voit chaque nom de ses sous-modules (A10)" begin
-            # `Ressac.Patterns` (core), `Ressac.Transport` (io) et `Ressac.Synth` sont importés nom par nom dans
+            # `Ressac.Patterns` (core), `Ressac.Transport` (io), `Ressac.Synth` et `Ressac.Plugins` sont importés nom par nom dans
             # Ressac.jl : un nom nouveau oublié dans la liste ne se verrait
             # qu'à l'exécution, en UndefVarError.
             forgotten = String[]
-            for P in (Ressac.Patterns, Ressac.Transport, Ressac.Synth), n in names(P; all = true)
+            for P in (Ressac.Patterns, Ressac.Transport, Ressac.Synth, Ressac.Plugins), n in names(P; all = true)
                 (startswith(string(n), '#') || n in (:eval, :include, nameof(P))) && continue
                 Base.which(P, n) === P || continue          # repris d'un module plus bas
                 isdefined(Ressac, n) && getglobal(Ressac, n) === getglobal(P, n) && continue

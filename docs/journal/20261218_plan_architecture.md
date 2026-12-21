@@ -38,7 +38,7 @@ coupées.
 | A7 | `tick!` puis `view` | FF-VUE écrite et verte | fait (2026-12-21), voir le bilan plus bas |
 | A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | fait (2026-12-21), voir le bilan plus bas |
 | A9 | Le joueur dans un bac à sable | FF-MAIN vide | fait (2026-12-21), voir le bilan plus bas |
-| A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | en cours : FF-COUCHES vide, `Ressac.Patterns` (core), `Ressac.Transport` (io) et `Ressac.Synth` faits (2026-12-21), voir le bilan plus bas |
+| A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | en cours : FF-COUCHES vide, `Ressac.Patterns` (core), `Ressac.Transport` (io), `Ressac.Synth` et `Ressac.Plugins` faits (2026-12-21), voir le bilan plus bas |
 | A11 | Fitness functions dynamiques | FF-ALLOC en CI, FF-GIGUE et FF-RENDU en nightly | moyenne |
 
 A2, A3 et A4 sont indépendantes entre elles une fois A1 faite. A5 et A6
@@ -569,7 +569,17 @@ joignable en `Ressac.SynthDSL` (importé), et la racine garde son `using
 .SynthDSL` (fait avant par `synth_library.jl`, inclus à la racine) ;
 `SynthDSL` importe `live_scheduler` et `send_osc` de `Transport`.
 
-**Reste d'A10.** Les couches plugin, live et ui, de bas en haut, puis
+**Lot 5 : la couche plugin dans `Ressac.Plugins`.** Les cinq fichiers
+`plugin_*.jl` et `extension_registry.jl` étaient inclus en trois endroits
+de `Ressac.jl` (registre et capacités avant la couche synth, les
+extensions entre deux blocs d'UI, handlers, routage et session plus
+loin) ; ils sont regroupés juste après `Synth`. `Plugins` importe `Patterns`, `Transport`, `Synth`, fait `using
+..SynthDSL` et prend sept noms de la racine (les chemins de `paths.jl`) ;
+Ressac importe les 113 noms que `Plugins` définit. Le module du joueur
+devient `Ressac.Plugins.Session`, toujours joignable en `Ressac.Session`
+(importé) ; il fait `using ...Ressac` et `using ...Ressac.SynthDSL`.
+
+**Reste d'A10.** Les couches live et ui, de bas en haut, puis
 Aqua.jl et ExplicitImports.jl. *Analyse :* la liste d'import
 « tous les noms » garde l'ancien espace plat ; ExplicitImports demandera
 plus tard de ne garder que ce que Ressac utilise vraiment.

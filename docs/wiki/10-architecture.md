@@ -93,7 +93,7 @@ src/
   ga_analysis.jl             distance génétique, clustering
   nrt_analysis.jl            descripteurs acoustiques hors-ligne (sclang headless)
 
-  ── plugin ──
+  ── plugin : registres, chargement, routage, module Ressac.Plugins ──
   plugin_registry.jl       ★ découverte, ordre, _SAMPLE/_INSTRUMENT/_SYNTH_REGISTRY
   plugin_capabilities.jl     le module de chaque plugin, ses noms chez le joueur, ses commandes `:`, ses adaptateurs de scope
   plugin_session.jl          Ressac.Session : le module où s'évalue le code du joueur et où arrivent les noms des plugins

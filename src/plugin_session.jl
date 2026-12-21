@@ -19,8 +19,8 @@
 # vide (test 5c de test/test_frontieres.jl).
 
 module Session
-using ..Ressac
-using ..Ressac.SynthDSL
+using ...Ressac            # Session est dans Plugins, lui-même dans Ressac
+using ...Ressac.SynthDSL
 end
 
 """
