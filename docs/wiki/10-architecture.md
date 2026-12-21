@@ -71,7 +71,7 @@ src/
                              et les observateurs lui sont branchés (SchedulerHooks).
   io_scope.jl                écoute OSC 57121 : scope, mètres, réponses SC
 
-  ── synth : sons, génome, explorateur ──
+  ── synth : sons, génome, explorateur, module Ressac.Synth ──
   synth_dsl.jl               module SynthDSL : Julia → SC, @synth, wrappers d'UGens
   synth_library.jl           recettes DSL intégrées (kick, acid303, …)
   synth_drone.jl             drones tenus par SC : registre + OSC start/set/stop

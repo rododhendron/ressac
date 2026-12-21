@@ -38,7 +38,7 @@ coupées.
 | A7 | `tick!` puis `view` | FF-VUE écrite et verte | fait (2026-12-21), voir le bilan plus bas |
 | A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | fait (2026-12-21), voir le bilan plus bas |
 | A9 | Le joueur dans un bac à sable | FF-MAIN vide | fait (2026-12-21), voir le bilan plus bas |
-| A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | en cours : FF-COUCHES vide, `Ressac.Patterns` (core) et `Ressac.Transport` (io) faits (2026-12-21), voir le bilan plus bas |
+| A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | en cours : FF-COUCHES vide, `Ressac.Patterns` (core), `Ressac.Transport` (io) et `Ressac.Synth` faits (2026-12-21), voir le bilan plus bas |
 | A11 | Fitness functions dynamiques | FF-ALLOC en CI, FF-GIGUE et FF-RENDU en nightly | moyenne |
 
 A2, A3 et A4 sont indépendantes entre elles une fois A1 faite. A5 et A6
@@ -529,7 +529,7 @@ comme les autres.
 - `sessions/` n'existe pas dans le dépôt et le wiki n'écrit nulle part
   `Main.` : rien à migrer côté joueur.
 
-## Bilan d'A10, lots 1 à 3 (2026-12-21)
+## Bilan d'A10, lots 1 à 4 (2026-12-21)
 
 **Lot 1 : FF-COUCHES vide.** Les 16 dépendances vers le haut venaient
 toutes de `live()`, qui lance l'application, rangée dans `live_boot.jl`
@@ -559,8 +559,18 @@ défini en core et en io (FF-DOUBLONS), reste une seule fonction : io lui
 ajoute des méthodes par l'import, comme avant dans l'espace plat.
 FF-SOUS-MODULES couvre les deux modules.
 
-**Reste d'A10.** Les couches synth, plugin, live et ui, de bas en haut,
-puis Aqua.jl et ExplicitImports.jl. *Analyse :* la liste d'import
+**Lot 4 : la couche synth dans `Ressac.Synth`.** Ses 20 fichiers sont
+regroupés ; trois étaient inclus parmi ceux de l'UI (`synth_audition.jl`,
+`genome_edit.jl`, `sc_synthdef.jl`) et remontent avec les autres. `Synth`
+importe `Patterns`, `Transport` et deux noms de la racine
+(`_project_dir`, `SYNTH_SEEDS_PLUGIN`) ; Ressac importe les 373 noms que
+`Synth` définit. `SynthDSL` devient `Ressac.Synth.SynthDSL`, toujours
+joignable en `Ressac.SynthDSL` (importé), et la racine garde son `using
+.SynthDSL` (fait avant par `synth_library.jl`, inclus à la racine) ;
+`SynthDSL` importe `live_scheduler` et `send_osc` de `Transport`.
+
+**Reste d'A10.** Les couches plugin, live et ui, de bas en haut, puis
+Aqua.jl et ExplicitImports.jl. *Analyse :* la liste d'import
 « tous les noms » garde l'ancien espace plat ; ExplicitImports demandera
 plus tard de ne garder que ce que Ressac utilise vraiment.
 

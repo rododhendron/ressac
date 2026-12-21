@@ -25,7 +25,7 @@
 
 module SynthDSL
 
-import ..Ressac: live_scheduler, send_osc
+import ...Transport: live_scheduler, send_osc
 
 # Re-export the whole UGen surface so `using Ressac.SynthDSL` brings
 # everything in scope at once.

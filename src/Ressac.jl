@@ -202,13 +202,97 @@ include("plugin_registry.jl")    # _SAMPLE/INSTRUMENT/SYNTH_REGISTRY,
                                  # _SYNTH_ALIASES
 include("plugin_capabilities.jl") # module de chaque plugin, commandes, adaptateurs de scope (R9)
 
-# ─── Synth DSL submodule (sortie OSC par SynthOutput, registre par crochet) ─
+# ─── La couche synth, module Synth (A10) : DSL de synthèse, génome, GA ───
+# Elle voit Patterns, Transport et les chemins de la racine ; rien au-dessus.
+module Synth
+using Random
+import ..Patterns:
+    @p_str, AltNode, AtomNode, ChordNode, ControlMap, ControlPattern, DegradeNode,
+    EuclidNode, Event, MNode, MToken, MWeight, ParseState, Pattern, PolyNode,
+    RandomAltNode, RepeatNode, Scale, SeqNode, SessionContext, SilenceNode, SlowNode,
+    _BUILTIN_12EDO_SCALES, _CHORD_TABLE, _CONTROL_STRUCT, _Catable, _CycleChain,
+    _HELD_LOOKBACK, _INSTANT, _MN_PUNCT, _NOTE_BASE, _PREVIEW_KEY, _SCALES,
+    _SCALE_OWNERS, _SCALE_PLAYER, _SESSION_FALLBACK, _SESSION_KEY, _SH_F64, _SH_INC,
+    _SH_RAT, _SH_SEED, _SH_SYM, _SH_TUP, _SUPERDIRT_PARAM_HELPERS, _advance!,
+    _alt_node, _alt_voice, _apply_control_pattern, _arg_int, _arg_num, _arg_rat,
+    _arith, _arith_num, _arp_key, _arp_order, _as_bool_pattern, _as_pattern, _atom_int,
+    _band_edge, _bands_overlap, _bite, _bool_steps, _build_pattern, _chain_at,
+    _chord_node, _chunked, _combine, _continuous, _control_op, _control_struct,
+    _ctrl_dict, _ctrl_eq, _ctrl_matches, _cycle_rand, _cycles, _duck_gain, _emit!,
+    _euclidean_pulses, _event_at, _expect!, _filter_events, _held, _int,
+    _lift_to_control, _live_cps, _mapvals, _mix64, _mul_speed, _nearest_onset,
+    _node_span, _note_number, _num, _num_or, _num_pattern, _onset_in, _onsets_around,
+    _overwrite, _parse_alt!, _parse_arg!, _parse_poly!, _parse_seq_or_chord!,
+    _parse_seq_until!, _parse_unit!, _peek, _per_cycle_factor, _per_cycle_num, _pick,
+    _push_step!, _rand01, _resolve_note, _resolve_value, _same_patterns,
+    _scale_to_cents, _sci_exponent_end, _seq_node, _sh, _sh_elems, _sh_step, _signal,
+    _slice_moved, _split_variant, _squeeze_cycle!, _squeeze_slice!, _stable_hash,
+    _stack, _stochastic, _string_control_value, _struct_from_bools, _sym_num,
+    _sym_word, _symbol_to_control_map, _take, _to_rat, _to_weight, _tokenize,
+    _tomini_one, _truthy, _u01, _value_at, _value_to_control_map, _weighted_index,
+    _when_cycle, _whole_cycle, _with_control_struct, _with_onset_rank, accelerate, add,
+    almostAlways, almostNever, always, append, arp, arpeggiate, arpg, asciip, attack,
+    avoid, band, bandf, bandq, begin_, bend, bernoulli, binary, binaryN, bite,
+    bohlen_pierce, both, brak, brand, brandBy, cauchy, cents_to_ratio, channel, chew,
+    choose, chooseBy, chop, chopp, chord_names, chunk, chunkBack, clashes, coarse,
+    compress, compressRatio, compressThreshold, continued_fraction_scale, contrast,
+    cosine, crush, curve, cut, cutoff, cycleChoose, declash, degrade, degradeBy,
+    degree, delay, delayfeedback, delaytime, density, detune, discretise, drone, dry,
+    duck, early, echo, echoWith, edo, end_, enhance, euclid, euclidFull, euclidInv,
+    euclidOff, euclid_steps, every, expo, expramp, fan, fast, fastAppend, fastGap,
+    fastcat, fastspread, fib, fibonacci_scale, firstOf, fit, fix, frappes, freq,
+    from_cents, from_ratios, gain, gate, geom, ghost, ghostWith, golden_meantone,
+    harmonics, hcutoff, hold, hpf, hresonance, hurry, hz_to_midi, ifp,
+    in_preview_query, inside, irand, iter, iterBack, jux, juxBy, lastOf, late, layer,
+    legato, leslie, leslierate, lesliespeed, linger, list_scales, logistic_map,
+    lookup_scale, loop, loopAt, lpf, markov, mask, midi_to_hz, midinote, mono, msecs,
+    mul, n, nCount, nTake, ncat, necklace, never, normal, note, nrun, nudge, octave,
+    off, often, orbit, outside, overlay, palindrome, pan, pan2, panorbit, panspan,
+    panwidth, parse_minino, pat, patvals, perlin, phaserdepth, phaserrate, pianoroll,
+    pickF, pitch1, pitch2, pitch3, pitchwheel, ply, plyWith, poisson, press, pressBy,
+    preview_query, primes_n, pump, punchcard, pure, quantise, query, ramp, rand_pat,
+    randcat, randslice, range_pat, rangex, rarely, ratio_to_cents, register_scale!,
+    release, resonance, rev, rolled, rolledBy, room, rot, run, runp, s, sTake, sampled,
+    sampleloop, saw, scale, scale_stretch, scale_to_semitones, scan, scope, scramble,
+    secs, segment, select, selectF, semitones, seq, session_context, set, sew, shape,
+    shuffle, silence, sine, slice, slide, slot, slot_band, slow, slowAppend, slowcat,
+    smash, smooth, someCycles, someCyclesBy, somecycles, somecyclesBy, sometimes,
+    sometimesBy, sound, spaceOut, speed, speedup, spiral, splice, spread, spreadChoose,
+    spreadf, spreadr, square, squeeze, squiz, stateful_pattern, stern_brocot, stitch,
+    striate, striateBy, structPat, stut, stutWith, stutter, sub, substruct,
+    superimpose, sustain, swing, swingBy, timeCat, toScale, tomini, transpose_cents,
+    tremolodepth, tremolorate, tri, truncp, unDegradeBy, unfix, uniform, unit, up, ur,
+    vibrato, vowel, walk, wchoose, wchooseBy, weave, weaveWith, wedge, when, whenT,
+    whenmod, with_session_context, within, wrandcat, zoom
+import ..Transport:
+    AudioIn, DEFAULT_SCHEDULER_HOOKS, NTP_UNIX_OFFSET, OSCBundle, OSCClient,
+    OSCMessage, OrbitMeters, SCOPE_STATE, Scheduler, SchedulerHooks, ScopeFrame,
+    ScopeState, _APP_SPECTROGRAM_HISTORY, _BUNDLE_HEADER, _CATCHUP_MAX, _CPS_MAX,
+    _FAULT_QUEUE, _LIVE_SCHEDULER, _NOTICE_LOCK, _NOTICE_MAX, _NOTICE_QUEUE,
+    _OSC_AD_HOC_HANDLERS, _OSC_AD_HOC_LOCK, _PEAK_HOLD_SEC, _SCOPE_CYCLE_ORDER,
+    _SCOPE_LISTENER_ERROR, _SCOPE_LISTENER_RUNNING, _SCOPE_LISTENER_SOCKET,
+    _SCOPE_LISTENER_TASK, _SCOPE_LISTEN_PORT, _SCOPE_RESERVOIR_CAPACITY, _SC_LAST_PING,
+    _SC_LAST_SEEN, _SC_PING_EVERY, _SC_SILENT_AFTER, _SPECTROGRAM_LOCK,
+    _app_scope_listener_loop, _app_scope_set!, _check_cps, _drain_faults!,
+    _drain_notices!, _ensure_app_scope_listener!, _evict_faulty_slot!, _fire_observers,
+    _force_directed_layout, _handle_audio_in!, _handle_external_set!,
+    _handle_external_trigger!, _handle_orbit_rms!, _handle_synth_error!,
+    _inject_orbit!, _notify!, _notify_fault!, _ntp_timestamp, _orbit_for_slot,
+    _orbit_peak, _orbit_rms, _orbit_with, _osc_blob, _osc_closed, _osc_reply_handler,
+    _osc_string, _read_arg!, _read_osc_string!, _release_observers, _route_unwired,
+    _sc_ping!, _sc_state, _scope_publish!, _session_of, _set_observer, _ship_slot!,
+    _spectrogram_push!, _spectrogram_snapshot, _step!, _stop_app_scope_listener!,
+    _tick!, _typecode, _typetag, _write_arg!, audio_in, audio_in_level, decode_message,
+    decode_packet, encode, fired_snapshot, hush!, live_scheduler, live_send,
+    on_scheduler_fire!, on_slot_release!, orbit_meters, osc_reply_handler!,
+    osc_reply_handler_remove!, pattern_get, pattern_keys, pattern_snapshot, play_now!,
+    reset_orbit_meters!, schedule_pattern!, scope_frame, scope_type, scope_type!,
+    send_osc, set_audio_in!, set_cps!, set_pattern!, set_scheduler_route!, start!,
+    step_to!, stop!, unset_pattern!
+import ..Ressac: _project_dir, SYNTH_SEEDS_PLUGIN
 include("synth_dsl.jl")          # SynthDSL: @synth, Sig, every ugen wrapper
 include("synth_library.jl")      # _SYNTH_LIBRARY entries (uses SynthDSL)
 include("synth_drone.jl")        # drones : registre + OSC start/set/stop
-include("mod_links.jl")          # adresses « son.argument », le pas, @link, les boutons MIDI (@cc, midi.toml)
-
-# ─── GA synth explorer — modules purs (génome + GA, aucun SC/UI) ───
 include("genome.jl")             # Genome DAG + UGenSpec catalog
 include("genome_validity.jl")    # validate + repair!
 include("genome_render.jl")      # render_synthdef + render_dsl
@@ -223,6 +307,92 @@ include("genome_moves.jl")       # good moves + directional guidance
 include("ga_engine.jl")          # Population + breeding-pool next_generation
 include("ga_targeting.jl")       # big-pool → top-k harvest (role-driven)
 include("ga_analysis.jl")        # genetic distance, clustering, gene distribution
+include("synth_audition.jl")     # GA explorer — audition harness (OSC)
+include("genome_edit.jl")        # retirer un nœud (court-circuit), greffer un modulateur
+include("sc_synthdef.jl")        # SynthDef SC écrit à la main → DSL (:todsl)
+end # module Synth
+# Ce que Synth définit lui-même, nommé un à un (FF-SOUS-MODULES).
+import .Synth:
+    ANALYSIS_CHANNELS, Arg, AuditionState, CONTROL_EDIT_ORDER, Candidate, ConstArg,
+    ControlRef, DESCRIPTORS, Drone, GA_STRATEGIES, GOOD_MOVES, GUIDANCE_DIRS,
+    GUIDANCE_ORDER, Genome, LitArg, N_ANALYSIS_CHANNELS, N_DESCRIPTORS, NodeRef,
+    Population, ROLES, ROLE_ORDER, Role, ScParseError, SlotSpec, SynthComponent,
+    SynthDSL, UGEN_CATALOG, UGenNode, UGenSpec, _ARCHETYPES, _CHAOS_UGENS,
+    _DEFAULT_ENERGY_TARGET, _DEFAULT_STIFFNESS, _DRONES, _DRONES_LOCK, _DRONE_CLOCK,
+    _DRONE_TRAIL, _DSL_ENV_FNS, _DSL_ENV_KWS, _DSL_SOURCES, _DSL_STAGES, _EFFECT_UGENS,
+    _GA_HELD_NAME, _GA_LEVEL_LOCK, _GA_SLOT_LEVEL, _GA_SLOT_MEASURED,
+    _GENOME_COMMENT_PREFIX, _GOOD_MOVE_FNS, _GROW_OPS, _NEUTRAL_OPS, _NOT_FOR_MUTATION,
+    _NRT_ALLOWED, _NRT_GAP, _NRT_SCRIPT_HEAD, _NRT_SCRIPT_TAIL, _NRT_SR, _NRT_TIMEOUT,
+    _NRT_WINDOW, _OSCILLATORS, _PARAM_OPS, _PRUNE_ANALYZE, _PRUNE_OPS,
+    _QD_NICHE_THRESHOLD, _RATE_SUFFIX, _RESONATOR_UGENS, _ROLE_BASELINE, _ROLE_COST,
+    _SATURATIONS, _SATURATION_UGENS, _SCLANG_BIN, _SC_BINOPS, _SC_LITERALS,
+    _SC_METHOD_UGENS, _SC_UNIPOLAR, _SLOT_DESC, _STOCHASTIC, _STRUCT_OPS,
+    _SYNTH_LIBRARY, _ScParser, _SynthLibEntry, _UGEN_COST, _UGEN_DESC, _WEIGHT_MAX,
+    _acoustic_cues, _apply_global_chaos!, _apply_structural_op!, _apply_synth_params!,
+    _arch_drone_grave, _arch_fm_bell, _arch_noise_perc, _arch_pluck, _arg_noderef_ids,
+    _audio_input_slot, _bo_taste, _break_cycles!, _build_audio_script,
+    _build_nrt_script, _bump_weight!, _bypass_input_slot, _chaos_next, _chaos_on,
+    _chaos_span, _chaos_step!, _coerce_audio, _collect_subtree, _const_slots,
+    _const_val, _consumed_as, _copy_genome, _count_phrase, _current_target,
+    _descr_dist, _descr_distance, _descr_store, _descriptors_from_window, _deser_arg,
+    _drone_flag, _drone_kv, _drone_mirror!, _drone_put!, _drone_slot_release!,
+    _drone_slots_release!, _drone_touch!, _dsl_arg, _dsl_audio_head, _dsl_body_lines,
+    _dsl_call_args, _dsl_chan, _dsl_entry, _dsl_eval_body, _dsl_input_slot,
+    _dsl_is_compound, _dsl_klang, _dsl_literal, _dsl_node_expr, _dsl_node_ref,
+    _dsl_refcounts, _dsl_split_pipes, _dsl_wrap_pipes, _eff, _emit_arg, _emit_node,
+    _emit_special, _envgen_frees, _envgen_plain, _essential_nodes, _explain_fmt,
+    _featdist, _fmt_const, _fmt_short, _format_params, _func_role, _genome_ugen_counts,
+    _handle_synth_level!, _has_cycle, _has_feedback, _has_multichannel, _input_slot,
+    _install_builtin_ugens!, _install_roles!, _is_audio_expr, _is_binop_node,
+    _is_classcall_node, _is_method_node, _is_raw_synthdef, _is_signalish,
+    _is_structural_node, _main_input, _main_path, _medoid, _merge_identical_nodes!,
+    _minmax_norm, _modulations, _mutate, _new_cid!, _new_node_from_spec!,
+    _nextgen_bayesian!, _nextgen_breeding!, _nextgen_champion!, _nextgen_explore!,
+    _nextgen_novelty!, _nextgen_quality_diversity!, _nextgen_tournament!,
+    _nextgen_weighted!, _node_is_audio, _nrt_slot_dt, _nudge_cutoff!, _pick_node,
+    _prune_unreachable!, _qd_niche_target!, _qd_update_archive!,
+    _reachable_from_output, _read_wav_f32, _record!, _ref_id, _remap_args,
+    _remove_a_shaper!, _reset_slot_levels!, _role_has_signal, _role_term, _run_sclang,
+    _safe_mean, _safe_signal_expr, _safety_chain, _sc_args!, _sc_array!, _sc_binary,
+    _sc_binop_at, _sc_block_body, _sc_call_block, _sc_call_node, _sc_class!, _sc_const,
+    _sc_eat!, _sc_expect!, _sc_expr!, _sc_fail, _sc_fill, _sc_ident!, _sc_ident_char,
+    _sc_inline_vars, _sc_is_block, _sc_is_unipolar, _sc_method, _sc_mixdown,
+    _sc_negate, _sc_number!, _sc_peek, _sc_postfix!, _sc_primary!, _sc_range,
+    _sc_rate_of, _sc_skip_ws!, _sc_split_statements, _sc_split_top, _sc_stray_block,
+    _sc_ugen_name, _sc_unary!, _sclang_available, _ser_arg, _side_branches,
+    _signal_slot_edges, _slot_const, _slot_index, _slot_levels, _sources, _spawn!,
+    _structural_cues, _subtree_ids, _synth_body, _target_from_phase, _topo_order,
+    _tournament_pick, _trim_defaults, _ugen_phrase, _unwrap_inner_safety!,
+    _unwrap_safety, _update_hall!, _voices_and_fm, _weighted_pick, _without_node,
+    _wrap_output!, add_node!, all_seeds, analyze_genomes, apply_good_move!,
+    apply_guidance!, archetype, archetype_names, as_dsl, audition_hold!,
+    audition_play!, audition_stop!, catalog_by_role, cluster_descriptors,
+    cluster_population, cluster_representatives, control, crossover, cycle_role,
+    decompose, default_controls, delete_node!, deserialize_genome, devalue!, dir_aigu!,
+    dir_brillant!, dir_clair!, dir_grave!, dir_sature!, dir_sombre!, diverge!,
+    drone_driven, drone_get, drone_list, drone_params, drone_running, drone_set!,
+    drone_start!, drone_stop!, drone_stop_all!, effective_role, enqueue_generation!,
+    explain_genome, explain_synth_file, favor!, gene_distribution, generate_pool,
+    genome_comment, genome_distance, genome_energy, genome_feature_vec,
+    genome_from_dsl, genome_from_sc, genome_from_text, genome_is_audible, graft_mod!,
+    harvest_topk!, init_population, lineage_chain, load_seeds, measure_impacts,
+    move_add_filter!, move_add_reverb!, move_add_saturation!, move_add_tremolo!,
+    move_detune_layer!, move_sub_octave!, mutate, next_generation!, node, node_cost,
+    op_add_feedback!, op_change_rate!, op_duplicate_subgraph!, op_graft_mod!,
+    op_insert_node!, op_perturb_const!, op_perturb_control!, op_remove_node!,
+    op_rewire!, op_swap_ugen!, parse_dsl_synth, parse_sc_expr, parse_synthdef, prune!,
+    prune_report_lines, rank_topk, refine_role, register_role!, register_ugen!,
+    render_analysis_synthdef, render_audio_synthdef, render_dsl, render_genome_audio,
+    render_synthdef, repair!, repair_audible!, replace_synth_block, role, role_fit,
+    save_seed, seed_dir, serialize_genome, static_prune!, static_prune_hints,
+    subgenome, synthdef_to_dsl, synthdef_to_dsl_reason, tag_example!, tune_generation!,
+    ugen_spec, validate
+# Ce que le DSL exporte (saw, rlpf, @synth, on_synth_compiled!…), comme
+# avant quand synth_library.jl faisait `using .SynthDSL` à la racine.
+using .SynthDSL
+include("mod_links.jl")          # adresses « son.argument », le pas, @link, les boutons MIDI (@cc, midi.toml)
+
+# ─── GA synth explorer — modules purs (génome + GA, aucun SC/UI) ───
 
 # ─── Extension registry — plugin-contributed docs + snippets ──────
 include("extension_registry.jl")
@@ -240,9 +410,7 @@ include("content_glossary.jl")  # glossaire : index des termes, soulignement, bu
 include("pane_doc.jl")
 include("pane_scope.jl")
 include("pane_tuning.jl")
-include("synth_audition.jl")     # GA explorer — audition harness (OSC)
 include("pane_synth_explorer.jl")# GA explorer — :explorer PaneImpl
-include("genome_edit.jl")        # retirer un nœud (court-circuit), greffer un modulateur
 include("pane_waveform.jl")      # :waveform — l'onde complète d'un son, zoomable
 include("workspace_commands.jl")
 include("workspace_resize.jl")   # proportions des panes : clavier (mode pane) et souris
@@ -269,7 +437,6 @@ include("pane_wiki.jl")          # pane wiki (docs/wiki à côté des patterns)
 include("pane_tutorial.jl")      # tutoriel pas à pas, qui suit ce que fait le joueur
 include("pane_notes.jl")         # visualiseur de notes (piano-roll défilant)
 include("genome_graph_view.jl")  # le graphe d'un synth en cellules de texte
-include("sc_synthdef.jl")        # SynthDef SC écrit à la main → DSL (:todsl)
 include("pane_synthdoc.jl")      # DOC du workspace synth : doc · explication · graphe
 
 # ─── RessacApp TUI — un fichier par responsabilité, tous prennent
