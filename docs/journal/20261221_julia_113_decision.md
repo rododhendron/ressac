@@ -54,8 +54,8 @@ Trois faits ont pesé :
 6. **Portée dynamique : `ScopedValue` ou `task_local_storage`.** Règle :
    - `ScopedValue` pour un paramètre dynamique du **chemin froid** qu'une
      tâche lancée dans la portée doit voir. Fait pour le mode des contrôles
-     (`both` / `sampled`, `_CONTROL_STRUCT`). À faire pour
-     `with_synth_output` (PR #8) une fois celle-ci fusionnée.
+     (`both` / `sampled`, `_CONTROL_STRUCT`) et pour la sortie des sons
+     compilés (`with_synth_output`, étape A4, `_SYNTH_OUTPUT`).
    - `task_local_storage` reste pour `with_session_context` (le
      scheduler l'entre à chaque slot de chaque tick : R5) et pour la pile
      `:ressac_open_slots` de `slot(n)` (un `Vector` muté : hérité, il

@@ -438,6 +438,16 @@ end
                 D.play_synth(:fr12, D.saw(:freq)); error("boum")
             end
             @test length(cap) == 1 && Ressac.synth_output().mode === :play
+            # Portée dynamique : une tâche lancée dans le bloc voit la sortie,
+            # une tâche lancée avant, ailleurs, garde la sortie par défaut.
+            empty!(mock.sent)
+            Ressac.with_synth_output(Ressac.SynthOutput(mode = :install, osc = mock)) do
+                wait(Threads.@spawn D.play_synth(:fr12, D.saw(:freq)))
+            end
+            @test [m.address for m in _fr_messages(mock)] == ["/dirt/evalSC", "/dirt/evalSC"]
+            t_ailleurs = Threads.@spawn (sleep(0.05); Ressac.synth_output().mode)
+            @test Ressac.with_synth_output(() -> fetch(t_ailleurs),
+                                           Ressac.SynthOutput(mode = :install)) === :play
         finally
             delete!(Ressac._SYNTH_REGISTRY, :fr12)
         end

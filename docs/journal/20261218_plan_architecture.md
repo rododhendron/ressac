@@ -233,10 +233,10 @@ depuis `synth_*.jl`), FF-GLOBAUX de 182 à 180.
   milieu d'un texte que l'appelant évalue ; il ne peut donc pas recevoir
   d'arguments de cet appelant. La sortie se passe soit en argument
   (`out = …`, pour un appel direct), soit par `with_synth_output(f, out)`,
-  un contexte propre à la tâche (`task_local_storage`, comme le
-  `SessionContext` de A2) qui se défait seul, même sur une erreur. Les
-  `ScopedValue` de Base le feraient aussi, et seraient vus des tâches
-  filles, mais ils arrivent avec Julia 1.11 et Ressac tient 1.10.
+  une portée dynamique qui se défait seule, même sur une erreur. D'abord
+  un `task_local_storage` (Ressac tenait Julia 1.10), c'est une
+  `ScopedValue`, vue des tâches filles, depuis le passage à Julia 1.13
+  (`20261221_julia_113_decision.md`).
 - Les trois `Ref` de `plugin_registry.jl` disparaissent, avec les
   sauvegardes et restaurations à la main des six appelants.
 - **L'inscription au registre** passe par un crochet :

@@ -25,8 +25,9 @@ commit history.
   the eight hits instead of all or none, and two `?` (`[bd?, hh?]`) no
   longer drop together. Each `?` draws with its own seed (its rank in the
   text), as `[a|b]` already did.
-- `both(f)` / `sampled(f)`: the mode is now a `ScopedValue`, so a task
-  started inside `f` sees it too (it used to fall back to the default).
+- `both(f)` / `sampled(f)` and `with_synth_output(f, out)`: the context is
+  now a `ScopedValue`, so a task started inside `f` sees it too (it used to
+  fall back to the default).
 - The reservoir plugin warms up on another thread with Julia's default
   threads too (`-t1,1` since 1.12); it used to skip the warm-up unless
   started with several threads.

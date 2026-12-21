@@ -256,7 +256,7 @@ boîte blanche (`Ressac._x`) restent permis pour un algorithme, mais leur
 nombre ne grandit plus : ce sont eux qui cassent à chaque refonte.
 
 *Mesure :* **FF-TESTS-PRIVÉS** (noms privés atteints par `Ressac._x` ou
-`using Ressac: _x`, dans tout `test/`). *État :* 468 noms, gelés un à un.
+`using Ressac: _x`, dans tout `test/`). *État :* 465 noms, gelés un à un.
 
 ### R12 — La doc dit vrai
 
@@ -323,7 +323,7 @@ qui note la variance d'un job à l'autre).
 | FF-APP | R7 | nombre de champs de `RessacApp` | `fieldcount` | statique | CI | **en place**, 142 |
 | FF-PLUGIN-NOMMÉ | R9 | `Main.X` et noms de dossiers de plugins dans `src/` | parse | statique | CI | **en place**, 13 gelés |
 | FF-MAIN | R10 | `Core.eval(Main, …)`, `include(Main, …)`, `@eval Main`, par fichier | parse | statique | CI | **en place**, 9 fichiers gelés |
-| FF-TESTS-PRIVÉS | R11 | noms privés de Ressac atteints par `test/` | regex | statique | CI | **en place**, 468 gelés |
+| FF-TESTS-PRIVÉS | R11 | noms privés de Ressac atteints par `test/` | regex | statique | CI | **en place**, 465 gelés |
 | FF-DOUBLONS | R1 | noms définis dans deux couches (ils échappent à FF-COUCHES) | parse | statique | CI | **en place**, 5 gelés |
 | FF-CARTE | R12 | la carte du wiki nomme tout `src/`, rien de fantôme | regex | statique | CI | **en place** |
 | FF-RELOAD | R9 | charger un plugin deux fois, ou `restart_live!` = même état ; `using Ressac` part de registres vides | test de comportement | dynamique | CI | **en place** (`test_frontieres.jl`) |
