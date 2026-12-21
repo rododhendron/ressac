@@ -14,11 +14,12 @@ percycle(p, n) = [vals(p, c // 1, (c + 1) // 1) for c in 0:(n - 1)]
     sugar(args...) = Ressac._tidal_sugar(Any[args...])
     # n "1 2 3" |> fast 2 |> gain 0.8  →  (n, "1 2 3" |> fast, 2 |> gain, 0.8)
     ex = sugar(:n, :("1 2 3" |> fast), :(2 |> gain), 0.8)
-    @test string(ex) == "(Ressac._lift_head(n(\"1 2 3\")) |> fast(2)) |> gain(0.8)"
-    @test string(sugar(:every, 4, :rev, "bd hh")) == "Ressac._lift_head((every(4, rev))(\"bd hh\"))"
-    @test string(sugar(:("bd hh" |> every), 4, :rev)) == "Ressac._lift_head(\"bd hh\") |> every(4, rev)"
+    @test string(ex) == "(Ressac.Live._lift_head(n(\"1 2 3\")) |> fast(2)) |> gain(0.8)"
+    @test string(sugar(:every, 4, :rev, "bd hh")) == "Ressac.Live._lift_head((every(4, rev))(\"bd hh\"))"
+    @test string(sugar(:("bd hh" |> every), 4, :rev)) == "Ressac.Live._lift_head(\"bd hh\") |> every(4, rev)"
+    # (les noms sont ceux de Ressac.Live, où vit le sucre depuis A10)
     # une expression classique reste inchangée (à part _lift_head, identité)
-    @test string(sugar(:(:bd |> n("0 1")))) == "Ressac._lift_head(:bd) |> n(\"0 1\")"
+    @test string(sugar(:(:bd |> n("0 1")))) == "Ressac.Live._lift_head(:bd) |> n(\"0 1\")"
 
     pat = eval(sugar(:n, :("0 2" |> s), "bd"))
     @test nv(pat) == [0, 2] && sv(pat) == [:bd, :bd]
@@ -40,7 +41,7 @@ percycle(p, n) = [vals(p, c // 1, (c + 1) // 1) for c in 0:(n - 1)]
     @test occursin("_route_to_slot!", string(mex))
     @test occursin("_lift_head", string(mex))
     @test occursin("fast(2)", string(mex))
-    @test string(@macroexpand @d1) == "Ressac._route_to_slot!(:d1)"
+    @test string(@macroexpand @d1) == "Ressac.Live._route_to_slot!(:d1)"
     @test_throws ArgumentError Ressac._tidal_sugar(Any[:(a |> b), :|>])
 end
 

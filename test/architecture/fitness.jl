@@ -508,8 +508,10 @@ end
 """
     private_names_in_tests() -> Set{String}
 
-Les noms privés (`_x`) de Ressac que la suite atteint, par `Ressac._x` ou
-par `using/import Ressac: _x`. Tous les `.jl` de test/, sous-dossiers
+Les noms privés (`_x`) de Ressac que la suite atteint, par `Ressac._x`
+(ou `Ressac.Live._x`, à travers un sous-module de couche ou `SynthDSL` ;
+les internes d'un plugin, `Ressac.Session.Plugin._x`, n'en sont pas) ou par
+`using/import Ressac: _x`. Tous les `.jl` de test/, sous-dossiers
 compris, sauf test/architecture. Lecture textuelle (pas de parse) : un nom
 cité dans un commentaire compte aussi, ce qui ne fait que durcir le cliquet.
 """
@@ -520,7 +522,7 @@ function private_names_in_tests()
         for f in files
             endswith(f, ".jl") || continue
             text = read(joinpath(dir, f), String)
-            for m in eachmatch(r"Ressac\.(_[A-Za-z0-9_!]+)", text)
+            for m in eachmatch(r"Ressac\.(?:(?:Patterns|Transport|Synth|SynthDSL|Plugins|Live)\.)*(_[A-Za-z0-9_!]+)", text)
                 push!(out, m.captures[1])
             end
             for m in eachmatch(r"(?:using|import)\s+(?:\.\.?)?Ressac\s*:\s*([^\n]+)", text)

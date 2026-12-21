@@ -102,7 +102,7 @@ src/
                              registres ; branché sur le scheduler au chargement
   extension_registry.jl      sections [docs] [snippets] [wiki] [scales]
 
-  ── live : la session de jeu ──
+  ── live : la session de jeu, module Ressac.Live ──
   live_boot.jl               start_live!, stop_live!, restart_live!, écrit _LIVE_SCHEDULER,
                              d!, hush_all!, cps! (par _check_live)
   live_api.jl                @d1..@d64, _route_to_slot! (par _check_live)

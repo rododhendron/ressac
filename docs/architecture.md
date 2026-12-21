@@ -61,8 +61,10 @@ le haut devient une erreur de chargement au lieu d'une ligne de baseline.
 *Noms.* `Core` et `IO` sont déjà pris par Julia (`Core.eval`, le type
 `IO`) : dans Ressac, un sous-module de ce nom les masquerait. La couche
 core est donc `Ressac.Patterns`, la couche io `Ressac.Transport` ; la
-couche synth est `Ressac.Synth`, la couche plugin `Ressac.Plugins`
-(faits, A10 lots 2 à 5).
+couche synth est `Ressac.Synth`, la couche plugin `Ressac.Plugins`, la
+couche live `Ressac.Live` (faits, A10 lots 2 à 6). La couche ui reste
+dans la racine : aucune couche n'est au-dessus d'elle, un module de plus
+n'y attraperait aucune flèche (la décision le permet, point 4).
 
 ## 3. Les règles
 

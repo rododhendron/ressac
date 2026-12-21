@@ -38,7 +38,7 @@ coupées.
 | A7 | `tick!` puis `view` | FF-VUE écrite et verte | fait (2026-12-21), voir le bilan plus bas |
 | A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | fait (2026-12-21), voir le bilan plus bas |
 | A9 | Le joueur dans un bac à sable | FF-MAIN vide | fait (2026-12-21), voir le bilan plus bas |
-| A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | en cours : FF-COUCHES vide, `Ressac.Patterns` (core), `Ressac.Transport` (io), `Ressac.Synth` et `Ressac.Plugins` faits (2026-12-21), voir le bilan plus bas |
+| A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | en cours : FF-COUCHES vide, `Ressac.Patterns` (core), `Ressac.Transport` (io), `Ressac.Synth`, `Ressac.Plugins` et `Ressac.Live` faits, ui laissée dans la racine (2026-12-21), voir le bilan plus bas |
 | A11 | Fitness functions dynamiques | FF-ALLOC en CI, FF-GIGUE et FF-RENDU en nightly | moyenne |
 
 A2, A3 et A4 sont indépendantes entre elles une fois A1 faite. A5 et A6
@@ -579,8 +579,23 @@ Ressac importe les 113 noms que `Plugins` définit. Le module du joueur
 devient `Ressac.Plugins.Session`, toujours joignable en `Ressac.Session`
 (importé) ; il fait `using ...Ressac` et `using ...Ressac.SynthDSL`.
 
-**Reste d'A10.** Les couches live et ui, de bas en haut, puis
-Aqua.jl et ExplicitImports.jl. *Analyse :* la liste d'import
+**Lot 6 : la couche live dans `Ressac.Live`.** `live_boot.jl` et
+`live_api.jl` (inclus avant la couche synth) et `mod_links.jl` (inclus
+après les plugins) sont regroupés dans `module Live`, après `Plugins`.
+`Live` importe les quatre couches du dessous, `SynthDSL`, `TOML` (pour
+`midi.toml`) et les chemins ; Ressac importe ses 129 noms, dont les
+macros `@d1`…`@d64`.
+
+**Écart : pas de `Ressac.UI`.** Le plan visait un module par couche,
+ui compris. *Analyse :* un sous-module sert à transformer une flèche
+vers le haut en erreur de chargement ; rien n'est au-dessus de l'ui, un
+module `UI` n'en attraperait aucune. Il coûterait une liste d'import de
+plus (96 fichiers inclus après `Live`) pour séparer l'ui de la racine de
+composition, qui n'a plus que `paths.jl`, les exports et la charge de
+précompilation. La décision des couches laisse ce choix (point 4,
+« ou reste dans la racine »). À reprendre si la racine grossit.
+
+**Reste d'A10.** Aqua.jl et ExplicitImports.jl. *Analyse :* la liste d'import
 « tous les noms » garde l'ancien espace plat ; ExplicitImports demandera
 plus tard de ne garder que ce que Ressac utilise vraiment.
 
