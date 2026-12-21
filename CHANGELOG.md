@@ -25,6 +25,22 @@ commit history.
   the eight hits instead of all or none, and two `?` (`[bd?, hh?]`) no
   longer drop together. Each `?` draws with its own seed (its rank in the
   text), as `[a|b]` already did.
+- `both(f)` / `sampled(f)`: the mode is now a `ScopedValue`, so a task
+  started inside `f` sees it too (it used to fall back to the default).
+- The reservoir plugin warms up on another thread with Julia's default
+  threads too (`-t1,1` since 1.12); it used to skip the warm-up unless
+  started with several threads.
+- The `chaos` and `reservoir` aliases are constants again (Julia ≥ 1.12
+  lets a reload redefine them).
+
+### Removed
+- Julia 1.10 support and its workarounds: the CI job, the `@compte` macro in
+  the property tests.
+
+### Decided
+- `docs/journal/20261221_julia_113_decision.md`: the 1.13 floor, the
+  stable hash, when to use `ScopedValue` rather than `task_local_storage`,
+  FF-JET on the `min` job.
 
 ## [Unreleased] — audit of 2026-11-16
 

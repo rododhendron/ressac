@@ -127,9 +127,9 @@ s'écrivent avec des types immuables (tuples, `NamedTuple`), pas avec des
 partout ; un objet passé en argument dit qui y a accès.
 
 *Mesure :* **FF-GLOBAUX** (conteneurs mutables `Ref`/`Dict`/`Set`/`T[]`/
-`IOBuffer`/`Condition`…, y compris construits dans un `let`, instances
-d'une `mutable struct` de `src/`, et globaux non constants ; les verrous ne
-comptent pas). Limites au § 4.3.
+`IOBuffer`/`Condition`/`Memory`/`Lockable`/`OncePerProcess`…, y compris
+construits dans un `let`, instances d'une `mutable struct` de `src/`, et
+globaux non constants ; les verrous ne comptent pas). Limites au § 4.3.
 
 *État :* 180 entrées gelées (`mutable_globals`), dont une partie sont des
 tables constantes en pratique. Décision :
@@ -145,6 +145,18 @@ tables constantes en pratique. Décision :
 - Une donnée lue par deux fils est soit immuable (on remplace la `Ref`
   entière par une valeur neuve), soit atomique, soit sous un verrou
   nommé, propriété de l'objet qui la porte.
+- Les fils, depuis Julia 1.12 (`-t1,1` par défaut,
+  [NEWS 1.12](https://github.com/JuliaLang/julia/blob/v1.12.0/NEWS.md)) :
+  la tâche UI tourne sur le thread interactif ; le scheduler et
+  `_background!` partagent le pool par défaut. `-t 1` remet tout sur un
+  seul thread. Un travail de fond qui calcule longtemps peut donc retarder
+  le tick : à mesurer avec FF-GIGUE (A11) avant de donner au scheduler un
+  pool à lui.
+- Un paramètre dynamique (posé pour la durée d'un appel) est une
+  `ScopedValue` sur le chemin froid, quand les tâches lancées dedans
+  doivent le voir ; il reste dans `task_local_storage` sur le tick (entrer
+  dans une portée `ScopedValue` alloue, R5) ou quand il est mutable.
+  Décision : [`20261221_julia_113_decision.md`](journal/20261221_julia_113_decision.md).
 
 *Mesure :* **FF-TÂCHES** (sites `@async` / `@spawn` / `@threads` sous
 toutes leurs formes, `Task(f)`, `Timer(f, délai)`). *État :* 5 fichiers
@@ -244,7 +256,7 @@ boîte blanche (`Ressac._x`) restent permis pour un algorithme, mais leur
 nombre ne grandit plus : ce sont eux qui cassent à chaque refonte.
 
 *Mesure :* **FF-TESTS-PRIVÉS** (noms privés atteints par `Ressac._x` ou
-`using Ressac: _x`, dans tout `test/`). *État :* 476 noms, gelés un à un.
+`using Ressac: _x`, dans tout `test/`). *État :* 468 noms, gelés un à un.
 
 ### R12 — La doc dit vrai
 
@@ -311,7 +323,7 @@ qui note la variance d'un job à l'autre).
 | FF-APP | R7 | nombre de champs de `RessacApp` | `fieldcount` | statique | CI | **en place**, 142 |
 | FF-PLUGIN-NOMMÉ | R9 | `Main.X` et noms de dossiers de plugins dans `src/` | parse | statique | CI | **en place**, 13 gelés |
 | FF-MAIN | R10 | `Core.eval(Main, …)`, `include(Main, …)`, `@eval Main`, par fichier | parse | statique | CI | **en place**, 9 fichiers gelés |
-| FF-TESTS-PRIVÉS | R11 | noms privés de Ressac atteints par `test/` | regex | statique | CI | **en place**, 476 gelés |
+| FF-TESTS-PRIVÉS | R11 | noms privés de Ressac atteints par `test/` | regex | statique | CI | **en place**, 468 gelés |
 | FF-DOUBLONS | R1 | noms définis dans deux couches (ils échappent à FF-COUCHES) | parse | statique | CI | **en place**, 5 gelés |
 | FF-CARTE | R12 | la carte du wiki nomme tout `src/`, rien de fantôme | regex | statique | CI | **en place** |
 | FF-RELOAD | R9 | charger un plugin deux fois, ou `restart_live!` = même état ; `using Ressac` part de registres vides | test de comportement | dynamique | CI | **en place** (`test_frontieres.jl`) |
@@ -321,8 +333,8 @@ qui note la variance d'un job à l'autre).
 | FF-GIGUE | R5, § 1 | retard des ticks sur l'échéance (p99, max, part en retard) | harnais sans terminal, 10⁵ ticks | dynamique | nightly | à écrire (plan A11) |
 | FF-RENDU | R8 | temps d'une frame 120×40 | BenchmarkTools, AirspeedVelocity | dynamique | PR informatif, nightly bloquant | à écrire (plan A11) |
 | FF-AQUA | hygiène | ambiguïtés, piraterie, dépendances obsolètes, compat, tâches persistantes | [Aqua.jl](https://juliatesting.github.io/Aqua.jl/dev) `test_all` | statique | CI | à brancher (plan A10) |
-| FF-IMPORTS | R1 | imports explicites et accès qualifiés publics entre sous-modules | [ExplicitImports.jl](https://juliatesting.github.io/ExplicitImports.jl/stable/api) | statique | CI (Julia ≥ 1.11 pour `*_are_public`) | après les sous-modules (A10) |
-| FF-JET | R5 | dispatch dynamique sur le chemin chaud | [JET.jl](https://aviatesk.github.io/JET.jl/dev) `@test_opt` | statique | CI, job Julia `1` seulement | à brancher (A11) |
+| FF-IMPORTS | R1 | imports explicites et accès qualifiés publics entre sous-modules | [ExplicitImports.jl](https://juliatesting.github.io/ExplicitImports.jl/stable/api) | statique | CI | après les sous-modules (A10) |
+| FF-JET | R5 | dispatch dynamique sur le chemin chaud | [JET.jl](https://aviatesk.github.io/JET.jl/dev) `@test_opt` | statique | CI, job `min` (JET exigé) | à brancher (A11) |
 
 *Analyse :* pourquoi des tests maison plutôt qu'un outil. Julia n'a pas
 d'équivalent d'ArchUnit ou d'import-linter (pas trouvé dans la recherche
@@ -350,16 +362,17 @@ pour les flèches entre modules.
   `DEFAULT_SCHEDULER_HOOKS` lui échappaient.
 - **FF-TÂCHES** et **FF-MAIN** comptent par fichier : un site déplacé d'une
   fonction à l'autre du même fichier ne se voit pas.
-- **FF-MAIN** ne voit pas l'évaluation dans `SynthDSL` : 8 sites
-  `Core.eval(SynthDSL, …)` / `include_string(SynthDSL, …)` y posent le
-  code `@synth` du joueur, ce qui va aussi contre R10. Ils sont listés par
+- **FF-MAIN** ne voit pas l'évaluation dans `SynthDSL` : 9 sites
+  (`Core.eval(SynthDSL, …)`, `include_string(SynthDSL, …)`, et un
+  `invokelatest(Core.eval, SynthDSL, …)` dans `synth_explainer.jl`) y
+  posent le code `@synth` du joueur, ce qui va aussi contre R10. Ils sont listés par
   le plan (étape A9), pas encore mesurés.
 - **FF-TESTS-PRIVÉS** lit le texte : un nom cité en commentaire compte.
-- JET n'a pas d'effet sous Julia 1.10 (avec la série 0.13, qui couvre
-  Julia 1.12 à 1.14,
-  [JET docs](https://aviatesk.github.io/JET.jl/dev)) : à ne brancher que
-  sur le job `1`, en vérifiant `JET.JET_AVAILABLE` pour éviter un faux
-  vert.
+- JET 0.13 couvre Julia 1.12 à 1.14 et charge des coquilles vides
+  au-delà ([README de JET](https://github.com/aviatesk/JET.jl), « Julia
+  compatibility and versioning ») : FF-JET tourne sur le job `min` en
+  exigeant `JET.JET_AVAILABLE` (pas de faux vert), et le job `1` la saute
+  quand JET n'est pas disponible.
 
 ## 5. Les décisions en vigueur
 
@@ -375,6 +388,7 @@ reçoit une ligne de statut qui renvoie à celle qui la remplace.
 | [`20261218_mode_unique_decision.md`](journal/20261218_mode_unique_decision.md) | R6 | en vigueur |
 | [`20261218_plugins_bac_a_sable_decision.md`](journal/20261218_plugins_bac_a_sable_decision.md) | R9, R10 | en vigueur |
 | [`20261218_fitness_functions_decision.md`](journal/20261218_fitness_functions_decision.md) | § 4, R11, R12 | en vigueur |
+| [`20261221_julia_113_decision.md`](journal/20261221_julia_113_decision.md) | R3, R4, R5, § 4 | en vigueur |
 
 Les designs plus anciens qui portent encore des décisions en vigueur :
 
