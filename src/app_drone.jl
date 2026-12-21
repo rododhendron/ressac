@@ -72,7 +72,7 @@ function _drone_launch!(m::RessacApp, tab::Sound)
     drone_start!(id, sc_name, SynthDSL.drone_def_name(sc_name), dsrc, names, defaults;
                  values = values, origin = :editor)
     links_apply_to!(id)               # un lien déjà bougé lui donne sa valeur
-    m.inline = true                   # ses réglettes s'ouvrent sous le bloc
+    m.show.inline = true                   # ses réglettes s'ouvrent sous le bloc
     if prev === nothing
         _push_app_log!(m, "[INFO] drone $(id) ▶ — gm module ses réglettes (h/l, [ ] le pas, b un bouton) · T réévalue · D relâche")
     else

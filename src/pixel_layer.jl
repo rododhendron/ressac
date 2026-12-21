@@ -36,7 +36,7 @@ const _PIXEL_Z = -1_073_741_825
 
 "La grille se dessine-t-elle en pixels ?"
 function _pixels_on(m::RessacApp)
-    (m.pixels && ressac_config().pixels) || return false
+    (m.show.pixels && ressac_config().pixels) || return false
     f = _PIXELS_FORCE[]
     return f === nothing ? TK.graphics_protocol() == TK.gfx_kitty : f
 end
@@ -50,7 +50,7 @@ Les notes du cycle, mémorisées par (cycle, pattern).
 """
 function _pixel_notes(m::RessacApp, slot::Symbol, pat, cyc::Int)
     key = (cyc, objectid(pat))
-    c = get(m.pixel_cache, slot, nothing)
+    c = get(m.screen.pixel_cache, slot, nothing)
     (c !== nothing && c[1] == key) && return c[2]
     notes = PixelNote[]
     try
@@ -61,14 +61,14 @@ function _pixel_notes(m::RessacApp, slot::Symbol, pat, cyc::Int)
         end
     catch
     end
-    m.pixel_cache[slot] = (key, notes)
+    m.screen.pixel_cache[slot] = (key, notes)
     return notes
 end
 
 # Le visuel qu'un slot demande dans son texte (ce qui joue), ou rien.
 const _VIEW_RX = r"\b(pianoroll|punchcard|pitchwheel|spiral|scope)\s*\("
 function _slot_view(m::RessacApp, slot::Symbol)
-    src = get(m.slot_evaluated, slot, nothing)
+    src = get(m.slots.evaluated, slot, nothing)
     src === nothing && return nothing
     mt = match(_VIEW_RX, src)
     return mt === nothing ? nothing : Symbol(mt.captures[1])
@@ -401,7 +401,7 @@ end
 Après le rendu des cellules : pose l'image de la scène sous le texte.
 """
 function _pixel_layer!(m::RessacApp, f::TK.Frame)
-    sc = m.pixel_scene
+    sc = m.screen.pixel_scene
     sc === nothing && return
     cell = TK.CELL_PX[]
     cw0 = max(cell.w, 2); ch0 = max(cell.h, 4)

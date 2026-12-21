@@ -290,10 +290,10 @@ end
         ed.cursor_row = 2
         Ressac._PIXELS_FORCE[] = false
         draw()
-        @test app.pixel_scene === nothing && isempty(Ressac._PIXEL_HOLES)    # sans protocole graphique : les caractères
+        @test app.screen.pixel_scene === nothing && isempty(Ressac._PIXEL_HOLES)    # sans protocole graphique : les caractères
         Ressac._PIXELS_FORCE[] = true
         scr = draw()
-        sc = app.pixel_scene
+        sc = app.screen.pixel_scene
         @test sc !== nothing && length(sc.lanes) == 2 && 0 <= sc.phase < 1
         @test Ressac._PIXEL_HOLES[1] == Tachikoma.Rect(sc.x, sc.y, sc.w, sc.h)
         l2 = sc.lanes[2]
@@ -323,7 +323,7 @@ end
         before = Ressac.pattern_get(sched, :d2)(0 // 1, 1 // 1)
         Tachikoma.set_text!(ed, "@d1 p\"bd sn\"\n@d2 n(\"0 7\") |> s(\"superpiano\") |> pitchwheel()")
         _tf_key(app, 'E'); ed.cursor_row = 1; draw()
-        sc = app.pixel_scene
+        sc = app.screen.pixel_scene
         @test isempty(sc.panels)                                   # plus de rouleau du curseur : d1 n'a pas de hauteurs
         @test [(pn.kind, pn.slot) for (pn, _) in sc.inline] == [(:pitchwheel, :d2)]
         r = sc.inline[1][2]
@@ -348,7 +348,7 @@ end
         _tf_key(app, :escape)
         # :pixels coupe
         _tf_ex(app, "pixels"); draw()
-        @test app.pixel_scene === nothing
+        @test app.screen.pixel_scene === nothing
     finally
         Ressac._PIXELS_FORCE[] = old
         empty!(Ressac._PIXEL_HOLES)

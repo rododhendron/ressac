@@ -24,7 +24,7 @@ _es_sounds(app, slot) = Ressac._sounds_of(Ressac.pattern_get(app.scheduler, slot
             _key!(app, 'E')
             original = Ressac.pattern_get(app.scheduler, :d2)
             _type!(app, "gx")
-            @test app.volet === :explorer && app.explore_slot[1] === :d2
+            @test app.volet.which === :explorer && app.explore.slot[1] === :d2
             Tachikoma.view(app, frame)
             p = Ressac._find_pane(app, Ressac.SynthExplorerPane)
             @test _es_sounds(app, :d2) == [String(p.audition.slot_names[p.focus])]
@@ -41,7 +41,7 @@ _es_sounds(app, slot) = Ressac._sounds_of(Ressac.pattern_get(app.scheduler, slot
             # Sortir sans adopter rend le son d'origine.
             _exec_ex_command!(app, "back")
             Tachikoma.view(app, frame)
-            @test app.explore_slot === nothing
+            @test app.explore.slot === nothing
             @test Ressac.pattern_get(app.scheduler, :d2) === original
         end
     end
@@ -53,7 +53,7 @@ _es_sounds(app, slot) = Ressac._sounds_of(Ressac.pattern_get(app.scheduler, slot
             _type!(app, "gx")
             Tachikoma.view(app, frame)
             _key!(app, :enter)
-            @test app.volet === :fiche && app.explore_slot === nothing
+            @test app.volet.which === :fiche && app.explore.slot === nothing
             text = _buffer_text(app)
             @test occursin("@d2 :trouve |> n(\"0 3 7\")", text) && occursin("@d1 p\"bd bd\"", text)
             path = joinpath(pwd(), "plugins", "user-synths", "trouve.jl")
@@ -72,11 +72,11 @@ _es_sounds(app, slot) = Ressac._sounds_of(Ressac.pattern_get(app.scheduler, slot
         _with_live_app() do app, frame
             _set_buffer!(app, "@d1 p\"bd bd\"")
             _type!(app, "gx")                                                     # rien n'a été évalué
-            @test app.volet === :explorer && app.explore_slot === nothing
+            @test app.volet.which === :explorer && app.explore.slot === nothing
             Tachikoma.view(app, frame)
             @test Ressac.pattern_get(app.scheduler, :d1) === nothing
             _key!(app, :enter)                                                    # Entrée n'adopte rien
-            @test app.volet === :explorer
+            @test app.volet.which === :explorer
         end
     end
 end

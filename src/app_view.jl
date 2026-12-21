@@ -144,13 +144,13 @@ workspace area. Behavior-preserving extraction — no visible change.
 function _render_global_log_tail!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     if area.height == 1 && !_completion_picker_active(m)
         # Une seule ligne : la dernière chose dite, sans cadre.
-        m._last_log_rect = area
+        m.screen.log_rect = area
         _render_logs(m, area, buf)
         return
     end
     if _completion_picker_active(m)
         title       = "COMPLÉTIONS"
-        title_right = "$(m.completion_idx)/$(length(m.completion_candidates)) · Tab suivant · autre touche annule"
+        title_right = "$(m.completion.idx)/$(length(m.completion.candidates)) · Tab suivant · autre touche annule"
     else
         title       = "JOURNAL"
         title_right = "$(length(m.logs))" * (m.log_view.following ? "" : " · ↑")
@@ -158,7 +158,7 @@ function _render_global_log_tail!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     _render_pane_block!(m, area, buf;
         title = title, title_right = title_right, focused = false)
     log_inner = _inner_rect(area)
-    m._last_log_rect = log_inner
+    m.screen.log_rect = log_inner
     if _completion_picker_active(m)
         _render_completion_picker!(m, log_inner, buf)
     else
@@ -294,10 +294,10 @@ function TK.view(m::RessacApp, f::TK.Frame)
     # Dernier filet, comme pour les touches : Tachikoma relance toute
     # exception sortie de `view`, ce qui ferme la session en plein jeu.
     try
-        m.pixel_scene = nothing
+        m.screen.pixel_scene = nothing
         empty!(_PIXEL_HOLES)
         _ROW_GAPS[] = (nothing, Dict{Int,Int}())
-        empty!(m.modul_hits)
+        empty!(m.screen.modul_hits)
         _view!(m, f)
         _pixel_layer!(m, f)           # la grille en pixels, sous le texte
     catch err
@@ -334,7 +334,7 @@ function _view!(m::RessacApp, f::TK.Frame)
     end
     # Un onglet de la réserve se souvient d'être le dernier ouvert ; un motif
     # en écoute s'arrête dès qu'on quitte les motifs.
-    _reserve_index(modal_kind(m)) === nothing || (m.reserve_tab = modal_kind(m))
+    _reserve_index(modal_kind(m)) === nothing || (m.reserve.tab = modal_kind(m))
     modal_kind(m) === :patterns || _patterns_preview_stop!(m)
     _redefine_tick!(m)                # un son dont on a tiré un nombre
     _drone_orphans_tick!(m)           # un drone dont le bloc @synth n'est plus dans le texte
@@ -362,7 +362,7 @@ function _view!(m::RessacApp, f::TK.Frame)
     # without re-deriving chrome heights.
     if ws_height > 0
         ws_nt = (x = area.x, y = ws_y, w = area.width, h = ws_height)
-        m._last_ws_area = ws_nt
+        m.screen.ws_area = ws_nt
         _volet_follow_width!(m)       # le son gagne sa colonne sur un grand écran
         _fiche_fit_width!(m)          # la fiche : une colonne de lecture, pas un tiers
         ws = current_workspace(m.workspaces)
@@ -375,7 +375,7 @@ function _view!(m::RessacApp, f::TK.Frame)
             m.floats_hidden || _render_floats!(ws.floats, buf, m)
         end
     else
-        m._last_ws_area = nothing
+        m.screen.ws_area = nothing
     end
 
     # Overlays — only painted when the patterns editor is visible in
@@ -482,8 +482,8 @@ function _render_status_bar(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     band = p.s1
     on(c; bold = false) = TK.Style(fg = c, bg = band, bold = bold)
     TK.set_string!(buf, area.x, area.y, repeat(' ', area.width), TK.Style(bg = band))
-    empty!(m._status_hits)
-    m._status_y = area.y
+    empty!(m.screen.status_hits)
+    m.screen.status_y = area.y
 
     # ── À droite : ce qui joue ───────────────────────────────────────
     right = Tuple{String,TK.Style}[]
@@ -494,8 +494,8 @@ function _render_status_bar(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
             (add!(" " * _MODE_LABELS_FR[mode] * " ", _chip(_ui_rgb(_mode_color(m)))); add!("   ", on(p.tx)))
     end
     m.zoom_leaf != 0 && (add!("ZOOM", on(p.o; bold = true)); add!("   ", on(p.tx)))
-    if m.recording
-        secs = floor(Int, time() - m.recording_start_ts)
+    if m.recording.on
+        secs = floor(Int, time() - m.recording.start_ts)
         mins, s = divrem(secs, 60)
         add!(" REC $(lpad(mins, 2, '0')):$(lpad(s, 2, '0')) ", _chip(p.r)); add!("   ", on(p.tx))
     end
@@ -512,8 +512,8 @@ function _render_status_bar(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
         n = length(m.tap.events)
         add!(" $label ", _chip(p.y)); add!(" $(n) hit$(n == 1 ? "" : "s")   ", on(p.y))
     end
-    if m.test_note !== nothing && _current_sound(m) !== nothing
-        add!("♪ T=$(_note_name(m.test_note))   ", on(p.o; bold = true))
+    if m.audition.note !== nothing && _current_sound(m) !== nothing
+        add!("♪ T=$(_note_name(m.audition.note))   ", on(p.o; bold = true))
     end
     if m.mode isa PianoMode
         label = m.piano.rec ? "PIANO REC" : "PIANO"
@@ -553,7 +553,7 @@ function _render_status_bar(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     end
     # La pastille RESSAC ouvre l'aide.
     put!(" RESSAC ", _chip(p.o))
-    push!(m._status_hits, (area.x, area.x + 7, () -> _open_help!(m)))
+    push!(m.screen.status_hits, (area.x, area.x + 7, () -> _open_help!(m)))
     put!(" ", on(p.tx))
     fb = _focused_buffer(m)
     tab(label, active; mark = "") = begin
@@ -691,8 +691,8 @@ function _render_footer(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     band = p.s1
     on(c; bold = false) = TK.Style(fg = c, bg = band, bold = bold)
     TK.set_string!(buf, area.x, area.y, repeat(' ', area.width), TK.Style(bg = band))
-    empty!(m._keybar_hits)
-    m._keybar_y = area.y
+    empty!(m.screen.keybar_hits)
+    m.screen.keybar_y = area.y
     # À gauche : le mode (pastille de sa couleur), puis où l'on est.
     x = area.x
     ms = modul_state(m)                 # `nothing` sous une modale : elle est le mode
@@ -730,7 +730,7 @@ function _render_footer(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     if right > left_end + 4
         TK.set_string!(buf, right, area.y, "?", on(p.tx; bold = true))
         TK.set_string!(buf, right + 1, area.y, " aide ", on(p.d))
-        push!(m._keybar_hits, (right, right + textwidth(pin) - 1, () -> _open_help!(m)))
+        push!(m.screen.keybar_hits, (right, right + textwidth(pin) - 1, () -> _open_help!(m)))
     else
         right = area.x + area.width
     end
@@ -740,7 +740,7 @@ function _render_footer(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
         if right > left_end
             TK.set_string!(buf, right, area.y, ":", on(p.tx; bold = true))
             TK.set_string!(buf, right + 1, area.y, " commande", on(p.d))
-            push!(m._keybar_hits, (right, right + textwidth(cmd), () -> enter!(m.command_line, :command)))
+            push!(m.screen.keybar_hits, (right, right + textwidth(cmd), () -> enter!(m.command_line, :command)))
         end
     end
     # Les touches se posent de droite à gauche, dans l'ordre du registre.
@@ -760,7 +760,7 @@ function _render_footer(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
         w = textwidth(e.key) + (isempty(e.label) ? 0 : 1 + textwidth(e.label))
         let e = e, x0 = x, x1 = x + w - 1
             e.binding === nothing ||
-                push!(m._keybar_hits, (x0, x1, () -> click_binding!(e.binding, e.target)))
+                push!(m.screen.keybar_hits, (x0, x1, () -> click_binding!(e.binding, e.target)))
         end
         TK.set_string!(buf, x, area.y, e.key, on(p.tx; bold = true)); x += textwidth(e.key)
         if !isempty(e.label)
@@ -897,12 +897,12 @@ nombre. Met à jour `prefix_kind` / `prefix_since` (la vue est appelée
 """
 function _render_whichkey!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     kind, prefix, layers, immediate = _whichkey_state(m)
-    if kind !== m.prefix_kind
-        m.prefix_kind = kind
-        m.prefix_since = time()
+    if kind !== m.prefix.kind
+        m.prefix.kind = kind
+        m.prefix.since = time()
     end
     kind === :none && return
-    immediate || time() - m.prefix_since >= _WHICHKEY_DELAY_S || return
+    immediate || time() - m.prefix.since >= _WHICHKEY_DELAY_S || return
     entries = Tuple{String,String}[]
     seen = Set{String}()
     for (scope, target) in layers

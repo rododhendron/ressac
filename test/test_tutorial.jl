@@ -91,7 +91,7 @@ _tscreen(app, tb, frame) = (Tachikoma.view(app, frame); join((Tachikoma.row_text
             @test !occursin("rlpf(800,", Ressac._sound_text(snd)) && q.step == 17
             _tk(app, 'Y'); _tscreen(app, tb, frame); @test q.step == 18
             sdoc = Ressac._sound_doc(app)                                     # la DOC s'ouvre à droite, sur le graphe, sans prendre le clavier
-            @test app.volet === :son && sdoc !== nothing && sdoc.mode === :graph
+            @test app.volet.which === :son && sdoc !== nothing && sdoc.mode === :graph
             @test Ressac._focused_role(app) === :synth
             _tk(app, 'D'); _tscreen(app, tb, frame); @test Ressac.drone_running(:sketch) && q.step == 18
             _tk(app, 'D'); _tscreen(app, tb, frame); @test q.step == 19

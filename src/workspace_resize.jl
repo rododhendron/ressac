@@ -104,8 +104,8 @@ end
 # celle, accolée, de la pane de droite/du bas.
 function _boundary_at(m, x::Int, y::Int)
     ws = current_workspace(m.workspaces)
-    (ws === nothing || m._last_ws_area === nothing || m.zoom_leaf != 0) && return nothing
-    for b in _boundaries(ws.tree, m._last_ws_area)
+    (ws === nothing || m.screen.ws_area === nothing || m.zoom_leaf != 0) && return nothing
+    for b in _boundaries(ws.tree, m.screen.ws_area)
         if b.dir === :h
             (x == b.pos || x == b.pos + 1) && b.lo <= y <= b.hi && return b
         else
@@ -143,10 +143,10 @@ end
 # La bordure qu'on glisse s'allume.
 function _render_resize_highlight!(m, buf::TK.Buffer)
     d = m.resize_drag
-    (d === nothing || m._last_ws_area === nothing) && return
+    (d === nothing || m.screen.ws_area === nothing) && return
     ws = current_workspace(m.workspaces)
     ws === nothing && return
-    for b in _boundaries(ws.tree, m._last_ws_area)
+    for b in _boundaries(ws.tree, m.screen.ws_area)
         (b.cont === d.cont && b.i == d.i) || continue
         st = TK.Style(fg = TK.theme().accent, bold = true)
         if b.dir === :h

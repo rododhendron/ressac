@@ -181,31 +181,31 @@ end
     Ressac.register_sample!(Ressac.SampleEntry(:gdjazz, "test", "", String[], Dict{String,Any}()))
     try
         _gdex(app, "browse")
-        @test Ressac.modal_kind(app) === :browse && !app.browser_search.focused
+        @test Ressac.modal_kind(app) === :browse && !app.browser.search.focused
         scr = _gdscreen(app, tb, frame)
         @test occursin("/ pour chercher", scr) && occursin("sons", scr)
         n = length(Ressac._browser_entries(app))
         @test n >= 13
-        @test app.browser_cols >= 1                       # la grille a été mesurée au rendu
+        @test app.browser.cols >= 1                       # la grille a été mesurée au rendu
         # navigation 2D : l/h d'une case, j/k d'une ligne
-        app.browser_cursor = 1
-        _gdkey(app, 'l'); @test app.browser_cursor == 2
-        _gdkey(app, 'h'); @test app.browser_cursor == 1
-        _gdkey(app, 'j'); @test app.browser_cursor == 1 + app.browser_cols
-        _gdkey(app, 'k'); @test app.browser_cursor == 1
-        _gdkey(app, 'k'); @test app.browser_cursor == 1    # borné en haut
-        _gdkey(app, 'G'); @test app.browser_cursor == n
-        _gdkey(app, 'l'); @test app.browser_cursor == n    # borné en bas
-        _gdkey(app, 'g'); @test app.browser_cursor == 1
+        app.browser.cursor = 1
+        _gdkey(app, 'l'); @test app.browser.cursor == 2
+        _gdkey(app, 'h'); @test app.browser.cursor == 1
+        _gdkey(app, 'j'); @test app.browser.cursor == 1 + app.browser.cols
+        _gdkey(app, 'k'); @test app.browser.cursor == 1
+        _gdkey(app, 'k'); @test app.browser.cursor == 1    # borné en haut
+        _gdkey(app, 'G'); @test app.browser.cursor == n
+        _gdkey(app, 'l'); @test app.browser.cursor == n    # borné en bas
+        _gdkey(app, 'g'); @test app.browser.cursor == 1
         # recherche : « jazz » contient j et a, qui sont des raccourcis hors recherche
         _gdkey(app, '/')
-        @test app.browser_search.focused
+        @test app.browser.search.focused
         for c in "jazz"; _gdkey(app, c); end
         @test Ressac._browser_query(app) == "jazz"
         @test [String(e.name) for e in Ressac._browser_entries(app)] == ["gdjazz"]
         @test occursin("⌕ jazz", _gdscreen(app, tb, frame))
         _gdkey(app, :enter)                                # valide : filtre gardé, nav revient
-        @test !app.browser_search.focused && Ressac._browser_query(app) == "jazz"
+        @test !app.browser.search.focused && Ressac._browser_query(app) == "jazz"
         _gdkey(app, :escape)                               # 1er Esc efface le filtre
         @test isempty(Ressac._browser_query(app)) && Ressac.modal_kind(app) === :browse
         _gdkey(app, :escape)                               # 2e ferme
@@ -214,7 +214,7 @@ end
         _gdex(app, "browse"); _gdkey(app, '/'); _gdkey(app, 'k')
         @test Ressac._browser_query(app) == "k"
         _gdkey(app, :escape)
-        @test !app.browser_search.focused && isempty(Ressac._browser_query(app)) && Ressac.modal_kind(app) === :browse
+        @test !app.browser.search.focused && isempty(Ressac._browser_query(app)) && Ressac.modal_kind(app) === :browse
         _gdkey(app, :escape)
     finally
         for nm in names; delete!(Ressac._SAMPLE_REGISTRY, nm); end

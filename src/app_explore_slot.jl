@@ -60,8 +60,8 @@ function _explore_slot_open!(m::RessacApp)
         _push_app_log!(m, "[INFO] explorateur — gx sur une ligne @dN qui joue fait entendre les candidats dans ce pattern")
         return true
     end
-    m.explore_slot = target
-    m.explore_heard = (0, -1)
+    m.explore.slot = target
+    m.explore.heard = (0, -1)
     _EXPLORER_SLOT_LABEL[] = "un autre son pour $(target[1])"
     _push_app_log!(m, "[INFO] le candidat du curseur joue dans $(target[1]) — Entrée l'adopte, :q rend le son d'origine")
     return true
@@ -70,14 +70,14 @@ end
 # Rend au slot son pattern d'origine (s'il n'a pas été remplacé entre-temps
 # par autre chose que nos essais).
 function _explore_slot_close!(m::RessacApp)
-    st = m.explore_slot
-    m.explore_slot = nothing
+    st = m.explore.slot
+    m.explore.slot = nothing
     _EXPLORER_SLOT_LABEL[] = ""
     st === nothing && return
     (slot, original) = st
     cur = pattern_get(m.scheduler, slot)
-    (cur === nothing || cur === m.explore_trial) && set_pattern!(m.scheduler, slot, original)
-    m.explore_trial = nothing
+    (cur === nothing || cur === m.explore.trial) && set_pattern!(m.scheduler, slot, original)
+    m.explore.trial = nothing
     return
 end
 
@@ -88,23 +88,23 @@ end
 qu'on quitte l'explorateur, le son d'origine revient.
 """
 function _explore_slot_tick!(m::RessacApp)
-    m.explore_slot === nothing && return
+    m.explore.slot === nothing && return
     p = _find_pane(m, SynthExplorerPane)
-    if p === nothing || m.volet !== :explorer
+    if p === nothing || m.volet.which !== :explorer
         _explore_slot_close!(m)
         return
     end
     key = (p.focus, p.pop.generation)
-    key == m.explore_heard && return
+    key == m.explore.heard && return
     osc = _explorer_osc()
     osc === nothing && return
     _explorer_ensure_defined!(p, osc)
     1 <= p.focus <= length(p.audition.slot_names) || return
-    (slot, original) = m.explore_slot
+    (slot, original) = m.explore.slot
     trial = _with_sound(original, p.audition.slot_names[p.focus])
     set_pattern!(m.scheduler, slot, trial)
-    m.explore_trial = trial
-    m.explore_heard = key
+    m.explore.trial = trial
+    m.explore.heard = key
     return
 end
 
@@ -125,7 +125,7 @@ un son (`plugins/user-synths/<nom>.jl`), la ligne du slot est réécrite pour
 le jouer, et elle est réévaluée.
 """
 function _explore_slot_adopt!(m::RessacApp)
-    st = m.explore_slot
+    st = m.explore.slot
     p = _find_pane(m, SynthExplorerPane)
     (st === nothing || p === nothing) && return
     (slot, original) = st
@@ -149,7 +149,7 @@ function _explore_slot_adopt!(m::RessacApp)
                          "params" => _dsl_params_from_text(text))); update = true)
     # La ligne : chaque son qu'elle jouait devient le nouveau.
     old_names = _sounds_of(original, _cycle_index(m.scheduler))
-    m.explore_slot = nothing; m.explore_trial = nothing; _EXPLORER_SLOT_LABEL[] = ""
+    m.explore.slot = nothing; m.explore.trial = nothing; _EXPLORER_SLOT_LABEL[] = ""
     set_pattern!(m.scheduler, slot, original)            # le temps de réécrire ; l'évaluation suit
     _close_volet!(m)
     ed = _patterns_editor(m)

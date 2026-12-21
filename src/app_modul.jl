@@ -147,7 +147,7 @@ function _render_modul_rows!(m::RessacApp, buf::TK.Buffer, ed::TK.CodeEditor, mo
             l = link_get(g.name)
             l === nothing && continue
             addr = String(l.name)
-            push!(m.modul_hits, (y, x0, right, addr))
+            push!(m.screen.modul_hits, (y, x0, right, addr))
             x = put!(x0, y, addr, held ? st(p.o; bold = true) : st(p.d)) + 2
             val = (held && ms.value_edit) ? "= $(ms.value_buf)▏" : l.matrix ? "col $(l.pos)" : _mod_num(l.domain[l.pos])
             x = put!(x, y, rpad(val, 8), held ? st(p.o; bold = true) : l.moved ? st(p.tx) : st(p.n)) + 1
@@ -172,7 +172,7 @@ function _render_modul_rows!(m::RessacApp, buf::TK.Buffer, ed::TK.CodeEditor, mo
             on = ms !== nothing && ms.target == addr
             cur = d.values[k]; def = d.defaults[k]
             driven = drone_driven(d, k)
-            push!(m.modul_hits, (cy, cx, cx + cw - 2, addr))
+            push!(m.screen.modul_hits, (cy, cx, cx + cw - 2, addr))
             put!(cx, cy, rpad(first(String(k), namew), namew), on ? st(p.o; bold = true) : driven ? st(p.g) : st(p.d))
             val = (on && ms.value_edit) ? "=$(ms.value_buf)▏" : _mod_cell_num(cur)
             put!(cx + namew + 1, cy, rpad(first(val, _MOD_VALW), _MOD_VALW),
@@ -257,7 +257,7 @@ function _modul_enter!(m::RessacApp)
         _push_app_log!(m, "[INFO] rien à moduler — D dans un son le tient en drone ; `@link :nom son.argument …` relie plusieurs réglettes")
         return
     end
-    m.inline = true
+    m.show.inline = true
     i = findfirst(g -> g.row >= ed.cursor_row, gs)
     g = gs[something(i, length(gs))]
     m.mode = ModulMode(ModulState(first(g.addrs)))
@@ -384,9 +384,9 @@ end
 
 # La molette sur une réglette la module, dans le mode ou non.
 function _modul_wheel!(m::RessacApp, evt::TK.MouseEvent)
-    i = findfirst(h -> h[1] == evt.y && h[2] <= evt.x <= h[3], m.modul_hits)
+    i = findfirst(h -> h[1] == evt.y && h[2] <= evt.x <= h[3], m.screen.modul_hits)
     i === nothing && return false
-    addr = m.modul_hits[i][4]
+    addr = m.screen.modul_hits[i][4]
     sign = evt.button === TK.mouse_scroll_up ? 1 : -1
     _modul_nudge_addr!(addr, sign * (evt.shift ? 6 : 1))
     modul_state(m) === nothing || (modul_state(m).target = addr)

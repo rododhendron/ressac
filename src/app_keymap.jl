@@ -44,19 +44,19 @@ bind!(:global, ":son · :wiki · :explorer · :back",
 # Zoom du scope :wave / vitesse du scope réservoir. Après le nudge des
 # nombres de :editor (même touches, garde « nombre sous le curseur »).
 bind!(:global, "+", "scope : zoom Y +"; group = :view, hint = false, when = _km_wave,
-      action = m -> (m.scope_zoom = clamp(m.scope_zoom * 1.5, 0.1, 32.0);
-                     _push_app_log!(m, "[INFO] scope Y-zoom ×$(round(m.scope_zoom; digits=2))")))
+      action = m -> (m.scope.zoom = clamp(m.scope.zoom * 1.5, 0.1, 32.0);
+                     _push_app_log!(m, "[INFO] scope Y-zoom ×$(round(m.scope.zoom; digits=2))")))
 bind!(:global, "-", "scope : zoom Y −"; group = :view, hint = false, when = _km_wave,
-      action = m -> (m.scope_zoom = clamp(m.scope_zoom / 1.5, 0.1, 32.0);
-                     _push_app_log!(m, "[INFO] scope Y-zoom ×$(round(m.scope_zoom; digits=2))")))
+      action = m -> (m.scope.zoom = clamp(m.scope.zoom / 1.5, 0.1, 32.0);
+                     _push_app_log!(m, "[INFO] scope Y-zoom ×$(round(m.scope.zoom; digits=2))")))
 bind!(:global, ">", "scope : zoom X +"; group = :view, hint = false, when = _km_wave,
-      action = m -> (m.scope_zoom_x = clamp(m.scope_zoom_x * 1.5, 0.1, 32.0);
-                     _push_app_log!(m, "[INFO] scope X-zoom ×$(round(m.scope_zoom_x; digits=2))")))
+      action = m -> (m.scope.zoom_x = clamp(m.scope.zoom_x * 1.5, 0.1, 32.0);
+                     _push_app_log!(m, "[INFO] scope X-zoom ×$(round(m.scope.zoom_x; digits=2))")))
 bind!(:global, "<", "scope : zoom X −"; group = :view, hint = false, when = _km_wave,
-      action = m -> (m.scope_zoom_x = clamp(m.scope_zoom_x / 1.5, 0.1, 32.0);
-                     _push_app_log!(m, "[INFO] scope X-zoom ×$(round(m.scope_zoom_x; digits=2))")))
+      action = m -> (m.scope.zoom_x = clamp(m.scope.zoom_x / 1.5, 0.1, 32.0);
+                     _push_app_log!(m, "[INFO] scope X-zoom ×$(round(m.scope.zoom_x; digits=2))")))
 bind!(:global, "=", "scope : zoom reset"; group = :view, hint = false, when = _km_wave,
-      action = m -> (m.scope_zoom = 1.0; m.scope_zoom_x = 1.0;
+      action = m -> (m.scope.zoom = 1.0; m.scope.zoom_x = 1.0;
                      _push_app_log!(m, "[INFO] zoom du scope remis à 1 (X et Y)")))
 bind!(:global, "+", "réservoir : plus rapide"; group = :view, hint = false, when = _km_reservoir,
       action = m -> (_APP_SCOPE_RESERVOIR_SPAN[] = clamp(_APP_SCOPE_RESERVOIR_SPAN[] / 1.5, 0.1, 60.0);
@@ -180,7 +180,7 @@ bind!(:patterns, "g w", "ouvrir le wiki, à droite"; short = "wiki", group = :na
 bind!(:patterns, "g x", "ouvrir l'explorateur de sons"; group = :nav, hint = false,
       when = _km_patterns, action = m -> _explore_slot_open!(m))
 bind!(:mode_explore, "Enter", "adopter ce candidat : le slot le joue, il est rangé"; short = "adopter", group = :file,
-      when = m -> m.explore_slot !== nothing, action = _explore_slot_adopt!)
+      when = m -> m.explore.slot !== nothing, action = _explore_slot_adopt!)
 
 # ── :synth ─────────────────────────────────────────────────────────
 scope!(:synth, "Dans un son (un bloc @synth du texte)"; layer = :pane, modes = (:design,))

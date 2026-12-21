@@ -19,7 +19,7 @@ _ee_keys!(app, ks::AbstractString) = foreach(c -> _key!(app, c), ks)
                 (occursin("_edit_text!(", line) || occursin("_load_text!(", line)) && continue
                 startswith(strip(line), "#") && continue
                 # Les saisies de recherche sont des TextInput, pas des CodeEditor.
-                occursin(r"set_text!\((m\.browser_search|pk\.input)\b", line) && continue
+                occursin(r"set_text!\((m\.browser\.search|pk\.input)\b", line) && continue
                 push!(offenders, "$f:$i")
             end
         end

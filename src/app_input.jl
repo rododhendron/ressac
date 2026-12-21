@@ -107,7 +107,7 @@ pas un PANIC ; `:` et Ctrl-w aussi.
 """
 function _text_entry_active(m::RessacApp)
     modal_kind(m) === :none && return false
-    modal_kind(m) === :browse && return m.browser_search.focused
+    modal_kind(m) === :browse && return m.browser.search.focused
     pk = _modal_picker(m)
     return pk !== nothing && pk.searching
 end
@@ -231,8 +231,8 @@ while editors / logs fall through to the general `_mouse_wheel!`.
 function _workspace_scroll_to_pane!(m::RessacApp, evt::TK.MouseEvent)
     ws = current_workspace(m.workspaces)
     ws === nothing && return false
-    m._last_ws_area === nothing && return false
-    rects = _workspace_rects(m, ws, m._last_ws_area)
+    m.screen.ws_area === nothing && return false
+    rects = _workspace_rects(m, ws, m.screen.ws_area)
     for (leaf_id, r) in rects
         if _in_rect_xywh(r.x, r.y, r.w, r.h, evt.x, evt.y)
             leaf = _find_leaf_by_id(ws.tree, leaf_id)
@@ -262,8 +262,8 @@ function _workspace_mouse_dispatch!(m::RessacApp, evt::TK.MouseEvent)
             end
         end
     end
-    m._last_ws_area === nothing && return false
-    rects = _workspace_rects(m, ws, m._last_ws_area)
+    m.screen.ws_area === nothing && return false
+    rects = _workspace_rects(m, ws, m.screen.ws_area)
     for (leaf_id, r) in rects
         if _in_rect_xywh(r.x, r.y, r.w, r.h, evt.x, evt.y)
             ws.focused_pane = leaf_id
@@ -281,8 +281,8 @@ end
 # Clic sur la barre de touches / la status line : exécute le bouton
 # sous le curseur. Les zones sont remplies par le rendu.
 function _chrome_click!(m::RessacApp, x::Int, y::Int)
-    hits = y == m._keybar_y ? m._keybar_hits :
-           y == m._status_y ? m._status_hits : nothing
+    hits = y == m.screen.keybar_y ? m.screen.keybar_hits :
+           y == m.screen.status_y ? m.screen.status_hits : nothing
     hits === nothing && return false
     for (x0, x1, f) in hits
         if x0 <= x <= x1
@@ -290,7 +290,7 @@ function _chrome_click!(m::RessacApp, x::Int, y::Int)
             return true
         end
     end
-    return y == m._keybar_y || y == m._status_y   # le bandeau avale le clic
+    return y == m.screen.keybar_y || y == m.screen.status_y   # le bandeau avale le clic
 end
 
 _in_rect_xywh(x::Int, y::Int, w::Int, h::Int, px::Int, py::Int) =

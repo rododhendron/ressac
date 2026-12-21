@@ -22,7 +22,7 @@ end
         logs = _cmd_logs(app, "w")
         @test any(l -> occursin("n'a pas de nom", l), logs) && isempty(Ressac.list_sessions())
         _exec_ex_command!(app, "w brin")
-        @test Ressac.list_sessions() == ["brin"] && app.session_name == "brin"
+        @test Ressac.list_sessions() == ["brin"] && app.session.name == "brin"
         @test read(Ressac._session_path("brin"), String) == "@d1 p\"bd sn\""
         @test !Ressac._session_dirty(app) && Ressac._session_label(app) == "brin"
         _ss_type!(app, "@d1 p\"bd sn cp\"")
@@ -42,13 +42,13 @@ end
             _ss_type!(app, "@d2 p\"cp\"")
             _exec_ex_command!(app, "w deux")
             _exec_ex_command!(app, "e un")
-            @test _ss_text(app) == "@d1 p\"bd\"" && app.session_name == "un" && app.session_prev == "deux"
+            @test _ss_text(app) == "@d1 p\"bd\"" && app.session.name == "un" && app.session.prev == "deux"
             @test Ressac.pattern_get(app.scheduler, :d1) !== nothing        # ce qui jouait continue
             @test !Ressac._session_dirty(app)
             _exec_ex_command!(app, "e #")
-            @test app.session_name == "deux" && _ss_text(app) == "@d2 p\"cp\""
+            @test app.session.name == "deux" && _ss_text(app) == "@d2 p\"cp\""
             @test any(l -> occursin("pas de session « nulle »", l), _cmd_logs(app, "e nulle"))
-            @test app.session_name == "deux"
+            @test app.session.name == "deux"
         end
     end
 
@@ -64,7 +64,7 @@ end
         @test _ss_text(app) == "@d1 p\"bd\"" && !Ressac._session_dirty(app)
         _ss_type!(app, "brouillon")
         _exec_ex_command!(app, "enew!")
-        @test _ss_text(app) == "" && app.session_name == "" && app.session_prev == "un"
+        @test _ss_text(app) == "" && app.session.name == "" && app.session.prev == "un"
         @test !Ressac._session_dirty(app)
     end
 
@@ -107,12 +107,12 @@ end
         app2, _ = _new_app()
         _ss_type!(app2, "@d1 p\"bd\"")                             # le texte, lui, revient avec la disposition
         Ressac._session_state_restore!(app2)
-        @test app2.session_name == "hier" && !Ressac._session_dirty(app2)
+        @test app2.session.name == "hier" && !Ressac._session_dirty(app2)
         # Une session dont le fichier a disparu ne laisse pas un nom fantôme.
         rm(Ressac._session_path("hier"))
         app3, _ = _new_app()
         Ressac._session_state_restore!(app3)
-        @test app3.session_name == ""
+        @test app3.session.name == ""
     end
 
     @testset "la status line dit la session, et qu'elle a changé" begin
@@ -151,7 +151,7 @@ end
         _exec_ex_command!(app, "sessions")
         @test Ressac._sessions_sync!(app) == ["alpha", "beta"]
         _key!(app, :enter)                                          # la première : alpha
-        @test Ressac.modal_kind(app) === :none && app.session_name == "alpha" && _ss_text(app) == "@d1 p\"a\""
+        @test Ressac.modal_kind(app) === :none && app.session.name == "alpha" && _ss_text(app) == "@d1 p\"a\""
         _exec_ex_command!(app, "sessions")
         _key!(app, 'j'); _key!(app, 'x')                            # supprime beta
         @test Ressac.list_sessions() == ["alpha"]

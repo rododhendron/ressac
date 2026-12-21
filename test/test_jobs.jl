@@ -52,19 +52,19 @@ include(joinpath(@__DIR__, "helpers.jl"))
         try
             _exec_ex_command!(app, "sccode")
             # Pas de gel : la modale est là, en chargement, et l'app répond aux touches.
-            @test Ressac.modal_kind(app) === :sccode && app.sccode_loading && isempty(app.sccode_entries)
+            @test Ressac.modal_kind(app) === :sccode && app.sccode.loading && isempty(app.sccode.entries)
             Tachikoma.view(app, frame)
             put!(gate, nothing)
             @test timedwait(() -> Ressac._JOBS_PENDING[] == 0, 10.0) === :ok
             Tachikoma.view(app, frame)
-            @test !app.sccode_loading && [e.id for e in app.sccode_entries] == ["1-AbC", "1-DeF"]
+            @test !app.sccode.loading && [e.id for e in app.sccode.entries] == ["1-AbC", "1-DeF"]
             # Une réponse en retard pour une demande dépassée est ignorée.
             Ressac._sccode_load_page!(app, 2)
             Ressac._sccode_load_page!(app, 3)
             put!(gate, nothing); put!(gate, nothing)
             @test timedwait(() -> Ressac._JOBS_PENDING[] == 0, 10.0) === :ok
             Tachikoma.view(app, frame)
-            @test app.sccode_page == 3 && !app.sccode_loading
+            @test app.sccode.page == 3 && !app.sccode.loading
         finally
             Ressac._JOBS_INLINE[] = true
             Ressac._SCCODE_GET[] = old

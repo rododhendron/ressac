@@ -238,13 +238,13 @@ function _editor_insert_engine!(m::RessacApp, evt::TK.KeyEvent)
         _placeholder_jump!(m, ed, -1); return true
     end
     if evt.key === :tab
-        _latex_expand!(ed) && (m.ghost = ""; return true)      # \\sigma + Tab → σ
-        if !isempty(m.ghost) && _accept_ghost!(m)
+        _latex_expand!(ed) && (m.completion.ghost = ""; return true)      # \\sigma + Tab → σ
+        if !isempty(m.completion.ghost) && _accept_ghost!(m)
             _compute_ghost!(m)
             return true
         end
         if _try_autocomplete!(m, ed)
-            m.ghost = ""
+            m.completion.ghost = ""
             return true
         end
         _insert_tab!(ed)                            # Tab sans complétion : des espaces

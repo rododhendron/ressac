@@ -3,7 +3,7 @@
 # Ne s'édite pas à la main sauf pour retirer une entrée corrigée.
 # Voir docs/architecture.md § 4.
 
-app_field_count = 110
+app_field_count = 45
 
 app_mode_fields = [
     "mode",

@@ -66,7 +66,7 @@ function _toggle_mute_current_line!(m::RessacApp)
         # `Entrée` (hors de la grille) revient là où il était : son cycle 0
         # reste à la frappe d'origine, pas à celle du démute — il retombe
         # en place avec ce qui a continué de jouer.
-        origin = get(m.slot_offgrid, slot, nothing)
+        origin = get(m.slots.offgrid, slot, nothing)
         sched = live_scheduler()
         if origin === nothing || sched === nothing
             _eval_current_line!(m)
@@ -345,8 +345,8 @@ function _eval_pattern_blocks!(m::RessacApp, target)
         mt.captures[1] === nothing || continue   # skip commented
         Symbol("d", mt.captures[2]) in ok_slots && push!(flash, idx)
     end
-    m.eval_flash_rows = flash
-    m.eval_flash_ts   = time()
+    m.screen.flash_rows = flash
+    m.screen.flash_ts   = time()
     suffix = err > 0 ? " ($err failed)" : ""
     defs_txt = defs == 0 ? "" : " + $defs définition$(defs == 1 ? "" : "s")"
     _push_app_log!(m, "[INFO] :e — $ok bloc$(ok == 1 ? "" : "s") évalué$(ok == 1 ? "" : "s")$defs_txt$suffix")

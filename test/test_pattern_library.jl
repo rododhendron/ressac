@@ -180,12 +180,12 @@ end
                 ed = Ressac._active_editor(app)
                 Tachikoma.set_text!(ed, "@d1 p\"bd ~ sn bd\"\n  |> gain(0.9)")
                 ed.cursor_row = 1
-                app.evolve_rng = Random.MersenneTwister(3)
+                app.evolve.rng = Random.MersenneTwister(3)
                 _plex(app, "vary")
                 @test Ressac.modal_kind(app) === :evolve
-                @test app.evolve_seed == "@d1 p\"bd ~ sn bd\" |> gain(0.9)"
-                @test length(app.evolve_items) == app.evolve_count
-                @test all(Ressac.valid_pattern_code, app.evolve_items)
+                @test app.evolve.seed == "@d1 p\"bd ~ sn bd\" |> gain(0.9)"
+                @test length(app.evolve.items) == app.evolve.count
+                @test all(Ressac.valid_pattern_code, app.evolve.items)
                 scr = _plscreen(app, tb, frame)
                 @test occursin("VARIATIONS", scr) && occursin("génération 1", scr)
                 @test occursin("départ :", scr)
@@ -196,24 +196,24 @@ end
                 _plkey(app, 'x')
                 @test !haskey(app.scheduler.patterns, Symbol("d", Ressac._EVOLVE_SLOT))
                 # verrouillage puis relance : les verrouillées restent en tête
-                app.evolve_list.selected = 2
-                kept = app.evolve_items[2]
+                app.evolve.list.selected = 2
+                kept = app.evolve.items[2]
                 _plkey(app, 'l')
-                @test app.evolve_locked == [kept]
+                @test app.evolve.locked == [kept]
                 _plkey(app, 'r')
-                @test app.evolve_gen == 2
-                @test app.evolve_items[1] == kept
-                @test length(app.evolve_items) == app.evolve_count
-                app.evolve_list.selected = 1
-                _plkey(app, 'l'); @test isempty(app.evolve_locked)   # relâche
-                _plkey(app, 'l'); @test app.evolve_locked == [kept]  # reverrouille
+                @test app.evolve.gen == 2
+                @test app.evolve.items[1] == kept
+                @test length(app.evolve.items) == app.evolve.count
+                app.evolve.list.selected = 1
+                _plkey(app, 'l'); @test isempty(app.evolve.locked)   # relâche
+                _plkey(app, 'l'); @test app.evolve.locked == [kept]  # reverrouille
                 # ranger dans la bibliothèque
                 _plkey(app, 's')
                 @test length(list_patterns()) == 1
                 @test occursin("rangée", app.logs[end])
                 # Entrée remplace le bloc de départ et évalue
-                app.evolve_list.selected = 3
-                chosen = app.evolve_items[3]
+                app.evolve.list.selected = 3
+                chosen = app.evolve.items[3]
                 _plkey(app, :enter)
                 @test Ressac.modal_kind(app) === :none
                 txt = Tachikoma.text(ed)

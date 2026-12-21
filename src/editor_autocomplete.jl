@@ -4,11 +4,11 @@
 #                          `_APP_AUTOCOMPLETE_CANDIDATES` matching the
 #                          partial word at cursor (combinators, samples,
 #                          synths, instruments). Maintains
-#                          `m.completion_*` state across consecutive Tab
+#                          `m.completion` state across consecutive Tab
 #                          presses.
 #   • Ghost suggestion   — _compute_ghost! decides what would best fit
 #                          at the cursor right now and stashes it in
-#                          `m.ghost`. _render_ghost! paints it dim. Tab
+#                          `m.completion.ghost`. _render_ghost! paints it dim. Tab
 #                          accepts via _accept_ghost!. Usage is logged to
 #                          ~/.config/ressac/usage.toml so heavy-used
 #                          candidates float to the top over time.
@@ -61,10 +61,10 @@ picker title so the user knows which surface is being completed.
 function _start_completion_session!(m::RessacApp, candidates::Vector{String},
                                     splice; label::AbstractString = "")
     isempty(candidates) && return false
-    m.completion_candidates = candidates
-    m.completion_idx = 1
-    m.completion_splice = splice
-    m.completion_label = String(label)
+    m.completion.candidates = candidates
+    m.completion.idx = 1
+    m.completion.splice = splice
+    m.completion.label = String(label)
     splice(1)
     return true
 end
@@ -78,9 +78,9 @@ was active (Tab consumed), false otherwise.
 """
 function _advance_completion_session!(m::RessacApp)
     _completion_picker_active(m) || return false
-    m.completion_splice === nothing && return false
-    m.completion_idx = m.completion_idx % length(m.completion_candidates) + 1
-    m.completion_splice(m.completion_idx)
+    m.completion.splice === nothing && return false
+    m.completion.idx = m.completion.idx % length(m.completion.candidates) + 1
+    m.completion.splice(m.completion.idx)
     return true
 end
 
@@ -95,11 +95,11 @@ session was active and the move was applied.
 """
 function _move_completion_session!(m::RessacApp, dir::Symbol)
     _completion_picker_active(m) || return false
-    m.completion_splice === nothing && return false
-    n = length(m.completion_candidates)
+    m.completion.splice === nothing && return false
+    n = length(m.completion.candidates)
     n == 0 && return false
-    cols = max(1, m.completion_cols)
-    idx = m.completion_idx
+    cols = max(1, m.completion.cols)
+    idx = m.completion.idx
     new_idx = if dir === :right
         idx % n + 1
     elseif dir === :left
@@ -113,8 +113,8 @@ function _move_completion_session!(m::RessacApp, dir::Symbol)
     else
         return false
     end
-    m.completion_idx = new_idx
-    m.completion_splice(new_idx)
+    m.completion.idx = new_idx
+    m.completion.splice(new_idx)
     return true
 end
 
@@ -129,7 +129,7 @@ true iff Tab was consumed.
 """
 function _try_autocomplete!(m::RessacApp, ed::TK.CodeEditor)
     # Active cycle from the same editor row → advance.
-    if _completion_picker_active(m) && m.completion_label == "insert"
+    if _completion_picker_active(m) && m.completion.label == "insert"
         return _advance_completion_session!(m)
     end
     _reset_completion!(m)
@@ -165,7 +165,7 @@ end
     _make_editor_splicer(m, ed, row, start_col) -> Function
 
 Return `(i::Int) -> Nothing` that replaces the word starting at
-`(row, start_col)` in `ed`'s buffer with `m.completion_candidates[i]`,
+`(row, start_col)` in `ed`'s buffer with `m.completion.candidates[i]`,
 moves the cursor right after the replacement, and keeps the word-
 boundary tracking correct across consecutive Tabs (each new
 replacement may have a different length).
@@ -173,8 +173,8 @@ replacement may have a different length).
 function _make_editor_splicer(m::RessacApp, ed::TK.CodeEditor,
                               row::Int, start_col::Int)
     return function (i::Int)
-        i in eachindex(m.completion_candidates) || return
-        replacement = m.completion_candidates[i]
+        i in eachindex(m.completion.candidates) || return
+        replacement = m.completion.candidates[i]
         txt = TK.text(ed)
         lines = collect(split(txt, '\n'; keepempty=true))
         1 <= row <= length(lines) || return
@@ -205,7 +205,7 @@ with a candidate picker that shows the full list and highlights
 the current selection.
 """
 _completion_picker_active(m::RessacApp) =
-    m.completion_idx > 0 && !isempty(m.completion_candidates)
+    m.completion.idx > 0 && !isempty(m.completion.candidates)
 
 """
     _render_completion_picker!(m, area, buf)
@@ -218,9 +218,9 @@ accent style. Auto-scrolls vertically when the grid is taller than
 the pane.
 """
 function _render_completion_picker!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
-    isempty(m.completion_candidates) && return
+    isempty(m.completion.candidates) && return
     # Le nombre de colonnes est publié pour les flèches (↑ / ↓ = ± une ligne).
-    m.completion_cols = _render_candidate_grid!(buf, area, m.completion_candidates, m.completion_idx)
+    m.completion.cols = _render_candidate_grid!(buf, area, m.completion.candidates, m.completion.idx)
     return
 end
 
@@ -232,10 +232,10 @@ event in :insert / :command mode that is not Tab — so the next Tab
 restarts a fresh autocomplete session.
 """
 function _reset_completion!(m::RessacApp)
-    m.completion_idx = 0
-    empty!(m.completion_candidates)
-    m.completion_splice = nothing
-    m.completion_label  = ""
+    m.completion.idx = 0
+    empty!(m.completion.candidates)
+    m.completion.splice = nothing
+    m.completion.label  = ""
 end
 
 # ---------------------------------------------------------------------
@@ -374,20 +374,20 @@ in the active editor. Called on every keystroke in insert mode.
 """
 function _compute_ghost!(m::RessacApp)
     ed = _active_editor(m)
-    ed.mode === :insert || (m.ghost = ""; return)
-    1 <= ed.cursor_row <= length(ed.lines) || (m.ghost = ""; return)
+    ed.mode === :insert || (m.completion.ghost = ""; return)
+    1 <= ed.cursor_row <= length(ed.lines) || (m.completion.ghost = ""; return)
     line = String(ed.lines[ed.cursor_row])
     col = ed.cursor_col
     kind, partial, cands = _ghost_context(line, col)
     if kind === :none || isempty(cands)
-        m.ghost = ""; return
+        m.completion.ghost = ""; return
     end
     # Filter by partial — must start with what's typed (prefix match
     # feels more like Copilot than fuzzy here).
     matching = [c for c in cands
                 if startswith(lowercase(c), lowercase(partial)) && c != partial]
     if isempty(matching)
-        m.ghost = ""; return
+        m.completion.ghost = ""; return
     end
     # Rank by usage count desc, then by length, then alpha.
     kind_key = String(kind)
@@ -395,9 +395,9 @@ function _compute_ghost!(m::RessacApp)
     sort!(matching, by = c -> (-(_ghost_count(kind_key, c) + _played_count(c)), length(c), c))
     suggestion = matching[1]
     completion = suggestion[length(partial) + 1 : end]
-    m.ghost = completion
-    m.ghost_row = ed.cursor_row
-    m.ghost_col = col
+    m.completion.ghost = completion
+    m.completion.ghost_row = ed.cursor_row
+    m.completion.ghost_col = col
 end
 
 """
@@ -408,25 +408,25 @@ usage count for the (kind, value) pair so it ranks higher next
 time.
 """
 function _accept_ghost!(m::RessacApp)
-    isempty(m.ghost) && return false
+    isempty(m.completion.ghost) && return false
     ed = _active_editor(m)
-    ed.cursor_row == m.ghost_row || (m.ghost = ""; return false)
-    line = String(ed.lines[m.ghost_row])
-    col = m.ghost_col
+    ed.cursor_row == m.completion.ghost_row || (m.completion.ghost = ""; return false)
+    line = String(ed.lines[m.completion.ghost_row])
+    col = m.completion.ghost_col
     # Char-indexed split (UTF-8 safe). line[1:col] would byte-slice
     # and crash on multi-byte chars like ¹ ° ▓ when col is a char count.
     before, after = _char_split(line, col)
-    new_line = before * m.ghost * after
-    _edit_line!(ed, m.ghost_row, new_line; col = col + length(m.ghost))
+    new_line = before * m.completion.ghost * after
+    _edit_line!(ed, m.completion.ghost_row, new_line; col = col + length(m.completion.ghost))
     # Bump usage. Recompute the full token (partial + accepted suffix)
     # so the ranking key is the full identifier.
     kind, partial, _ = _ghost_context(line, col)
     if kind !== :none
-        full = partial * m.ghost
+        full = partial * m.completion.ghost
         _ghost_bump!(String(kind), full)
         _save_ghost_usage!()
     end
-    m.ghost = ""
+    m.completion.ghost = ""
     return true
 end
 
@@ -438,19 +438,19 @@ character of the ghost overwrites an empty cell to the RIGHT of the
 cursor — never replaces existing content.
 """
 function _render_ghost!(m::RessacApp, rect::TK.Rect, buf::TK.Buffer)
-    isempty(m.ghost) && return
+    isempty(m.completion.ghost) && return
     ed = _active_editor(m)
     ed.mode === :insert || return
-    ed.cursor_row == m.ghost_row || return
-    ed.cursor_col == m.ghost_col || return
+    ed.cursor_row == m.completion.ghost_row || return
+    ed.cursor_col == m.completion.ghost_col || return
     has_block = ed.block !== nothing
     inset_top = has_block ? 1 : 0
     inset_left = has_block ? 1 : 0
     gw = ed.show_line_numbers ? ndigits(max(length(ed.lines), 1)) + 1 : 0
-    screen_y = rect.y + inset_top + (m.ghost_row - 1 - ed.scroll_offset) + _gap_before(ed, m.ghost_row)
-    base_x = rect.x + inset_left + gw + (m.ghost_col - ed.h_scroll)
+    screen_y = rect.y + inset_top + (m.completion.ghost_row - 1 - ed.scroll_offset) + _gap_before(ed, m.completion.ghost_row)
+    base_x = rect.x + inset_left + gw + (m.completion.ghost_col - ed.h_scroll)
     (screen_y < rect.y + inset_top || screen_y >= rect.y + rect.height) && return
-    for (i, ch) in enumerate(m.ghost)
+    for (i, ch) in enumerate(m.completion.ghost)
         x = base_x + i - 1
         x < rect.x + inset_left + gw && continue
         x >= rect.x + rect.width && break

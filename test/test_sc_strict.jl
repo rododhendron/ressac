@@ -323,7 +323,7 @@ end
             empty!(app.scheduler.osc.sent)
             Ressac._export_current_synth!(app; duration = 0.02, pre_roll = 0.0)
             # Les attentes passent par `_background!`, sur place dans la suite.
-            @test !app.recording && app.recording_path == ""
+            @test !app.recording.on && app.recording.path == ""
             sent = [Ressac.decode_message(b) for b in app.scheduler.osc.sent]
             addrs = [m.address for m in sent]
             @test addrs[1] == "/ressac/recStart" && addrs[end] == "/ressac/recStop"

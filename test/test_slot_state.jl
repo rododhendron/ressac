@@ -91,7 +91,7 @@ _state(app, slot) = Ressac._slot_line(app, slot).state
             @test _state(app, :d1) === :modified                           # le texte fautif n'est plus là
             _key!(app, 'e')
             @test _state(app, :d1) === :playing
-            @test !haskey(app.slot_errors, :d1)
+            @test !haskey(app.slots.errors, :d1)
         end
     end
 

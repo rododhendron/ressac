@@ -192,8 +192,8 @@ const _TUTO_STEPS = _TutoStep[
 
         Le curseur dans le bloc, appuie sur `T` : tu l'entends.
         """,
-        (m, p) -> m.last_t_fire > get(p.snapshot, :t_fire, 0.0),
-        (m, p) -> (p.snapshot[:t_fire] = m.last_t_fire),
+        (m, p) -> m.audition.last_fire > get(p.snapshot, :t_fire, 0.0),
+        (m, p) -> (p.snapshot[:t_fire] = m.audition.last_fire),
         "DESIGN"),
     _TutoStep("Changer le son dans le texte",
         """

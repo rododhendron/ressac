@@ -136,18 +136,18 @@ end
     @test sp[1].style.fg == Tachikoma.tstyle(:accent).fg && sp[2].style.fg == Tachikoma.tstyle(:text).fg
     @test Ressac._help_lines(app)[row][1] == entries[row][2] * entries[row][3]
     # la molette au-dessus de la modale fait défiler l'aide, pas ce qu'il y a dessous
-    a = app.modal_view.last_area
+    a = app.modal_text.view.last_area
     @test a.height > 0
     wp = Ressac._find_pane(app, Ressac.WikiPane)
     off0 = wp === nothing ? 0 : wp.pane.offset
     Tachikoma.update!(app, _wheel(a.x + 2, a.y + 2, false))
-    @test app.modal_view.offset == 1
+    @test app.modal_text.view.offset == 1
     @test wp === nothing || wp.pane.offset == off0
     # un clic en bas de la barre saute plus loin ; un glisser suit
-    sb = app.modal_view._sb_state.rect
+    sb = app.modal_text.view._sb_state.rect
     @test sb.width == 1
     Tachikoma.update!(app, _click(sb.x, sb.y + sb.height - 1))
-    @test app.modal_view.offset > 1
+    @test app.modal_text.view.offset > 1
     Tachikoma.update!(app, _ev(:escape)); @test Ressac.modal_kind(app) === :none
     # une pane : glisser sur sa barre fait défiler (l'événement va à la pane focalisée)
     if wp !== nothing

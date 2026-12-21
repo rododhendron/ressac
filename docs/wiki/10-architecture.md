@@ -147,6 +147,7 @@ src/
 
   ── ui : l'application (chaque fichier prend un m::RessacApp) ──
   app_input_mode.jl          InputMode (m.mode : normal, pause, piano, tap, boucle, MODUL, pane, touches en attente, modale), m.overlay (VisualSel, Placeholders), PianoState, TapState, VimRepeat
+  app_parts.jl               les parties de RessacApp (R7) : une par modale, ScreenCache (ce que le rendu laisse), Completion, SlotState…
   app_model.jl             ★ RessacApp + accesseurs (_active_editor, _focused_pane_impl…)
   app_jobs.jl                travail lent hors de la tâche UI (_background!, _drain_jobs!)
   app_hover.jl               bulle de glossaire au survol

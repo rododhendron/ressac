@@ -434,17 +434,17 @@ end
     @test Ressac._route_key_to_focused_pane!(app, Tachikoma.KeyEvent('T')) === :editor
     before = Tachikoma.text(ed)
     Tachikoma.update!(app, Tachikoma.KeyEvent('T'))
-    @test app.last_t_fire > 0
+    @test app.audition.last_fire > 0
     @test Tachikoma.text(ed) == before
     # Touche maintenue → chemin « held » (répétition accélérée), pas de plantage.
     Tachikoma.update!(app, Tachikoma.KeyEvent(:char, 'T', Tachikoma.key_repeat))
-    @test app.last_t_fire > 0
+    @test app.audition.last_fire > 0
     # Hors du bloc, T n'est plus la touche du son : l'horloge de rafale ne bouge pas.
     ed.cursor_row = 1
     @test Ressac._focused_role(app) === :patterns
-    fired = app.last_t_fire
+    fired = app.audition.last_fire
     Tachikoma.update!(app, Tachikoma.KeyEvent('T'))
-    @test app.last_t_fire == fired
+    @test app.audition.last_fire == fired
 end
 
 # ── Modal flows — navigation, not just close ───────────────────────
@@ -594,14 +594,14 @@ end
     app, _ = _new_app()
     _exec_ex_command!(app, "scale list")
     @test Ressac.modal_kind(app) === :listing
-    @test app.listing_title == "GAMMES"
-    @test any(l -> occursin("major", l) || occursin("minor", l), app.listing_lines)
-    @test any(l -> occursin("degrés", l), app.listing_lines)
+    @test app.modal_text.listing_title == "GAMMES"
+    @test any(l -> occursin("major", l) || occursin("minor", l), app.modal_text.listing)
+    @test any(l -> occursin("degrés", l), app.modal_text.listing)
     Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
     @test Ressac.modal_kind(app) === :none
     # `:scale` tout court ouvre la même liste
     _exec_ex_command!(app, "scale")
-    @test Ressac.modal_kind(app) === :listing && !isempty(app.listing_lines)
+    @test Ressac.modal_kind(app) === :listing && !isempty(app.modal_text.listing)
     Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
     # les autres listes passent par le même modal
     for (cmd, title) in (("samples", "SAMPLES"), ("synths", "SYNTHS"),
@@ -609,7 +609,7 @@ end
                          ("themes", "THÈMES"))
         _exec_ex_command!(app, cmd)
         @test Ressac.modal_kind(app) === :listing
-        @test app.listing_title == title
+        @test app.modal_text.listing_title == title
         Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
     end
     # mise en colonnes : cent noms courts tiennent en quelques lignes
@@ -696,9 +696,9 @@ end
     # :close / :back give the right-hand column back to the fiche; the sounds stay in the text.
     for cmd in ("close", "back")
         _exec_ex_command!(app, "son")
-        @test app.volet === :son && Ressac._focused_pane_impl(app) isa Ressac.SynthDocPane
+        @test app.volet.which === :son && Ressac._focused_pane_impl(app) isa Ressac.SynthDocPane
         _exec_ex_command!(app, cmd)
-        @test app.volet === :fiche && Ressac._active_editor(app) === ed
+        @test app.volet.which === :fiche && Ressac._active_editor(app) === ed
         @test length(_synth_names(app)) == 3
     end
 end
@@ -791,7 +791,7 @@ end
         app, _ = _new_app()
         Ressac._handle_ex_command!(app, "explain __does_not_exist__")
         @test Ressac.modal_kind(app) === :explain
-        @test !isempty(app.explain_lines)
+        @test !isempty(app.modal_text.explain)
         Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))   # Esc ferme
         @test Ressac.modal_kind(app) === :none
     end
@@ -807,13 +807,13 @@ end
         # Sur un pattern : rien à expliquer, un modal le dit.
         ed.cursor_row = 1
         Ressac._handle_ex_command!(app, "explain")
-        @test Ressac.modal_kind(app) === :explain && app.volet !== :son
-        @test any(l -> occursin("@synth", l), app.explain_lines)
+        @test Ressac.modal_kind(app) === :explain && app.volet.which !== :son
+        @test any(l -> occursin("@synth", l), app.modal_text.explain)
         Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
         # Dans le bloc @synth : la DOC du son s'ouvre à droite, sur l'explication.
         ed.cursor_row = 4
         Ressac._handle_ex_command!(app, "explain")
-        @test Ressac.modal_kind(app) === :none && app.volet === :son
+        @test Ressac.modal_kind(app) === :none && app.volet.which === :son
         sdoc = Ressac._sound_doc(app)
         @test sdoc !== nothing && sdoc.mode === :explain
         @test sdoc.synced_name == "b" && sdoc.genome !== nothing
@@ -869,14 +869,14 @@ end
     end
 end
 
-@testset ":rec toggles m.recording (smoke — no actual SC)" begin
+@testset ":rec toggles m.recording.on (smoke — no actual SC)" begin
     app, _ = _new_app()
     # Without a live SC session, :rec start logs an error and bails;
     # we still want the path to execute without raising.
-    pre = app.recording
+    pre = app.recording.on
     _exec_ex_command!(app, "rec")
     # State may not change (no live session) but must not crash.
-    @test app.recording == pre
+    @test app.recording.on == pre
 end
 
 @testset ":tap enters tap-recording mode" begin
@@ -1011,9 +1011,9 @@ end
     app.log_tail_rows = 10       # le journal déplié : de quoi faire défiler
     Tachikoma.view(app, frame)   # populate m.layout_logs
     @test app.log_view.following
-    if app._last_log_rect !== nothing
-        x = app._last_log_rect.x + 2
-        y = app._last_log_rect.y + 2
+    if app.screen.log_rect !== nothing
+        x = app.screen.log_rect.x + 2
+        y = app.screen.log_rect.y + 2
         wheel = Tachikoma.MouseEvent(x, y, Tachikoma.mouse_scroll_up,
                                       Tachikoma.mouse_press, false, false, false)
         Tachikoma.update!(app, wheel)

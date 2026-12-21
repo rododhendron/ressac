@@ -42,16 +42,16 @@ _anlast(mock) = Ressac.decode_message(mock.sent[end])
             Ressac._LIVE_SCHEDULER[] = app.scheduler
             try
                 # :note hors d'un son : juste un réglage
-                @test app.test_note === nothing
+                @test app.audition.note === nothing
                 _anex(app, "note c4")
-                @test app.test_note == -12
+                @test app.audition.note == -12
                 _anex(app, "note 7")
-                @test app.test_note == 7
+                @test app.audition.note == 7
                 _anex(app, "note zz")
-                @test app.test_note == 7                              # refusé, inchangé
+                @test app.audition.note == 7                              # refusé, inchangé
                 @test occursin("[ERROR] :note", app.logs[end])
                 _anex(app, "note off")
-                @test app.test_note === nothing
+                @test app.audition.note === nothing
 
                 # un son dans le texte, avec freq + sustain ; le curseur est dessus
                 Ressac._open_sound!(app, "auditest")

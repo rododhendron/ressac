@@ -121,7 +121,7 @@ function _share_yank!(m::RessacApp, from::TK.CodeEditor)
     ws = current_workspace(m.workspaces)
     ws === nothing && return
     nodes = LayoutNode[ws.tree]
-    append!(nodes, values(m.volets))
+    append!(nodes, values(m.volet.nodes))
     for node in nodes, leaf in _all_leaves(node), tab in leaf.tabs
         tab isa EditorPane || continue
         for b in tab.tabs

@@ -83,7 +83,7 @@ end
                 @test occursin("low_pass(700)", read(session_path, String))
                 @test !isfile(synth_path)
             end
-            @test app.session_name == "wsess"
+            @test app.session.name == "wsess"
             # :save range le son sous son nom ; les patterns autour n'y vont pas.
             Ressac._focus_patterns!(app)
             _exec_ex_command!(app, "save")

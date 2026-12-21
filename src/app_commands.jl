@@ -55,7 +55,7 @@ function _close_pane_or_quit!(m::RessacApp)
     ws = current_workspace(m.workspaces)
     pl = ws === nothing ? nothing : _patterns_leaf(ws)
     on_patterns = pl !== nothing && ws.focused_pane == pl.id
-    if m.volet !== :fiche && (on_patterns || _focus_in_volet(m))
+    if m.volet.which !== :fiche && (on_patterns || _focus_in_volet(m))
         # Un volet est ouvert : :q le ferme, la fiche revient, les patterns
         # reprennent le clavier.
         _close_volet!(m)
@@ -414,20 +414,20 @@ _register_literal!(m -> _open_evolve_modal!(m),      "vary", "variations", "evol
 _register_literal!(m -> _open_palette!(m),           "palette", "p")
 _register_literal!(m -> _clash_report!(m),           "clash", "clashes", "collisions")
 _register_literal!(m -> _open_notes_pane!(m),        "notes", "roll", "piano-roll")
-_register_literal!(m -> (m.lanes = !m.lanes;
-        _push_app_log!(m, "[INFO] pistes en bout de ligne " * (m.lanes ? "affichées" : "cachées"))),
+_register_literal!(m -> (m.show.lanes = !m.show.lanes;
+        _push_app_log!(m, "[INFO] pistes en bout de ligne " * (m.show.lanes ? "affichées" : "cachées"))),
     "pistes", "lanes", "inline")
-_register_literal!(m -> (m.calm = !m.calm;
-        _push_app_log!(m, m.calm ? "[INFO] écran calme : plus rien ne s'allume au coup" :
+_register_literal!(m -> (m.show.calm = !m.show.calm;
+        _push_app_log!(m, m.show.calm ? "[INFO] écran calme : plus rien ne s'allume au coup" :
                                    "[INFO] les lignes s'allument de nouveau au coup")),
     "calme", "calm")
-_register_literal!(m -> (m.pixels = !m.pixels;
-        _push_app_log!(m, !m.pixels ? "[INFO] la grille du cycle en caractères" :
+_register_literal!(m -> (m.show.pixels = !m.show.pixels;
+        _push_app_log!(m, !m.show.pixels ? "[INFO] la grille du cycle en caractères" :
                           TK.graphics_protocol() == TK.gfx_kitty ? "[INFO] la grille du cycle en pixels, derrière le texte" :
                           "[INFO] la grille en pixels est demandée, mais ce terminal ne parle pas le protocole graphique de kitty : elle reste en caractères")),
     "pixels")
-_register_literal!(m -> (m.inline = !m.inline;
-        _push_app_log!(m, m.inline ? "[INFO] les réglages et les visuels s'ouvrent sous leur slot" :
+_register_literal!(m -> (m.show.inline = !m.show.inline;
+        _push_app_log!(m, m.show.inline ? "[INFO] les réglages et les visuels s'ouvrent sous leur slot" :
                                      "[INFO] plus de rangées sous les slots : le texte reste serré")),
     "rangées", "rangees", "rows")
 # Patterns rangés — verbes distincts de :save / :load, qui appartiennent
@@ -571,7 +571,7 @@ function _explain_command!(m::RessacApp, name::AbstractString)
         g = isfile(path) ? genome_from_dsl(read(path, String)) : nothing
         g === nothing ? explain_synth_file(path) : vcat(explain_genome(g), prune_report_lines(g))
     end
-    m.explain_lines = vcat(["EXPLAIN · $(isempty(nm) ? "?" : nm)", ""], lines)
+    m.modal_text.explain = vcat(["EXPLAIN · $(isempty(nm) ? "?" : nm)", ""], lines)
     _open_modal!(m, :explain)
     return
 end

@@ -29,7 +29,7 @@ _vl_rows(tb, h = 40) = [Tachikoma.row_text(tb, y) for y in 1:h]
         ed = _set_buffer!(app, "@d1 p\"bd\"\n\n@synth :vol (freq=220) saw(:freq)"; row = 3)
         @test Ressac._sound_doc(app) === nothing
         _key!(app, 'K'); Tachikoma.view(app, frame)
-        @test app.volet === :son && Ressac._sound_doc(app) !== nothing
+        @test app.volet.which === :son && Ressac._sound_doc(app) !== nothing
         @test !(Ressac.DocPane in _vl_panes(app))
         @test Ressac._active_editor(app) === ed && Ressac._focused_role(app) === :synth
         @test Ressac._sound_doc(app).synced_name == "vol"         # elle a lu le son du curseur
@@ -49,7 +49,7 @@ _vl_rows(tb, h = 40) = [Tachikoma.row_text(tb, y) for y in 1:h]
         # :close est le même geste.
         _exec_ex_command!(app, "son"); Tachikoma.view(app, frame)
         _exec_ex_command!(app, "close"); Tachikoma.view(app, frame)
-        @test app.volet === :fiche && Ressac._sound_doc(app) === nothing
+        @test app.volet.which === :fiche && Ressac._sound_doc(app) === nothing
         @test Ressac._focused_role(app) === :patterns
     end
 
@@ -70,18 +70,18 @@ _vl_rows(tb, h = 40) = [Tachikoma.row_text(tb, y) for y in 1:h]
 
     @testset "une commande qui parle du son du curseur ouvre sa DOC à droite" begin
         app, tb, frame = _vl_app(140)
-        @test app.volet === :fiche
+        @test app.volet.which === :fiche
         # Hors d'un son, :explain n'a rien à expliquer : il le dit, le volet ne bouge pas.
         _exec_ex_command!(app, "explain")
-        @test app.volet === :fiche && Ressac.modal_kind(app) === :explain
+        @test app.volet.which === :fiche && Ressac.modal_kind(app) === :explain
         _key!(app, :escape)
         _set_buffer!(app, "@d1 p\"bd\"\n\n@synth :vol (freq=220) saw(:freq)"; row = 3)
         _exec_ex_command!(app, "explain")
-        @test app.volet === :son && Ressac._sound_doc(app).mode === :explain
+        @test app.volet.which === :son && Ressac._sound_doc(app).mode === :explain
         # Une commande de patterns, elle, ne touche pas au volet.
         _exec_ex_command!(app, "back")
         _exec_ex_command!(app, "mixer")
-        @test app.volet === :fiche
+        @test app.volet.which === :fiche
     end
 
     @testset "chrome — une status line, une barre de touches, une ligne de journal" begin

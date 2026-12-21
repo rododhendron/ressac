@@ -68,7 +68,7 @@ _mf_sound_text(app) = Ressac._sound_text(Ressac._current_sound(app))
     @test !("tabs" in verbs) && !("tabnext" in verbs)              # ni les onglets de sons
     # :synth écrit le son dans le texte, parmi les patterns ; la fiche reste à droite.
     _mfex(app, "synth zorg")
-    @test app.volet === :fiche && Ressac._workspace_mode(app) === :design
+    @test app.volet.which === :fiche && Ressac._workspace_mode(app) === :design
     @test Ressac._focused_role(app) === :synth
     ed = Ressac._patterns_editor(app)
     @test ed === Ressac._active_editor(app)
@@ -98,7 +98,7 @@ end
         _mf_sound!(app, "@synth :sketch (freq=110) saw(:freq)")
         _mfex(app, "son")
         sdoc = Ressac._sound_doc(app)
-        @test app.volet === :son && sdoc isa Ressac.SynthDocPane        # la DOC seule : pas de texte à droite
+        @test app.volet.which === :son && sdoc isa Ressac.SynthDocPane        # la DOC seule : pas de texte à droite
         @test Ressac._focused_pane_impl(app) === sdoc
         # Une pane scindée à côté par le joueur survit aux changements de volet.
         _mfex(app, "back")
@@ -116,7 +116,7 @@ end
         Ressac._edit_text!(Ressac._patterns_editor(app), "@d1 p\"à garder\"\n\n@synth :sketch (freq=110) saw(:freq)")
         _mfex(app, "reset")
         leaves = Ressac._all_leaves(Ressac.current_workspace(app.workspaces).tree)
-        @test length(leaves) == 2 && app.volet === :fiche
+        @test length(leaves) == 2 && app.volet.which === :fiche
         @test Tachikoma.text(Ressac._patterns_editor(app)) == "@d1 p\"à garder\"\n\n@synth :sketch (freq=110) saw(:freq)"
         @test Ressac._sound_doc(app) === nothing
         # un ancien layout à deux workspaces, dont une pane d'édition de son :
@@ -159,13 +159,13 @@ end
         tb2 = Tachikoma.TestBackend(160, 44)
         fr2 = Tachikoma.Frame(tb2.buf, Tachikoma.Rect(1, 1, 160, 44), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
         Tachikoma.view(app2, fr2)
-        @test length(app2.workspaces.workspaces) == 1 && app2.volet === :fiche
+        @test length(app2.workspaces.workspaces) == 1 && app2.volet.which === :fiche
         @test Tachikoma.text(Ressac._patterns_editor(app2)) == "@d1 \"bd\""
         buffers = [b for l in Ressac._all_leaves(Ressac.current_workspace(app2.workspaces).tree)
                      for t in l.tabs if t isa Ressac.EditorPane for b in t.tabs]
         @test length(buffers) == 1 && buffers[1].role === :patterns      # plus de pane d'édition de son
         _mfex(app2, "son")
-        @test app2.volet === :son && Ressac._sound_doc(app2) !== nothing
+        @test app2.volet.which === :son && Ressac._sound_doc(app2) !== nothing
     finally
         Ressac._WAVE_RENDER[] = oldr; Ressac._WAVE_SYNC[] = olds
     end
@@ -198,7 +198,7 @@ end
     Tachikoma.set_text!(ed, join(("ligne $i" for i in 1:15), "\n")); ed.mode = :normal
     _mfscreen(app, tb, frame)
     rect = Ressac._focused_editor_rect(app)
-    leaf_rect = Ressac._workspace_rects(app, ws, app._last_ws_area)[ws.focused_pane]
+    leaf_rect = Ressac._workspace_rects(app, ws, app.screen.ws_area)[ws.focused_pane]
     @test rect.y == leaf_rect.y + 2                          # bordure + bande d'onglets
     # la 11e ligne est rendue à rect.y + 10 : un clic là pose le curseur ligne 11
     y = rect.y + 10

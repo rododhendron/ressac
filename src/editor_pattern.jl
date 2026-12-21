@@ -57,8 +57,8 @@ function _render_playhead!(m::RessacApp, rect::TK.Rect, buf::TK.Buffer)
     last_row  = min(length(ed.lines), first_row + body_h - 1)
     # Prune cache entries outside the visible window so it stays bounded
     # to ~rect.height rows even if the user scrolls a large buffer.
-    for k in keys(m.playhead_cache)
-        (k < first_row || k > last_row) && delete!(m.playhead_cache, k)
+    for k in keys(m.screen.playhead)
+        (k < first_row || k > last_row) && delete!(m.screen.playhead, k)
     end
     for i in first_row:last_row
         screen_row = rect.y + inset_top + (i - 1 - ed.scroll_offset) + _gap_before(ed, i)
@@ -69,12 +69,12 @@ function _render_playhead!(m::RessacApp, rect::TK.Rect, buf::TK.Buffer)
         # frames. nothing-valued cache entries are kept so we don't
         # re-parse lines that don't match the regex.
         line_hash = hash(line_chars)
-        cached = get(m.playhead_cache, i, nothing)
+        cached = get(m.screen.playhead, i, nothing)
         parsed = if cached !== nothing && cached[1] == line_hash
             cached[2]
         else
             p = _playhead_parse(line_chars)
-            m.playhead_cache[i] = (line_hash, p)
+            m.screen.playhead[i] = (line_hash, p)
             p
         end
         parsed === nothing && continue
@@ -100,7 +100,7 @@ end
     _playhead_parse(line_chars) -> Union{Nothing, NamedTuple}
 
 Run the @dN regex + body token-split once per (changed) line. The
-result is cached in `m.playhead_cache` keyed on the line hash so
+result is cached in `m.screen.playhead` keyed on the line hash so
 unchanged rows skip this work. Returning `nothing` when no @dN
 match keeps the cache shape consistent for both match and no-match.
 """
@@ -131,9 +131,9 @@ until the next eval.
 """
 const _EVAL_FLASH_DURATION = 0.6
 function _render_eval_flash!(m::RessacApp, rect::TK.Rect, buf::TK.Buffer)
-    isempty(m.eval_flash_rows) && return
-    age = time() - m.eval_flash_ts
-    age > _EVAL_FLASH_DURATION && (empty!(m.eval_flash_rows); return)
+    isempty(m.screen.flash_rows) && return
+    age = time() - m.screen.flash_ts
+    age > _EVAL_FLASH_DURATION && (empty!(m.screen.flash_rows); return)
     # Fade: full strength at age=0, none at duration. We pick :success
     # for the first half, then :accent dim — gives a "green then settle"
     # feel without needing per-cell alpha.
@@ -146,7 +146,7 @@ function _render_eval_flash!(m::RessacApp, rect::TK.Rect, buf::TK.Buffer)
          ndigits(max(length(ed.lines), 1)) + 1 : 0
     first_row = ed.scroll_offset + 1
     last_row  = first_row + rect.height - 1
-    for row in m.eval_flash_rows
+    for row in m.screen.flash_rows
         (row < first_row || row > last_row) && continue
         screen_y = rect.y + (row - first_row) + _gap_before(ed, row)
         (row <= length(ed.lines) && screen_y < rect.y + rect.height) || continue

@@ -25,9 +25,9 @@ jouable, la liste arrive quand sccode.org répond. `n` / `p` paginent.
 """
 function _open_sccode!(m::RessacApp; tag::AbstractString = "")
     _open_modal!(m, :sccode)
-    _picker_reset!(m.sccode); _picker_search!(m.sccode, false)
-    m.sccode_tag = String(tag)
-    m.sccode_entries = _SccodeEntry[]
+    _picker_reset!(m.sccode.pk); _picker_search!(m.sccode.pk, false)
+    m.sccode.tag = String(tag)
+    m.sccode.entries = _SccodeEntry[]
     _sccode_load_page!(m, 1)
 end
 
@@ -35,20 +35,20 @@ end
 # est encore celle qu'on attend (le joueur a pu changer de page, de tag, ou
 # fermer la modale entre-temps).
 function _sccode_load_page!(m::RessacApp, page::Int)
-    tag = m.sccode_tag
-    m.sccode_loading = true
-    m.sccode_wanted = (page, tag)
+    tag = m.sccode.tag
+    m.sccode.loading = true
+    m.sccode.wanted = (page, tag)
     _push_app_log!(m, "[INFO] sccode : chargement $(isempty(tag) ? "" : "tag=$(tag), ")page $(page)…")
     _background!(() -> _sccode_fetch_list(page; tag = tag)) do entries, err
-        m.sccode_wanted == (page, tag) || return          # une demande plus récente est en route
-        m.sccode_loading = false
+        m.sccode.wanted == (page, tag) || return          # une demande plus récente est en route
+        m.sccode.loading = false
         if err !== nothing
             _push_app_log!(m, "[ERROR] sccode page $page : $(sprint(showerror, err))")
             return
         end
-        m.sccode_entries = entries
-        m.sccode_page = page
-        m.sccode.list.selected = 1; m.sccode.list.offset = 0
+        m.sccode.entries = entries
+        m.sccode.page = page
+        m.sccode.pk.list.selected = 1; m.sccode.pk.list.offset = 0
         _push_app_log!(m, "[INFO] sccode page $page — $(length(entries)) entrées")
     end
     return
@@ -139,23 +139,23 @@ Apply the live query filter against title + id (case-insensitive
 substring). When the query is empty just returns the raw list.
 """
 function _sccode_filtered(m::RessacApp)
-    q = lowercase(_picker_query(m.sccode))
-    isempty(q) && return m.sccode_entries
-    return [e for e in m.sccode_entries
+    q = lowercase(_picker_query(m.sccode.pk))
+    isempty(q) && return m.sccode.entries
+    return [e for e in m.sccode.entries
             if occursin(q, lowercase(e.title)) || occursin(q, lowercase(e.id))]
 end
 
 # Pose les entrées filtrées dans le picker, formatées pour `width` colonnes.
 function _sccode_sync!(m::RessacApp, width::Int = 80)
     filtered = _sccode_filtered(m)
-    _picker_set!(m.sccode, [TK.ListItem(first("#$(rpad(e.id, 8)) $(e.title)", width)) for e in filtered], filtered)
+    _picker_set!(m.sccode.pk, [TK.ListItem(first("#$(rpad(e.id, 8)) $(e.title)", width)) for e in filtered], filtered)
     return filtered
 end
 
-_sccode_cur(m::RessacApp) = (_sccode_sync!(m); _picker_selected(m.sccode))
+_sccode_cur(m::RessacApp) = (_sccode_sync!(m); _picker_selected(m.sccode.pk))
 
 function _handle_sccode_key!(m::RessacApp, evt::TK.KeyEvent)
-    pk = m.sccode
+    pk = m.sccode.pk
     # Mode recherche : Échap / Entrée en sortent (le filtre reste).
     if pk.searching
         (evt.key === :escape || evt.key === :enter) && (_picker_search!(pk, false); return)
@@ -205,8 +205,8 @@ _load_sccode_by_entry!(m::RessacApp, entry::_SccodeEntry) =
     _sccode_import!(m, entry.id; title = entry.title, then = _ -> (modal_kind(m) === :sccode && (_close_modal!(m))))
 
 function _sccode_paginate!(m::RessacApp, delta::Int)
-    new_page = max(1, m.sccode_page + delta)
-    new_page == m.sccode_page && return
+    new_page = max(1, m.sccode.page + delta)
+    new_page == m.sccode.page && return
     _sccode_load_page!(m, new_page)
 end
 
@@ -221,26 +221,26 @@ function _render_sccode_modal!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
         w_max = 120,
         h_target = max(10, area.height - 4))
     inner.width < 20 && return
-    if m.sccode_loading
+    if m.sccode.loading
         TK.set_string!(buf, inner.x + 1, inner.y, "fetching…", TK.tstyle(:warning))
         return
     end
     # Saisie (ligne 1), liste (2..fin-1), pied (dernière ligne).
     filtered = _sccode_sync!(m, inner.width - 3)
     n = length(filtered)
-    _picker_render_input!(m.sccode, TK.Rect(inner.x, inner.y, inner.width, 1), buf;
+    _picker_render_input!(m.sccode.pk, TK.Rect(inner.x, inner.y, inner.width, 1), buf;
                           hint = "/ pour chercher · n / p changent de page · Espace écoute · Entrée charge")
     body_h = inner.height - 2
     if n == 0
-        q = _picker_query(m.sccode)
+        q = _picker_query(m.sccode.pk)
         msg = isempty(q) ? "(aucune entrée — n pour la page suivante)" : "(rien pour « $q »)"
         TK.set_string!(buf, inner.x + 1, inner.y + 1, msg, TK.tstyle(:text_dim))
     else
-        _picker_render_list!(m.sccode, TK.Rect(inner.x, inner.y + 1, inner.width, body_h), buf)
+        _picker_render_list!(m.sccode.pk, TK.Rect(inner.x, inner.y + 1, inner.width, body_h), buf)
     end
     # Page indicator (last row).
-    pageinfo = "page $(m.sccode_page) · $(n) shown of $(length(m.sccode_entries))"
-    isempty(m.sccode_tag) || (pageinfo *= " · tag=$(m.sccode_tag)")
+    pageinfo = "page $(m.sccode.page) · $(n) shown of $(length(m.sccode.entries))"
+    isempty(m.sccode.tag) || (pageinfo *= " · tag=$(m.sccode.tag)")
     TK.set_string!(buf, inner.x, inner.y + inner.height - 1,
                    first(rpad(pageinfo, inner.width), inner.width),
                    TK.tstyle(:text_dim))
@@ -253,6 +253,6 @@ bind!(:modal_sccode, "Enter", "charger dans une pane synth"; short = "charger", 
 bind!(:modal_sccode, "Space", "aperçu"; group = :view, action = _preview_sccode_filtered!)
 bind!(:modal_sccode, ["n", "p"], "page suivante / précédente"; group = :nav,
       action = (m, evt) -> _sccode_paginate!(m, evt.char == 'n' ? +1 : -1))
-bind!(:modal_sccode, "/", "rechercher"; group = :edit, action = m -> _picker_search!(m.sccode, true))
-mixin_list_nav!(:modal_sccode, (m, key) -> _picker_nav!(m.sccode, key); before = _sccode_sync!)
+bind!(:modal_sccode, "/", "rechercher"; group = :edit, action = m -> _picker_search!(m.sccode.pk, true))
+mixin_list_nav!(:modal_sccode, (m, key) -> _picker_nav!(m.sccode.pk, key); before = _sccode_sync!)
 _bind_modal_common!(:modal_sccode; nav = false)

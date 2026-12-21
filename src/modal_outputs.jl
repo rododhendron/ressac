@@ -76,16 +76,16 @@ function _audio_apply!(m::RessacApp; quiet::Bool = false)
         return (first(audio_graph()), done, problems)      # le graphe d'après, pour l'affichage
     end) do res, err
         if err !== nothing
-            m.audio_note = first(sprint(showerror, err), 100)
-            quiet || _push_app_log!(m, "[ERROR] sorties — $(m.audio_note)")
+            m.audio.note = first(sprint(showerror, err), 100)
+            quiet || _push_app_log!(m, "[ERROR] sorties — $(m.audio.note)")
             return
         end
         (g, done, problems) = res
-        m.audio_graph = g
-        m.audio_note = join(problems, " · ")
+        m.audio.graph = g
+        m.audio.note = join(problems, " · ")
         _audio_tell_sc!(m)
         if !isempty(problems)
-            quiet || _push_app_log!(m, "[WARN] sorties — $(m.audio_note)")
+            quiet || _push_app_log!(m, "[WARN] sorties — $(m.audio.note)")
         elseif done > 0 && !quiet
             _push_app_log!(m, "[INFO] sorties branchées ($done lien$(done > 1 ? "s" : ""))")
         end
@@ -102,12 +102,12 @@ sortie n'a été choisie.
 """
 function _audio_tick!(m::RessacApp)
     alive = _sc_state() === :alive
-    if alive && !m.audio_applied
-        m.audio_applied = true
+    if alive && !m.audio.applied
+        m.audio.applied = true
         s = _audio_settings()
         (isempty(s.main) && isempty(s.casque)) || _audio_apply!(m; quiet = true)
     elseif !alive
-        m.audio_applied = false
+        m.audio.applied = false
     end
     return
 end
@@ -116,7 +116,7 @@ end
 
 function _open_outputs!(m::RessacApp)
     _open_modal!(m, :outputs)
-    _picker_reset!(m.outs); _picker_search!(m.outs, false)
+    _picker_reset!(m.audio.pk); _picker_search!(m.audio.pk, false)
     _outputs_refresh!(m)
 end
 
@@ -124,16 +124,16 @@ end
 function _outputs_refresh!(m::RessacApp)
     _background!(() -> audio_graph()) do res, err
         if err !== nothing
-            m.audio_graph = AudioGraph(); m.audio_note = first(sprint(showerror, err), 100)
+            m.audio.graph = AudioGraph(); m.audio.note = first(sprint(showerror, err), 100)
         else
-            (m.audio_graph, m.audio_note) = res
+            (m.audio.graph, m.audio.note) = res
         end
     end
     return
 end
 
 function _outputs_sync!(m::RessacApp, width::Int = 80)
-    g = something(m.audio_graph, AudioGraph())
+    g = something(m.audio.graph, AudioGraph())
     s = _audio_settings()
     rows = TK.ListItem[]
     for sink in g.sinks
@@ -144,11 +144,11 @@ function _outputs_sync!(m::RessacApp, width::Int = 80)
                 sink.name == s.casque ? TK.tstyle(:secondary, bold = true) : TK.tstyle(:text)   # violet : ce qu'on essaie
         push!(rows, TK.ListItem(first(role * sink.label * extra, width), style))
     end
-    _picker_set!(m.outs, rows, g.sinks)
+    _picker_set!(m.audio.pk, rows, g.sinks)
     return g.sinks
 end
 
-_outputs_cur(m::RessacApp) = (_outputs_sync!(m); _picker_selected(m.outs))
+_outputs_cur(m::RessacApp) = (_outputs_sync!(m); _picker_selected(m.audio.pk))
 
 function _outputs_set_main!(m::RessacApp)
     sink = _outputs_cur(m)
@@ -204,7 +204,7 @@ function _handle_outputs_key!(m::RessacApp, evt::TK.KeyEvent)
 end
 
 function _render_outputs_modal!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
-    sinks = something(m.audio_graph, AudioGraph()).sinks
+    sinks = something(m.audio.graph, AudioGraph()).sinks
     n = length(sinks)
     inner = _render_modal_block!(buf, area;
         title = "SORTIES",
@@ -216,12 +216,12 @@ function _render_outputs_modal!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     _outputs_sync!(m, inner.width - 3)
     list_h = max(1, inner.height - 5)
     if n == 0
-        why = isempty(m.audio_note) ? "Aucune sortie audio trouvée — r pour relire." : m.audio_note
+        why = isempty(m.audio.note) ? "Aucune sortie audio trouvée — r pour relire." : m.audio.note
         TK.set_string!(buf, inner.x, inner.y, first(why, inner.width), TK.tstyle(:text_dim))
     else
         # Les noms des colonnes, puis la liste : le rôle (sortie, casque), la sortie, ce qu'il faut en savoir.
         TK.set_string!(buf, inner.x, inner.y, first("  RÔLE     SORTIE", inner.width), TK.Style(fg = _ui().n))
-        _picker_render_list!(m.outs, TK.Rect(inner.x, inner.y + 1, inner.width, min(list_h - 1, n)), buf)
+        _picker_render_list!(m.audio.pk, TK.Rect(inner.x, inner.y + 1, inner.width, min(list_h - 1, n)), buf)
     end
     y = inner.y + inner.height - 4
     lines = Tuple{String,Symbol}[]
@@ -229,7 +229,7 @@ function _render_outputs_modal!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
                   s.preview ? "Le casque entend la sortie, plus ce que tu essaies — que lui seul entend." :
                               "Le casque entend la même chose que la sortie. p : ce que tu essaies, pour lui seul.", :text))
     push!(lines, ("L'enregistrement (:rec) ne prend que la sortie principale.", :text_dim))
-    isempty(m.audio_note) || n == 0 || push!(lines, (m.audio_note, :warning))
+    isempty(m.audio.note) || n == 0 || push!(lines, (m.audio.note, :warning))
     for (i, (txt, color)) in enumerate(lines)
         y + i <= inner.y + inner.height - 1 || break
         TK.set_string!(buf, inner.x, y + i, first(txt, inner.width), TK.tstyle(color))
@@ -244,5 +244,5 @@ bind!(:modal_outputs, "p", "ce que j'essaie : dans le casque seulement / partout
       action = _casque_toggle!)
 bind!(:modal_outputs, "r", "relire les sorties (un casque qu'on vient d'allumer)"; short = "relire", group = :nav,
       action = _outputs_refresh!)
-mixin_list_nav!(:modal_outputs, (m, key) -> _picker_nav!(m.outs, key); before = _outputs_sync!)
+mixin_list_nav!(:modal_outputs, (m, key) -> _picker_nav!(m.audio.pk, key); before = _outputs_sync!)
 _bind_modal_common!(:modal_outputs; nav = false)

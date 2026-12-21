@@ -116,7 +116,7 @@ end
                              "@synth :essai (freq=220, sustain=0.5) saw(:freq) |> rlpf(800, 0.3) |> tanh_drive(2)")
         _exec_ex_command!(app, "son")
         sdoc = Ressac._sound_doc(app)
-        node = app.volets[:son]
+        node = app.volet.nodes[:son]
         scr = (draw(140); draw(140))
         # Le volet ne porte que la DOC : le texte du son est à gauche, parmi les patterns.
         @test node isa Ressac.PaneLeaf && only(node.tabs) === sdoc

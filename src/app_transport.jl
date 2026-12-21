@@ -12,8 +12,8 @@ timestamped filename so successive recordings don't clobber.
 function _start_recording!(m::RessacApp, name=nothing)
     sched = live_scheduler()
     sched === nothing && (_push_app_log!(m, "[ERROR] rec : pas de session live"); return)
-    if m.recording
-        _push_app_log!(m, "[WARN] rec : déjà en enregistrement → $(m.recording_path)")
+    if m.recording.on
+        _push_app_log!(m, "[WARN] rec : déjà en enregistrement → $(m.recording.path)")
         return
     end
     dir = joinpath(_project_dir(), "recordings")
@@ -26,9 +26,9 @@ function _start_recording!(m::RessacApp, name=nothing)
     end
     path = joinpath(dir, fname)
     send_osc(sched.osc, "/ressac/recStart", Any[path])
-    m.recording = true
-    m.recording_path = path
-    m.recording_start_ts = time()
+    m.recording.on = true
+    m.recording.path = path
+    m.recording.start_ts = time()
     _push_app_log!(m, "[INFO] rec ● → $(path)")
 end
 
@@ -41,19 +41,19 @@ WAV file cleanly; the user can immediately play it back from disk.
 function _stop_recording!(m::RessacApp)
     sched = live_scheduler()
     sched === nothing && return
-    if !m.recording
+    if !m.recording.on
         _push_app_log!(m, "[WARN] rec stop : pas d'enregistrement en cours")
         return
     end
     send_osc(sched.osc, "/ressac/recStop")
-    secs = round(time() - m.recording_start_ts; digits=1)
-    _push_app_log!(m, "[INFO] rec ■ $(secs)s → $(m.recording_path)")
-    m.recording = false
-    m.recording_path = ""
+    secs = round(time() - m.recording.start_ts; digits=1)
+    _push_app_log!(m, "[INFO] rec ■ $(secs)s → $(m.recording.path)")
+    m.recording.on = false
+    m.recording.path = ""
 end
 
 _toggle_recording!(m::RessacApp) =
-    m.recording ? _stop_recording!(m) : _start_recording!(m)
+    m.recording.on ? _stop_recording!(m) : _start_recording!(m)
 
 """
     _export_current_synth!(m; duration = 4.0)
@@ -77,7 +77,7 @@ function _export_current_synth!(m::RessacApp; duration::Float64 = 4.0, pre_roll:
     sched = live_scheduler()
     sched === nothing &&
         (_push_app_log!(m, "[ERROR] export : pas de session live"); return)
-    m.recording &&
+    m.recording.on &&
         (_push_app_log!(m, "[WARN] export : arrête d'abord le :rec en cours"); return)
     tab = _current_sound(m)
     dir = joinpath(_project_dir(), "recordings")
@@ -89,9 +89,9 @@ function _export_current_synth!(m::RessacApp; duration::Float64 = 4.0, pre_roll:
     hush!(sched)
     # 2. open the WAV.
     send_osc(sched.osc, "/ressac/recStart", Any[path])
-    m.recording = true
-    m.recording_path = path
-    m.recording_start_ts = time()
+    m.recording.on = true
+    m.recording.path = path
+    m.recording.start_ts = time()
     _push_app_log!(m, "[INFO] export ● $(fname) ($(duration)s)")
     # 3+4. Les attentes tournent en fond (`_background!`) ; tout ce qui
     # touche à l'app (jouer le son, fermer la prise, écrire le journal)
@@ -112,8 +112,8 @@ function _export_current_synth!(m::RessacApp; duration::Float64 = 4.0, pre_roll:
         end
         _background!(() -> (sleep(duration);
                             send_osc(sched.osc, "/ressac/recStop"))) do _, err2
-            m.recording = false
-            m.recording_path = ""
+            m.recording.on = false
+            m.recording.path = ""
             err2 === nothing ? _push_app_log!(m, "[INFO] export ■ → $(path)") :
                                _push_app_log!(m, "[ERROR] export : $(sprint(showerror, err2))")
         end

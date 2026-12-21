@@ -175,7 +175,7 @@ end
 
 Draw the current scope frame into `area`. Pulls latest data from the
 dernière trame (`scope_frame()`). amp = bouncing meter; wave = braille
-waveform via Canvas (zoom from `m.scope_zoom`); spectrum = vertical
+waveform via Canvas (zoom from `m.scope.zoom`); spectrum = vertical
 bars (1 column per band).
 """
 function _render_app_scope(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
@@ -185,7 +185,7 @@ function _render_app_scope(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     h < 2 && return
     # Title row — show the zoom for wave so the user sees the keys' effect.
     title = if type === :wave
-        "scope: wave  Y×$(round(m.scope_zoom; digits=2)) X×$(round(m.scope_zoom_x; digits=2))   (+/-/= amp,  >/</= time)"
+        "scope: wave  Y×$(round(m.scope.zoom; digits=2)) X×$(round(m.scope.zoom_x; digits=2))   (+/-/= amp,  >/</= time)"
     elseif type === :reservoir
         rname = _APP_SCOPE_RESERVOIR_NAME[]
         sp = round(_APP_SCOPE_RESERVOIR_SPAN[]; digits=2)
@@ -221,7 +221,7 @@ function _render_app_scope(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
         _app_render_amp(data, body_area, buf)
     elseif type === :wave
         _app_render_wave(data, body_area, buf;
-                         zoom = m.scope_zoom, zoom_x = m.scope_zoom_x)
+                         zoom = m.scope.zoom, zoom_x = m.scope.zoom_x)
     elseif type === :spectrum
         _app_render_spectrum(data, body_area, buf)
     elseif type === :xy

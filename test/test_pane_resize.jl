@@ -103,12 +103,12 @@ end
         _prscreen(app, tb, frame)
         ws = Ressac.current_workspace(app.workspaces)
         root = ws.tree
-        bs = Ressac._boundaries(root, app._last_ws_area)
+        bs = Ressac._boundaries(root, app.screen.ws_area)
         @test length(bs) == 2
         b = only(x for x in bs if x.cont === root)
-        @test b.dir === :h && b.i == 1 && b.size == app._last_ws_area.w
+        @test b.dir === :h && b.i == 1 && b.size == app.screen.ws_area.w
         # la bordure est la dernière colonne de la pane de gauche
-        rects = Ressac._workspace_rects(app, ws, app._last_ws_area)
+        rects = Ressac._workspace_rects(app, ws, app.screen.ws_area)
         left = rects[Ressac._all_leaves(root.children[1])[1].id]
         @test b.pos == left.x + left.w - 1
         y = b.lo + 3
@@ -128,7 +128,7 @@ end
         @test collect(Tachikoma.row_text(tb, y))[b.pos] != '┃'
         # la frontière entre la DOC du son et le journal
         # (relue : la colonne de droite vient de bouger)
-        bv = only(x for x in Ressac._boundaries(root, app._last_ws_area) if x.dir === :v)
+        bv = only(x for x in Ressac._boundaries(root, app.screen.ws_area) if x.dir === :v)
         x = bv.lo + 3
         side = root.children[2]
         @test side.ratios ≈ [0.5, 0.5]

@@ -34,7 +34,7 @@ coupées.
 | A3 | L'état du scope et les fils | FF-TÂCHES sans `app_transport.jl` ni `pane_synthdoc.jl`, `Timer` justifiés ; plus aucune écriture sans verrou depuis le listener | fait (2026-12-19), voir le bilan plus bas |
 | A4 | `SynthDSL` sans paramètres cachés | FF-COUCHES : 0 entrée depuis `synth_*.jl` ; `_AUDITION_ARGS`, `_DRONE_CAPTURE`, `_INSTALLING_SYNTH` sortent de FF-GLOBAUX | fait (2026-12-19), voir le bilan plus bas |
 | A5 | Un seul mode | FF-MODES : `mode` + l'overlay | fait (2026-12-21, six lots), voir les bilans plus bas |
-| A6 | `RessacApp` en parties | FF-APP : objectif ≤ 60 champs | grande |
+| A6 | `RessacApp` en parties | FF-APP : objectif ≤ 60 champs | fait (2026-12-21) : 45 champs, voir le bilan plus bas |
 | A7 | `tick!` puis `view` | FF-VUE écrite et verte | moyenne |
 | A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | moyenne |
 | A9 | Le joueur dans un bac à sable | FF-MAIN vide | moyenne |
@@ -379,6 +379,35 @@ bougent pas (les tests lisent `Ressac.visual_sel(app)` et
 
 - Prochaine étape : A6 (`RessacApp` en parties, ≤ 60 champs), à commencer
   par l'état des modales.
+
+**Bilan d'A6, au 2026-12-21.** FF-APP passe de 110 à 45 champs
+(objectif ≤ 60). Dix-neuf parties, dans `src/app_parts.jl` (nouveau
+fichier, inclus juste avant `app_model.jl`) :
+
+- une par modale qui a plus qu'un picker : `ModalText` (la vue et le
+  défilement des modales texte, `:explain`, la liste longue), `HelpState`,
+  `SnipState`, `ReserveState`, `SccodeState`, `BrowserState`,
+  `EvolveState`, `AudioOut` (`:sorties`) ; les modales à un seul picker
+  gardent leur champ (`synthlib`, `pats`, `palette`, `at_pk`) ;
+- `ScreenCache` : ce que le dernier rendu laisse (caches du playhead, des
+  pixels et des pistes, lignes flashées, zones cliquables, rectangles
+  mémorisés). *Analyse :* les regrouper prépare A7, qui doit séparer ce
+  que `view` écrit de l'état de la session ;
+- `Completion` (les candidats et la suggestion fantôme), `PrefixState`
+  (which-key), `SlotState`, `SessionInfo`, `ExploreState`, `ShowFlags`
+  (pistes, pixels, rangées, calme), `VoletState`, `ScopeView`,
+  `AuditionT` (la note de T et T tenu ; `AuditionState` existe déjà dans
+  `synth_audition.jl`), `RecordingState`.
+
+`RessacApp` range ses 45 champs par thème (mode de saisie, modes à
+état, modales, session et slots, écran) au lieu de l'ordre d'arrivée.
+Les accès changent de forme (`m.sccode_page` → `m.sccode.page`,
+`m.ghost` → `m.completion.ghost`, `m.volet` → `m.volet.which`) ; la
+réécriture est mécanique (une regex limitée aux receveurs `m`, `app`,
+`app2`, `app3`, qui laisse `cl.completion_*` de `CommandLine` et
+`p.explain_lines` d'une pane), sur 60 fichiers dont les tests. Aucun
+comportement ne change. FF-GLOBAUX, FF-MODES et FF-TESTS-PRIVÉS ne
+bougent pas.
 
 ## A7 — `tick!` puis `view`
 

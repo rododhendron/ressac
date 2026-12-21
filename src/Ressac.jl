@@ -120,6 +120,7 @@ include("pixel_types.jl")        # PixelNote, PixelLane, PixelScene
 include("atelier_types.jl")      # LinkSpan, AtelierItem, AtelierState
 include("slot_state.jl")         # blocs @dN du texte + état de chaque ligne (pur)
 include("app_input_mode.jl")     # le mode de saisie exclusif (InputMode), un seul champ
+include("app_parts.jl")          # les parties de RessacApp (R7) : modales, rendu, complétion…
 include("app_model.jl")          # RessacApp + accesseurs + workspace par défaut
 include("app_jobs.jl")           # travail lent hors de la tâche UI (_background!, _drain_jobs!)
 include("app_hover.jl")          # bulle de glossaire au survol (avant les étapes clavier)
@@ -630,7 +631,7 @@ end
         _open_sound!(app, "warm_synth")
         Tachikoma.view(app, frame)
         # Tab cycle.
-        app.completion_idx = 0
+        app.completion.idx = 0
         ed = _active_editor(app)
         ed.mode = :insert
         _load_text!(ed, "@d1 p\"bd\" |> gai")
@@ -663,10 +664,10 @@ end
 
         # Sccode in-memory paths (no network): seed entries, drive nav + filter.
         app.mode = ModalMode(:sccode)
-        app.sccode_entries = [_SccodeEntry("1-aaa", "Warm Synth"),
+        app.sccode.entries = [_SccodeEntry("1-aaa", "Warm Synth"),
                               _SccodeEntry("1-bbb", "Warm Bass"),
                               _SccodeEntry("1-ccc", "Cold Pad")]
-        app.sccode.list.selected = 1
+        app.sccode.pk.list.selected = 1
         Tachikoma.update!(app, Tachikoma.KeyEvent(:char, '/', Tachikoma.key_press))
         for c in "warm"
             Tachikoma.update!(app, Tachikoma.KeyEvent(:char, c, Tachikoma.key_press))

@@ -215,14 +215,18 @@ l'insertion elle-même est `ed.mode` dans le `CodeEditor`.
 sous-structure qui a un nom et un responsable (l'état d'une modale, du
 piano, du tap, de l'atelier…).
 
-*Mesure :* **FF-APP** (`fieldcount(RessacApp)`). *État :* 110, gelé
+*Mesure :* **FF-APP** (`fieldcount(RessacApp)`). *État :* 45, gelé ;
+objectif ≤ 60 atteint à l'étape A6 (2026-12-21). Les parties sont dans
+`src/app_parts.jl` : une par modale qui a plus qu'un picker (`SccodeState`,
+`BrowserState`, `EvolveState`, `AudioOut`…), `Completion`, `SlotState`,
+`SessionInfo`, `ScreenCache` (ce que le dernier rendu laisse : caches et
+zones cliquables) et quelques autres ; `RessacApp` les range par thème
+(mode de saisie, modales, session et slots, écran). Avant A6 : 110
 (142 avant A5 : les 13 champs du piano, du tap et de la pause sont devenus
 `mode`, `piano::PianoState` et `tap::TapState` ; `loop`, `modul`, les
 cinq `pending_*`, `modal` et `help_return` sont entrés dans `mode` ; les
 neuf champs du visuel et des trous de snippet sont `overlay`, les six du
 `.` de vim sont `vim::VimRepeat`).
-L'état de chaque modale (environ 35 champs) devient une partie à
-l'étape A6.
 
 ### R8 — Dessiner ne change rien
 
@@ -337,7 +341,7 @@ qui note la variance d'un job à l'autre).
 | FF-GLOBAUX | R3 | conteneurs mutables et globaux non constants | parse | statique | CI | **en place**, 179 gelés |
 | FF-TÂCHES | R4 | sites `@async` / `@spawn` / `Task` / `Timer(f, …)`, par fichier | parse | statique | CI | **en place**, 5 fichiers gelés |
 | FF-MODES | R6 | champs de mode de `RessacApp` | `fieldnames` | statique | CI | **en place**, `mode` et `overlay` (cible) |
-| FF-APP | R7 | nombre de champs de `RessacApp` | `fieldcount` | statique | CI | **en place**, 110 |
+| FF-APP | R7 | nombre de champs de `RessacApp` | `fieldcount` | statique | CI | **en place**, 45 (objectif ≤ 60 atteint) |
 | FF-PLUGIN-NOMMÉ | R9 | `Main.X` et noms de dossiers de plugins dans `src/` | parse | statique | CI | **en place**, 13 gelés |
 | FF-MAIN | R10 | `Core.eval(Main, …)`, `include(Main, …)`, `@eval Main`, par fichier | parse | statique | CI | **en place**, 9 fichiers gelés |
 | FF-TESTS-PRIVÉS | R11 | noms privés de Ressac atteints par `test/` | regex | statique | CI | **en place**, 464 gelés |
