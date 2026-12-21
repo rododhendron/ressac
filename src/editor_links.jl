@@ -184,8 +184,10 @@ end
 # le maillon ; toute autre touche annule, sans être rejouée.
 function _pending_obj_engine!(m::RessacApp, evt::TK.KeyEvent)
     evt.action === TK.key_press || return true
-    (op, kind) = m.pending_obj
-    m.pending_obj = nothing
+    mode = m.mode
+    mode isa ObjectPending || return true
+    (op, kind) = (mode.op, mode.kind)
+    _leave_mode!(m, ObjectPending)
     ed = _active_editor(m)
     (ed === nothing || evt.key !== :char) && return true
     evt.char == 'm' && _link_op!(m, ed, op, kind)

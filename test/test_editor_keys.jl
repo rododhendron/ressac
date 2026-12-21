@@ -28,7 +28,7 @@ function _ek_fresh!(app, ed, txt; col = 0)
     Tachikoma.set_text!(ed, txt)
     ed.cursor_row = 1; ed.cursor_col = col; ed.mode = :normal
     ed.pending_key = nothing
-    app.pending_leader = false; app.pending_find = nothing
+    app.mode = Ressac.NormalMode()
 end
 
 @testset "r remplace par n'importe quel caractère, même piégé ailleurs" begin
@@ -37,7 +37,7 @@ end
         _ek_fresh!(app, ed, "abc")
         _ekkey(app, 'r'); _ekkey(app, c)
         @test Tachikoma.text(ed) == string(c) * "bc"
-        @test !app.pending_leader            # Espace n'a pas ouvert le menu
+        @test !(app.mode isa Ressac.LeaderPending)   # Espace n'a pas ouvert le menu
         @test ed.mode === :normal
     end
     # `!` seul déclenche toujours le panic, Espace seul ouvre toujours le menu
@@ -46,7 +46,7 @@ end
     @test occursin("PANIC", app.logs[end])
     _ek_fresh!(app, ed, "abc")
     _ekkey(app, ' ')
-    @test app.pending_leader
+    @test app.mode isa Ressac.LeaderPending
     _ekkey(app, :escape)
 end
 
@@ -69,12 +69,24 @@ end
     n = length(app.logs)
     _ekkey(app, 'f'); _ekkey(app, 'z')
     @test ed.cursor_col == 0 && length(app.logs) == n
-    @test app.pending_find === nothing
+    @test !(app.mode isa Ressac.FindPending)
     # Échap annule l'attente
     _ek_fresh!(app, ed, "abcd")
-    _ekkey(app, 'f'); @test app.pending_find == 'f'
+    _ekkey(app, 'f'); @test app.mode == Ressac.FindPending('f')
     _ekkey(app, :escape)
-    @test app.pending_find === nothing && ed.cursor_col == 0
+    @test !(app.mode isa Ressac.FindPending) && ed.cursor_col == 0
+end
+
+@testset "une seule touche en attente : Ctrl-w ferme `f`, Échap ne la rouvre pas" begin
+    # Avant A5, `pending_find` survivait au mode pane : `f`, Ctrl-w, Échap,
+    # puis `d` cherchait encore un `d`. Le mode est désormais un seul champ.
+    app, ed, _, _ = _ek_app()
+    _ek_fresh!(app, ed, "abcd")
+    _ekkey(app, 'f'); @test app.mode isa Ressac.FindPending
+    Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w'))
+    @test app.mode isa Ressac.PaneMode
+    _ekkey(app, :escape); @test app.mode isa Ressac.NormalMode
+    _ekkey(app, 'l'); @test ed.cursor_col == 1             # un mouvement, pas une cible de `f`
 end
 
 @testset "les caractères spéciaux s'écrivent en insertion" begin

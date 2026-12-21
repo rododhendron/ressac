@@ -55,6 +55,38 @@ struct ModulMode <: InputMode
     s::ModulState
 end
 
+"""
+    PendingMode
+
+Une touche qui attend la suivante, dans l'éditeur en mode normal : le
+leader (Espace), `f`/`t`, `gc`, un opérateur suivi de `a`/`i`, l'atelier
+(`&`). Un seul à la fois : en ouvrir un, ou entrer dans un autre mode
+(`Ctrl-w`, MODUL…), ferme celui qui attendait.
+"""
+abstract type PendingMode <: InputMode end
+
+"Espace pressé : la touche suivante choisit dans le leader (snippet, maillon)."
+struct LeaderPending <: PendingMode end
+
+"`f` / `F` / `t` / `T` pressé : la touche suivante est le caractère cherché."
+struct FindPending <: PendingMode
+    motion::Char
+end
+
+"`gc` attend son mouvement ; `obj` vaut \"\" après `gc`, \"a\" / \"i\" quand un objet texte suit."
+struct CommentPending <: PendingMode
+    obj::String
+end
+
+"Un opérateur (`d`, `c`, `y`) puis `a` / `i` : l'objet texte suit (editor_links.jl)."
+struct ObjectPending <: PendingMode
+    op::Char
+    kind::Char
+end
+
+"`&` pressé : la touche suivante choisit dans l'atelier (atelier.jl)."
+struct AtelierPending <: PendingMode end
+
 "La boucle en cours d'enregistrement, ou `nothing`."
 loop_recording(m) = (mode = m.mode; mode isa LoopMode ? mode.rec : nothing)
 

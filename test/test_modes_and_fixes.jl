@@ -214,13 +214,13 @@ end
         app, tb, frame = _mf_app()
         ed = _mf_sound!(app, "@synth :sketch (freq=220) saw(:freq)")
         _mfkey(app, ' ')
-        @test app.pending_leader
+        @test app.mode isa Ressac.LeaderPending
         scr = _mfscreen(app, tb, frame)
         @test occursin("passe-bas", scr) || occursin("saturation", scr)   # which-key du son
         _mfkey(app, 't')
         @test occursin("|> tanh_drive(", _mf_sound_text(app))
         @test startswith(Tachikoma.text(ed), "@d1 p\"bd\"\n\n@synth :sketch")    # le pattern n'a pas bougé
-        @test !app.pending_leader
+        @test !(app.mode isa Ressac.LeaderPending)
         # hors du bloc, Espace est le leader des patterns
         ed.cursor_row = 1
         _mfkey(app, ' ')
@@ -303,7 +303,7 @@ end
         # depuis la DOC : Espace ouvre le leader DSL et le maillon va dans le texte
         Ressac._focus_pane!(app, sdoc)
         _mfkey(app, ' ')
-        @test app.pending_leader
+        @test app.mode isa Ressac.LeaderPending
         @test Ressac._visible_layers(app) == ([(:leader_synth, app)], "Space")
         _mfkey(app, 't')
         @test occursin("|> tanh_drive(", _mf_sound_text(app))

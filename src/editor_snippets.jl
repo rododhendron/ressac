@@ -5,8 +5,9 @@
 # to $2 / $3 / … (Shift-Tab goes back). Esc exits placeholder mode
 # and falls back to standard insert→normal on the second press.
 #
-# Extracted from app.jl. The model fields driving this (pending_leader,
-# placeholder_active, placeholder_row, placeholder_cols, placeholder_idx)
+# Extracted from app.jl. The leader waiting for its key is
+# `LeaderPending` in `m.mode` (app_input_mode.jl); the placeholder fields
+# (placeholder_active, placeholder_row, placeholder_cols, placeholder_idx)
 # stay on RessacApp.
 
 """

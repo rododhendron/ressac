@@ -102,14 +102,13 @@ non-empty), and the focus toggle for keystroke routing.
     # :line (capital V, whole-line yank/delete) or :char (lowercase v,
     # character-wise across rows). Default :line for backward compat.
     visual_kind::Symbol          = :line
-    # Space-leader snippet expansion. `pending_leader` flips true after
-    # Space in normal mode and waits for the trigger char; the trigger
-    # expands a template that may contain $1, $2, … placeholders.
-    # `placeholder_active` is then true while the user fills them, with
-    # Tab navigating to the next position. All positions are tracked on
-    # the same `placeholder_row` for now (every current template fits a
-    # single line; multi-line would require a parallel `placeholder_rows`).
-    pending_leader::Bool         = false
+    # Space-leader snippet expansion. Space in normal mode enters
+    # `LeaderPending` (m.mode, app_input_mode.jl) and waits for the trigger
+    # char; the trigger expands a template that may contain $1, $2, …
+    # placeholders. `placeholder_active` is then true while the user fills
+    # them, with Tab navigating to the next position. All positions are
+    # tracked on the same `placeholder_row` for now (every current template
+    # fits a single line; multi-line would require a parallel `placeholder_rows`).
     # Le buffer auquel appartiennent la sélection visuelle et les trous de
     # snippet en cours : ces états n'ont de sens que dans LEUR texte. Dès
     # que le focus passe ailleurs (ou que la ligne visée n'existe plus),
@@ -193,16 +192,8 @@ non-empty), and the focus toggle for keystroke routing.
     evolve_count::Int            = 8
     evolve_rng::Random.MersenneTwister = Random.MersenneTwister(0)
     palette::Picker              = _picker(; searching = true)   # la palette est d'abord une barre de recherche
-    # `f` / `F` / `t` / `T` en attente du caractère à chercher sur la ligne,
-    # et le dernier couple (motion, caractère) pour `;` et `,`.
-    pending_find::Union{Nothing,Char} = nothing
-    # `gc` attend son mouvement (editor_comment.jl) : "" après `gc`, "a" / "i"
-    # quand un objet texte suit.
-    pending_gc::Union{Nothing,String} = nothing
-    # Un opérateur puis `a` / `i` : l'objet texte suit (editor_links.jl).
-    pending_obj::Union{Nothing,Tuple{Char,Char}} = nothing
-    # L'atelier (atelier.jl) : `&` attend sa touche ; l'essai en cours et sa liste.
-    pending_atelier::Bool = false
+    # L'atelier (atelier.jl) : l'essai en cours et sa liste (`&` qui attend
+    # sa touche est `AtelierPending`, dans m.mode).
     atelier::Union{Nothing,AtelierState} = nothing
     at_pk::Picker = _picker()
     # Un son à redéfinir quand la main s'arrête de tirer un nombre : (le son, échéance).
@@ -220,6 +211,7 @@ non-empty), and the focus toggle for keystroke routing.
     audio_graph::Union{Nothing,AudioGraph} = nothing
     audio_note::String = ""
     audio_applied::Bool = false
+    # Le dernier couple (motion, caractère) de `f` / `t`, pour `;` et `,`.
     last_find::Union{Nothing,Tuple{Char,Char}} = nothing
     logs::Vector{String}         = String[]
     quit::Bool                   = false
@@ -258,7 +250,9 @@ non-empty), and the focus toggle for keystroke routing.
     # Le mode exclusif (app_input_mode.jl) : NormalMode, PausedMode (`:pause`
     # gèle le rendu pour copier du texte, une touche reprend), PianoMode,
     # TapMode, LoopMode (une boucle s'enregistre), ModulMode (gm, la
-    # réglette tenue). Entrer dans un mode, c'est remplacer ce champ.
+    # réglette tenue), PaneMode (Ctrl-w), et les touches en attente de la
+    # suivante (PendingMode : leader, f/t, gc, objet texte, atelier).
+    # Entrer dans un mode, c'est remplacer ce champ.
     mode::InputMode              = NormalMode()
     # Held-T acceleration state. last_t_fire = time() of the previous
     # `_test_current_synth!` call; t_hold_interval_ms = current wait
