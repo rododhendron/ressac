@@ -4,6 +4,17 @@ All notable changes to this project. The first entries (May 2026) are grouped
 by the sprints that produced them; later ones by month, summarised from the
 commit history.
 
+## [Unreleased] — Julia 1.13 (2026-12-21)
+
+### Changed — behaviour you may notice
+- **Random draws no longer depend on the Julia version.** `rand_pat`,
+  `perlin`, `uniform`, `walk`, `?`, `[a|b]`, `shuffle`, `degradeBy`,
+  `sometimes`… used Julia's `hash`, whose values changed in Julia 1.13
+  (and may change again). They now use Ressac's own 64-bit hash
+  (`_stable_hash`, `src/core_patterns.jl`): every random sequence changes
+  once more, then sounds the same on every Julia version. A test pins the
+  values (`test/test_frontieres.jl`, test 1b).
+
 ## [Unreleased] — audit of 2026-11-16
 
 Everything below came out of a full audit (pattern engine, synthesis side,

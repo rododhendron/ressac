@@ -207,14 +207,70 @@ query(p::Pattern, s::Real, e::Real) = p(_to_rat(s), _to_rat(e))
 # ── Hasard déterministe ──────────────────────────────────────────────
 # Tout tirage du moteur est une fonction de sa clé (un instant, un cycle, un
 # rang) : deux rendus du même cycle donnent le même son. Une seule source,
-# `_u01` — `hash` de Julia suivi du mélangeur de splitmix64, parce que les
-# bits bas de `hash` (et son second argument) sont trop peu mélangés pour
-# être réduits tels quels par un modulo.
+# `_u01`, sur une empreinte maison (`_stable_hash`) et non sur `Base.hash`,
+# dont les valeurs changent d'une version de Julia à l'autre (1.13 : NEWS,
+# « The `hash` algorithm and its values have changed »). Ici, que des
+# entiers 64 bits : le même son sur toute version et toute machine 64 bits.
+# Clés admises : entiers, rationnels, Float64, Symbol, tuples de ceux-ci.
 function _mix64(h::UInt64)
     h ⊻= h >> 30; h *= 0xbf58476d1ce4e5b9
     h ⊻= h >> 27; h *= 0x94d049bb133111eb
     return h ⊻ (h >> 31)
 end
+
+# Constantes figées (décimales de π, comme le tableau P de Blowfish) : en
+# changer une change tous les tirages — les vecteurs d'or des tests le disent.
+const _SH_SEED = 0x243f6a8885a308d3
+const _SH_INC  = 0x9e3779b97f4a7c15   # l'incrément de splitmix64
+const _SH_RAT  = 0x13198a2e03707344
+const _SH_F64  = 0xa4093822299f31d0
+const _SH_SYM  = 0x082efa98ec4e6c89
+const _SH_TUP  = 0x452821e638d01377
+
+# Absorbe un mot : xor, incrément, puis le mélangeur complet de splitmix64.
+@inline _sh_step(h::UInt64, w::UInt64) = _mix64((h ⊻ w) + _SH_INC)
+
+# Nombres exacts : un entier vaut son rationnel n//1 (un cycle `Int` et une
+# attaque `Rational` au même instant tirent le même nombre, comme avant).
+# Le mot est la valeur modulo 2^64 (Int32(-3), Int64(-3), UInt64(2^64-3) : un même mot).
+@inline _sh(x::Integer, h::UInt64) = _sh_step(h, x % UInt64)
+@inline function _sh(x::Rational, h::UInt64)
+    d = denominator(x)
+    isone(d) && return _sh(numerator(x), h)
+    return _sh_step(_sh_step(h ⊻ _SH_RAT, numerator(x) % UInt64), d % UInt64)
+end
+# Flottant : ses bits, -0.0 ramené à 0.0, tous les NaN à un seul ; 1.0 n'est pas 1.
+@inline function _sh(x::Float64, h::UInt64)
+    y = ifelse(iszero(x), 0.0, x)
+    return _sh_step(h ⊻ _SH_F64, isnan(y) ? 0x7ff8000000000000 : reinterpret(UInt64, y))
+end
+# Symbole : une empreinte de ses octets UTF-8, lus en place (aucune String).
+# Un symbole est interné, jamais libéré, et son nom n'a pas d'octet nul.
+# `:foldable` + `@noinline` : pour un symbole littéral (`:perlin`), le
+# compilateur calcule l'empreinte une fois pour toutes.
+Base.@assume_effects :foldable @noinline function _sym_word(s::Symbol)
+    p = Base.unsafe_convert(Ptr{UInt8}, s)
+    h = _SH_SYM; w = UInt64(0); i = 0
+    while true
+        b = unsafe_load(p, i + 1)
+        b == 0x00 && break
+        w |= UInt64(b) << (8 * (i & 7))        # petit-boutiste par calcul, pas par la mémoire
+        i += 1
+        if i & 7 == 0
+            h = _sh_step(h, w); w = UInt64(0)
+        end
+    end
+    i & 7 == 0 || (h = _sh_step(h, w))
+    return _sh_step(h, i % UInt64)
+end
+@inline _sh(s::Symbol, h::UInt64) = _sh_step(h, _sym_word(s))
+# Tuple : un en-tête (arité), puis les éléments de gauche à droite.
+@inline _sh(t::Tuple, h::UInt64) = _sh_elems(t, _sh_step(h, _SH_TUP + (length(t) % UInt64)))
+@inline _sh_elems(::Tuple{}, h::UInt64) = h
+@inline _sh_elems(t::Tuple, h::UInt64) = _sh_elems(Base.tail(t), _sh(first(t), h))
+
+"`_stable_hash(key)` — empreinte 64 bits de `key`, identique sur toute version de Julia."
+_stable_hash(key) = _sh(key, _SH_SEED)
 
 """
     _u01(key) -> Float64 dans [0, 1)
@@ -222,7 +278,7 @@ end
 
 Tirage uniforme déterministe. `salt` décorrèle deux usages de la même clé.
 """
-_u01(key) = (_mix64(UInt64(hash(key))) >> 11) * (1.0 / (UInt64(1) << 53))
+_u01(key) = (_stable_hash(key) >> 11) * 0x1p-53
 _u01(key, salt::Integer) = _u01((key, salt))
 
 # Indice tiré dans 1:n.

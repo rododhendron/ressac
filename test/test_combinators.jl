@@ -326,9 +326,10 @@ using Ressac
         at(sig, t) = Ressac._value_at(sig, Ressac._to_rat(t))
         # Une forme d'onde balaie [0, 1] à chaque cycle : 4 cycles suffisent.
         # Un signal aléatoire ne promet rien sur 4 cycles — perlin n'y a que
-        # 5 nœuds, tirés par `hash`, dont les valeurs changent avec la version
-        # de Julia (1.13). On le lit sur 256 cycles, nœuds compris : ne pas dépasser
-        # 0.8 ou ne pas descendre sous 0.2 y a une probabilité ≤ 2 · 0.8^256 ≈ 3e-25.
+        # 5 nœuds. Leurs valeurs ne dépendent plus de la version de Julia
+        # (`_stable_hash`), mais ce test ne s'appuie pas sur elles : on le lit
+        # sur 256 cycles, nœuds compris ; ne pas dépasser 0.8 ou ne pas
+        # descendre sous 0.2 y a une probabilité ≤ 2 · 0.8^256 ≈ 3e-25.
         onde = [k / 64 for k in 0:255]
         hasard = [k / 4 for k in 0:1023]
         for (sig, ts) in ((sine(), onde), (cosine(), onde), (tri(), onde), (saw(), onde),

@@ -44,7 +44,7 @@ justesse du moteur, puis le reste.
 - [x] M2 — `every`, `lastOf`, `sometimesBy`, `chunk`, `whenmod`, `off` passent par `_same_patterns` et construisent `f(p)` une seule fois.
 - [x] M3 — `"<a b>*2"` accélère l'alternance (`RepeatNode`, `core_mininotation.jl:497`).
 - [x] M4 — Tous les signaux vivent dans `[0, 1]` comme dans Tidal (`sine`, `cosine`, `tri` compris ; modulateurs chaos et reservoir aussi, `raw = true` pour l'état brut) ; `range_pat` / `rangex` partent de `[0, 1]`.
-- [x] M5 — Aléatoire : un seul tirage `_u01` (hash + splitmix64) ; reproductible et, comme dans Tidal, identique d'un combinateur à l'autre par défaut — `seed = n` décorrèle (`degradeBy`, `sometimes*`, `unDegradeBy`).
+- [x] M5 — Aléatoire : un seul tirage `_u01` (empreinte maison `_stable_hash`, la même sur toute version de Julia depuis le 2026-12-21 ; `hash` de Julia auparavant) ; reproductible et, comme dans Tidal, identique d'un combinateur à l'autre par défaut — `seed = n` décorrèle (`degradeBy`, `sometimes*`, `unDegradeBy`).
 - [x] M6 — Mini-notation : `"0 ! 3"`, `"0? 3"`, poids dans `<>` (`@`, `_`), `"[a|b] [a|b]"`, `"1e3"`, `"<a b, c d>"`, Euclide invalide refusé au parse, Bjorklund à la place de la formule fermée (rythmes de référence (3,8) (5,8) (2,5) (3,7) (4,9) (5,12) (7,16) conformes ; pas confronté à un Tidal qui tourne).
 - [x] M7 — `stack(q)` à un argument, `layer([f], p)` ; `"bd:x"` toléré, `_split_variant` source unique.
 - [x] M8 — `walk` / `markov` ne rejouent plus depuis le cycle 0 à chaque requête.

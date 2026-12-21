@@ -510,8 +510,8 @@ function _emit!(out::Vector{Event{Symbol}}, node::ChordNode,
 end
 
 # Random alternative: pick ONE child per cycle, deterministic via
-# hash so the same cycle always picks the same option (groove is
-# reproducible across renders).
+# `_pick` (`_stable_hash`) so the same cycle always picks the same option
+# (groove is reproducible across renders and Julia versions).
 function _emit!(out::Vector{Event{Symbol}}, node::RandomAltNode,
                 a::Rational, b::Rational, cycle::Int)
     n = length(node.children)
