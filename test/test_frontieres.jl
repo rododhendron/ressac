@@ -128,6 +128,8 @@ end
         @test [only(choose([:a, :b, :c])(c//1, (c + 1)//1)).value for c in 0:7] ==
               [:a, :a, :c, :b, :a, :a, :c, :c]
         @test starts(degradeBy(0.5, p"hh*8"), 0//1, 1//1) == [1//8, 1//4, 3//8, 5//8, 3//4]
+        # `?` : chaque coup tire pour soi, et deux `?` ne tombent pas ensemble.
+        @test starts(p"hh*8?", 0//1, 1//1) == [0//1, 1//4, 1//2, 5//8, 3//4]
         @test vals(p"[a|b|c]*4", 0//1, 2//1) == [:a, :a, :a, :b, :b, :c, :c, :c]
         @test vals(shuffle(4, p"a b c d"), 0//1, 2//1) == [:d, :a, :c, :b, :c, :b, :a, :d]
     end

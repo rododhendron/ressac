@@ -21,6 +21,10 @@ commit history.
   (`_stable_hash`, `src/core_patterns.jl`): every random sequence changes
   once more, then sounds the same on every Julia version. A test pins the
   values (`test/test_frontieres.jl`, test 1b).
+- **`?` drops each event on its own**, like Tidal's: `hh*8?` keeps some of
+  the eight hits instead of all or none, and two `?` (`[bd?, hh?]`) no
+  longer drop together. Each `?` draws with its own seed (its rank in the
+  text), as `[a|b]` already did.
 
 ## [Unreleased] — audit of 2026-11-16
 

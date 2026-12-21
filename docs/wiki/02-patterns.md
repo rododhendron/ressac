@@ -32,7 +32,7 @@ bd(3,8)        euclidien : 3 coups répartis sur 8 pas
 bd(3,8,2)      euclidien tourné : 3-sur-8 décalé de 2 pas
 bd(-3,8)       négatif : l'inverse (les 5 pas que bd(3,8) laisse vides)
 bd(<3 5>,8)    argument patterné : 3 coups un cycle, 5 le suivant
-bd?            laisse tomber à 50 % (déterministe, par hash)
+bd?            laisse tomber à 50 % (déterministe) ; sous `[bd sn]?` ou `hh*8?`, chaque coup tire pour soi
 bd?0.3         probabilité personnalisée 0..1 (collée au `?` : `bd? 3` = deux pas)
 1e3 2.5e-2     notation scientifique
 c'maj          accord (voir « Notes, accords et arpèges »)

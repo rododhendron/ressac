@@ -15,7 +15,7 @@ struct AltNode       <: MNode; children::Vector{MNode} end             # `<a b>`
 struct RepeatNode    <: MNode; child::MNode; n::Any end                # `a*n` (n : nombre ou pattern)
 struct SlowNode      <: MNode; child::MNode; n::Any end                # `a/n` (n : nombre ou pattern)
 struct EuclidNode    <: MNode; child::MNode; k::Any; n::Any; rot::Any end
-struct DegradeNode   <: MNode; child::MNode; prob::Float64 end          # `a?` / `a?0.3`
+struct DegradeNode   <: MNode; child::MNode; prob::Float64; seed::UInt end  # `a?` / `a?0.3` (seed : son rang)
 struct ChordNode     <: MNode; children::Vector{MNode} end              # `[a b, c d]` : voix parallèles
 struct RandomAltNode <: MNode; children::Vector{MNode}; seed::UInt end  # `a | b | c` (seed : son rang dans la chaîne)
 # `{a b, c d e}%n` : chaque voix garde son nombre de pas, `n` pas par cycle.
@@ -136,8 +136,9 @@ mutable struct ParseState
     tokens::Vector{MToken}
     pos::Int
     n_random::Int        # nombre de `a | b` déjà rencontrés : chacun tire pour soi
+    n_degrade::Int       # nombre de `?` déjà rencontrés : chacun tire pour soi aussi
 end
-ParseState(tokens::Vector{MToken}, pos::Int) = ParseState(tokens, pos, 0)
+ParseState(tokens::Vector{MToken}, pos::Int) = ParseState(tokens, pos, 0, 0)
 
 _peek(ps::ParseState) = ps.pos <= length(ps.tokens) ? ps.tokens[ps.pos] : nothing
 function _advance!(ps::ParseState)
@@ -265,7 +266,7 @@ function _parse_unit!(ps::ParseState)
                 _advance!(ps); prob = float(la.value)
             end
             prob = clamp(prob, 0.0, 1.0)
-            node = DegradeNode(node, prob)
+            node = DegradeNode(node, prob, UInt(ps.n_degrade += 1))
         else
             break
         end
@@ -651,10 +652,22 @@ end
 
 function _emit!(out::Vector{Event{Symbol}}, node::DegradeNode,
                 a::Rational, b::Rational, cycle::Int)
-    # Deterministic per-event drop based on hash(start). Same start
-    # across renders ⇒ same drop decision ⇒ groove is stable.
-    _u01((a, cycle, :degrade)) < node.prob && return
+    # Chaque coup émis sous le `?` tire pour soi, à son attaque, comme le
+    # `?` de Tidal (`TPat_DegradeBy seed`, ParseBP.hs) : `hh*8?` en garde
+    # une partie, pas tout ou rien. `node.seed` (le rang du `?` dans le
+    # texte) décorrèle deux `?` : `[bd?, hh?]` ne tombent pas ensemble.
+    # Déterministe : même attaque, même cycle ⇒ même décision.
+    k = length(out)
     _emit!(out, node.child, a, b, cycle)
+    j = k
+    for i in (k + 1):length(out)
+        ev = out[i]
+        _u01((ev.start, cycle, node.seed, :degrade)) < node.prob && continue
+        j += 1
+        out[j] = ev
+    end
+    resize!(out, j)
+    return
 end
 
 # Durée maximale d'un événement émis par `node`, en multiple du créneau où
