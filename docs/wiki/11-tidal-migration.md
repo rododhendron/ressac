@@ -108,8 +108,9 @@ passe :
 "bd(3,8,2)"            # euclidien 3-sur-8 tourné de 2 pas
 ```
 
-Les tirages sont semés par `hash(début_de_l'événement)` : déterministes,
-pas aléatoires à chaque rendu.
+Les tirages sont des fonctions du début de l'événement (une empreinte
+maison, pas le `hash` de Julia) : déterministes, pas aléatoires à chaque
+rendu, et les mêmes sur toutes les versions de Julia.
 
 ### La conception de sons vit dans la même TUI
 

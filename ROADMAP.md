@@ -44,7 +44,7 @@ justesse du moteur, puis le reste.
 - [x] M2 — `every`, `lastOf`, `sometimesBy`, `chunk`, `whenmod`, `off` passent par `_same_patterns` et construisent `f(p)` une seule fois.
 - [x] M3 — `"<a b>*2"` accélère l'alternance (`RepeatNode`, `core_mininotation.jl:497`).
 - [x] M4 — Tous les signaux vivent dans `[0, 1]` comme dans Tidal (`sine`, `cosine`, `tri` compris ; modulateurs chaos et reservoir aussi, `raw = true` pour l'état brut) ; `range_pat` / `rangex` partent de `[0, 1]`.
-- [x] M5 — Aléatoire : un seul tirage `_u01` (hash + splitmix64) ; reproductible et, comme dans Tidal, identique d'un combinateur à l'autre par défaut — `seed = n` décorrèle (`degradeBy`, `sometimes*`, `unDegradeBy`).
+- [x] M5 — Aléatoire : un seul tirage `_u01` (empreinte maison `_stable_hash`, la même sur toute version de Julia depuis le 2026-12-21 ; `hash` de Julia auparavant) ; reproductible et, comme dans Tidal, identique d'un combinateur à l'autre par défaut — `seed = n` décorrèle (`degradeBy`, `sometimes*`, `unDegradeBy`).
 - [x] M6 — Mini-notation : `"0 ! 3"`, `"0? 3"`, poids dans `<>` (`@`, `_`), `"[a|b] [a|b]"`, `"1e3"`, `"<a b, c d>"`, Euclide invalide refusé au parse, Bjorklund à la place de la formule fermée (rythmes de référence (3,8) (5,8) (2,5) (3,7) (4,9) (5,12) (7,16) conformes ; pas confronté à un Tidal qui tourne).
 - [x] M7 — `stack(q)` à un argument, `layer([f], p)` ; `"bd:x"` toléré, `_split_variant` source unique.
 - [x] M8 — `walk` / `markov` ne rejouent plus depuis le cycle 0 à chaque requête.
@@ -136,6 +136,7 @@ Une case se coche quand sa fitness function le dit (`test/test_architecture.jl`)
 
 - [x] A0a — Fitness functions statiques en place : 12 mesures, dont 9 cliquets sur une baseline au 2026-12-18 (`test/architecture/`).
 - [x] A0b — CI verte sur Julia 1.10 et `1` (PR #2, 2026-12-18).
+- [x] A0c — Plancher Julia 1.13 : CI `min` et `1`, Nix sur 1.13.4, hasard indépendant de la version de Julia, contournements 1.10 retirés (`docs/journal/20261221_julia_113_decision.md`, 2026-12-21).
 - [x] A1 — Tests de frontière (`test/test_frontieres.jl`, 2026-12-18) : texte → OSC, plugin → registres, rechargement idempotent (FF-RELOAD), touches → état visible, cascade, erreur du joueur (FF-SANDBOX).
 - [x] A2 — Le chemin chaud ne remonte plus : routeur et observateurs injectés dans le scheduler, `live_scheduler()`, cycle scheduler ↔ drones coupé (FF-COUCHES : 0 depuis `io_*`).
 - [x] A3 — L'état du scope possédé et sous verrou, listener arrêté avec la session, plus d'`@async` hors `_background!` (FF-TÂCHES).

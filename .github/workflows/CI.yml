@@ -26,7 +26,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ['1.10', '1']
+        # Ressac demande Julia ≥ 1.13 (Project.toml, `[compat] julia`).
+        # 'min' : la plus ancienne version mineure admise par ce `[compat]`,
+        # à son dernier correctif ; '1' : la dernière stable. Les deux
+        # donnent 1.13.x aujourd'hui ; '1' suivra 1.14 le jour de sa sortie,
+        # 'min' garde le plancher testé (README de setup-julia, § « Julia
+        # versions » : https://github.com/julia-actions/setup-julia).
+        version: ['min', '1']
         os: [ubuntu-latest]
         arch: [x64]
     steps:
@@ -45,6 +51,12 @@ jobs:
           delete-old-caches: 'false'
       - uses: julia-actions/julia-buildpkg@e3eb439fad4f9aba7da2667e7510e4a46ebc46e1 # v1.7.0
       - uses: julia-actions/julia-runtest@e89ac6c957d7c4d7e0cb3162f12d8290a008f9d1 # v1.13.0
+        with:
+          # Depuis Julia 1.13, `Pkg.test` n'impose plus `--check-bounds=yes`
+          # (https://julialang.org/blog/2026/09/julia-1.13-highlights/).
+          # L'action le passe encore par défaut ; on l'écrit pour que ce job
+          # reste celui qui vérifie les bornes, y compris sous `@inbounds`.
+          check_bounds: 'yes'
 
   # Le Julia du flake (nixpkgs épinglé par flake.lock), celui du shell de
   # travail. Nix sur Ubuntu : vérifie le flake et cette version de Julia,
@@ -61,5 +73,8 @@ jobs:
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - name: Version de Julia
         run: nix develop .#ci --command julia --version
+      # Sans `--check-bounds` : depuis Julia 1.13, `Pkg.test` garde le mode
+      # de la session, celui où l'on joue (`@inbounds` respecté). Le job
+      # ci-dessus, lui, force la vérification des bornes.
       - name: Tests
         run: nix develop .#ci --command julia --project=. --startup-file=no -e 'using Pkg; Pkg.test()'

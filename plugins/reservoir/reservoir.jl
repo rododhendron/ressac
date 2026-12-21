@@ -157,15 +157,18 @@ function _warmup()
     return nothing
 end
 
-# Seulement quand on joue (une session est ouverte), et sur un autre fil.
-(Ressac._LIVE_SCHEDULER[] !== nothing && Threads.nthreads() > 1) && Threads.@spawn _warmup()
+# Seulement quand on joue (une session est ouverte), et sur un autre fil :
+# `@spawn` part dans le pool par défaut, qui est un autre fil si on est sur
+# le fil interactif (le cas par défaut depuis Julia 1.12, `-t1,1` : NEWS
+# 1.12) ou si le pool par défaut en a plusieurs.
+_other_thread() = Threads.threadpool() === :interactive || Threads.nthreads(:default) > 1
+(Ressac._LIVE_SCHEDULER[] !== nothing && _other_thread()) && Threads.@spawn _warmup()
 
 end # module Reservoir
 
 # JS-style namespace alias so `reservoir.adex(...)` works at top level.
-# Pas `const`, comme `chaos` (plugins/chaos/chaos.jl) : sous Julia 1.10, un
-# rechargement levait ici et le `using` ci-dessous ne tournait plus.
-reservoir = Reservoir
+# `const` redéfinie à chaque rechargement, comme `chaos` (plugins/chaos/chaos.jl).
+const reservoir = Reservoir
 
 # Auto-import exported names so users don't have to type
 # `Reservoir.spike_burst(...)` or `using Main.Reservoir: drive_*` in

@@ -79,6 +79,13 @@ end
             "@d4 every(2, fast(2), p\"hh cp\")",
             "@d5 n(p\"0 3 7\") |> s(p\"superpiano\")",
             "@d6 note(p\"c e g\") |> s(p\"supersaw\") |> lpf(800)",
+            # Le hasard : ces lignes ne dépendent pas de la version de Julia
+            # (test 1b).
+            "@d7 p\"hh*8?\"",
+            "@d8 p\"[bd|sn|hh]*4\"",
+            "@d9 p\"hh*4\" |> pan(rand_pat())",
+            "@d10 shuffle(4, p\"bd sn hh cp\")",
+            "@d11 p\"bd*4\" |> degradeBy(0.5) |> pan(perlin())",
         ]
         lines = String[]
         for code in corpus
@@ -98,6 +105,33 @@ end
         want = read(_FR_GOLDEN, String)
         got == want || @error "texte → OSC : la sortie a changé ; si c'est voulu, RESSAC_GOLDEN_UPDATE=1 puis relire le diff" got
         @test got == want
+    end
+
+    # ── 1b. Le hasard ne dépend pas de la version de Julia ─────────────
+    # Les tirages (`rand`, `perlin`, `?`, `|`, `shuffle`…) passent par une
+    # empreinte maison, pas par `Base.hash`, dont les valeurs ont changé avec
+    # Julia 1.13 (NEWS 1.13 : « The `hash` algorithm and its values have
+    # changed »). Ces valeurs sont donc les mêmes sur toute version : si
+    # l'une bouge, le son d'une session enregistrée a changé.
+    @testset "1b — le hasard est le même sur toute version de Julia" begin
+        vals(p, s, e) = [ev.value for ev in sort(p(s, e); by = ev -> ev.start)]
+        starts(p, s, e) = [ev.start for ev in sort(p(s, e); by = ev -> ev.start)]
+        @test vals(rand_pat() |> segment(4), 0//1, 1//1) ==
+              [0.26241122984226595, 0.7842407519246448, 0.11726275529176422, 0.8842593926192915]
+        @test vals(uniform() |> segment(4), 0//1, 1//1) ==
+              [0.6700183843811343, 0.7080729420484296, 0.6602738469830671, 0.16299907290833882]
+        # perlin et walk passent par `cos` et des sommes : à l'arrondi près.
+        @test vals(perlin() |> segment(4), 0//1, 1//1) ≈
+              [0.16390916689348795, 0.3880084608076573, 0.7049327215793099, 0.9290320154934792] rtol = 1e-12
+        @test [only(walk(0.1)(c//1, (c + 1)//1)).value for c in 0:3] ≈
+              [0.575023075023023, 0.5888439328978369, 0.6516008866780536, 0.7101769830005449] rtol = 1e-12
+        @test [only(choose([:a, :b, :c])(c//1, (c + 1)//1)).value for c in 0:7] ==
+              [:a, :a, :c, :b, :a, :a, :c, :c]
+        @test starts(degradeBy(0.5, p"hh*8"), 0//1, 1//1) == [1//8, 1//4, 3//8, 5//8, 3//4]
+        # `?` : chaque coup tire pour soi, et deux `?` ne tombent pas ensemble.
+        @test starts(p"hh*8?", 0//1, 1//1) == [0//1, 1//4, 1//2, 5//8, 3//4]
+        @test vals(p"[a|b|c]*4", 0//1, 2//1) == [:a, :a, :a, :b, :b, :c, :c, :c]
+        @test vals(shuffle(4, p"a b c d"), 0//1, 2//1) == [:d, :a, :c, :b, :c, :b, :a, :d]
     end
 
     # ── 2. Instrument → OSC ────────────────────────────────────────────
@@ -186,8 +220,8 @@ end
             @test_logs min_level = Base.CoreLogging.Warn foreach(load_plugin, ms)
             # … et ne change rien de ce qu'on peut observer.
             @test _fr_registries() == before
-            # L'alias `chaos` suit le module rechargé (le bug corrigé le
-            # 2026-12-18 laissait `chaos` sur l'ancien module sous 1.10).
+            # L'alias `chaos` suit le module rechargé (`const` redéfinie,
+            # permise depuis Julia 1.12).
             @test Core.eval(Main, :(chaos === Chaos))
             @test nameof(Main.Chaos) === nameof(chaos_before)
         end
@@ -213,6 +247,13 @@ end
                     restart_live!(; client = MockOSCClient(), plugins = true)
                     @test _fr_registries() == before
                     @test Core.eval(Main, :(chaos === Chaos))
+                    @test Core.eval(Main, :(reservoir === Reservoir))
+                    # Au second chargement, `using .Reservoir` laisse dans Main
+                    # deux modules qui exportent `adex` : le nom nu devient
+                    # ambigu (UndefVarError ; Julia ≥ 1.12 résout les `using`
+                    # par âge du monde). `reservoir.adex` marche toujours.
+                    # À corriger avec A8, chaque plugin dans son module.
+                    @test_broken Core.eval(Main, :(adex isa Function))
                 finally
                     stop_live!()
                 end
@@ -397,6 +438,16 @@ end
                 D.play_synth(:fr12, D.saw(:freq)); error("boum")
             end
             @test length(cap) == 1 && Ressac.synth_output().mode === :play
+            # Portée dynamique : une tâche lancée dans le bloc voit la sortie,
+            # une tâche lancée avant, ailleurs, garde la sortie par défaut.
+            empty!(mock.sent)
+            Ressac.with_synth_output(Ressac.SynthOutput(mode = :install, osc = mock)) do
+                wait(Threads.@spawn D.play_synth(:fr12, D.saw(:freq)))
+            end
+            @test [m.address for m in _fr_messages(mock)] == ["/dirt/evalSC", "/dirt/evalSC"]
+            t_ailleurs = Threads.@spawn (sleep(0.05); Ressac.synth_output().mode)
+            @test Ressac.with_synth_output(() -> fetch(t_ailleurs),
+                                           Ressac.SynthOutput(mode = :install)) === :play
         finally
             delete!(Ressac._SYNTH_REGISTRY, :fr12)
         end

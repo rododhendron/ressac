@@ -36,7 +36,7 @@ coupées.
 | A5 | Un seul mode | FF-MODES : `mode` + l'overlay | grande |
 | A6 | `RessacApp` en parties | FF-APP : objectif ≤ 60 champs | grande |
 | A7 | `tick!` puis `view` | FF-VUE écrite et verte | moyenne |
-| A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte sur 1.10 | moyenne |
+| A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | moyenne |
 | A9 | Le joueur dans un bac à sable | FF-MAIN vide | moyenne |
 | A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | grande |
 | A11 | Fitness functions dynamiques | FF-ALLOC en CI, FF-GIGUE et FF-RENDU en nightly | moyenne |
@@ -233,10 +233,10 @@ depuis `synth_*.jl`), FF-GLOBAUX de 182 à 180.
   milieu d'un texte que l'appelant évalue ; il ne peut donc pas recevoir
   d'arguments de cet appelant. La sortie se passe soit en argument
   (`out = …`, pour un appel direct), soit par `with_synth_output(f, out)`,
-  un contexte propre à la tâche (`task_local_storage`, comme le
-  `SessionContext` de A2) qui se défait seul, même sur une erreur. Les
-  `ScopedValue` de Base le feraient aussi, et seraient vus des tâches
-  filles, mais ils arrivent avec Julia 1.11 et Ressac tient 1.10.
+  une portée dynamique qui se défait seule, même sur une erreur. D'abord
+  un `task_local_storage` (Ressac tenait Julia 1.10), c'est une
+  `ScopedValue`, vue des tâches filles, depuis le passage à Julia 1.13
+  (`20261221_julia_113_decision.md`).
 - Les trois `Ref` de `plugin_registry.jl` disparaissent, avec les
   sauvegardes et restaurations à la main des six appelants.
 - **L'inscription au registre** passe par un crochet :
@@ -271,9 +271,10 @@ rendre une frame ne change pas l'app (hors caches listés).
 
 Suivre `20261218_plugins_bac_a_sable_decision.md`. Avant de basculer le
 joueur dans un module de session, relire `sessions/` et les exemples du
-wiki pour les noms qu'ils prennent dans `Main`. A9 traite aussi les 8
+wiki pour les noms qu'ils prennent dans `Main`. A9 traite aussi les 9
 sites qui évaluent le code `@synth` du joueur dans `SynthDSL`
-(`Core.eval(SynthDSL, …)`, `include_string(SynthDSL, …)`), que FF-MAIN
+(`Core.eval(SynthDSL, …)`, `include_string(SynthDSL, …)`, un
+`invokelatest(Core.eval, SynthDSL, …)`), que FF-MAIN
 ne mesure pas encore : y ajouter une mesure avant de les déplacer.
 
 ## A10 — Les sous-modules
@@ -281,8 +282,7 @@ ne mesure pas encore : y ajouter une mesure avant de les déplacer.
 Une couche par sous-module, de bas en haut (`Core` d'abord, qui n'a plus
 de dépendance après A2). Puis brancher Aqua.jl (`test_all`, en documentant
 chaque vérification désactivée) et ExplicitImports.jl
-(`check_no_implicit_imports`, `check_all_qualified_accesses_are_public`
-sur Julia ≥ 1.11).
+(`check_no_implicit_imports`, `check_all_qualified_accesses_are_public`).
 
 ## A11 — Les fitness functions dynamiques
 
@@ -294,7 +294,8 @@ sur Julia ≥ 1.11).
 - **FF-RENDU** : une frame 120×40 dans un `IOBuffer`, suivie par
   BenchmarkTools / AirspeedVelocity ; informatif sur les PR, bloquant en
   nightly.
-- **FF-JET** : `@test_opt` sur le tick, sur le job Julia `1` seulement.
+- **FF-JET** : `@test_opt` sur le tick, sur le job `min` en exigeant
+  `JET.JET_AVAILABLE` (voir `20261221_julia_113_decision.md`).
 
 ## Ce que ce plan ne fait pas
 

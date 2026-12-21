@@ -1,7 +1,9 @@
 # Décision : des fitness functions en cliquets — 18 décembre 2026
 
 **Statut :** en vigueur. **Règles :** § 4, R11, R12 de
-`docs/architecture.md`.
+`docs/architecture.md`. Le point 4 sur JET est précisé par
+`20261221_julia_113_decision.md` (plancher Julia 1.13 : FF-JET sur le job
+`min`).
 
 ## Contexte
 

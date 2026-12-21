@@ -58,8 +58,11 @@ just live                             # another: starts the Ressac TUI
 If the scripts don't fit your distro, see [install/README.md](install/README.md)
 for the four manual steps (Julia, SuperCollider, Quarks, Julia deps).
 
-The `julia ... -t auto` flag is **required** — Ressac's scheduler
-needs real threads to ship OSC while the TUI renders.
+Ressac needs **Julia ≥ 1.13**. Run it with `julia ... -t auto`: the
+scheduler and background jobs get their own worker threads while the TUI
+renders. Never pass `-t 1`: since Julia 1.12 the default is one worker plus
+one interactive thread, and `-t 1` removes the interactive one, so the
+scheduler would share the TUI's thread.
 
 ## First five minutes
 

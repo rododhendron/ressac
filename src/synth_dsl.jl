@@ -945,10 +945,12 @@ synth_source(args...; kwargs...) = build_synth(args...; kwargs...)
 # ── Où va un son compilé ───────────────────────────────────────────
 # `play_synth` est appelé par la macro `@synth`, au milieu d'un texte que
 # l'appelant évalue : il ne peut pas recevoir d'arguments de cet appelant.
-# Celui-ci décrit donc la sortie dans un contexte propre à la tâche
-# (`with_synth_output`), qui se défait seul à la sortie du bloc, même sur
-# une erreur ; un appel direct peut aussi la passer (`out = …`).
-# (docs/architecture.md, R1 et R3 ; plan d'architecture, étape A4.)
+# Celui-ci décrit donc la sortie dans une portée dynamique
+# (`with_synth_output`, une `ScopedValue`), qui se défait seule à la sortie
+# du bloc, même sur une erreur, et que voient les tâches lancées dedans ;
+# un appel direct peut aussi la passer (`out = …`).
+# (docs/architecture.md, R1, R3 et R4 ; plan d'architecture, étape A4 ;
+# docs/journal/20261221_julia_113_decision.md.)
 
 """
     SynthOutput(; mode = :play, osc = nothing, audition = Any[], capture = nothing)
@@ -985,15 +987,17 @@ SynthOutput(; mode::Symbol = :play, osc = nothing, audition::AbstractVector = An
             capture::Union{Vector{Any},Nothing} = nothing) =
     SynthOutput(mode, osc, Vector{Any}(audition), capture)
 
-const _SYNTH_OUTPUT_KEY = :ressac_synth_output
+const _SYNTH_OUTPUT = Base.ScopedValues.ScopedValue(SynthOutput())
 
 """
     with_synth_output(f, out::SynthOutput)
 
 Appelle `f()` ; les `play_synth` (donc les `@synth`) évalués pendant ce
-temps, dans cette tâche, envoient leur son selon `out`.
+temps, dans cette tâche et dans les tâches lancées dedans, envoient leur
+son selon `out`. En mode `:capture`, ces tâches poussent dans le même
+vecteur `capture` : à elles de ne pas le faire en même temps.
 """
-with_synth_output(f, out::SynthOutput) = task_local_storage(f, _SYNTH_OUTPUT_KEY, out)
+with_synth_output(f, out::SynthOutput) = Base.ScopedValues.with(f, _SYNTH_OUTPUT => out)
 
 """
     synth_output() -> SynthOutput
@@ -1001,7 +1005,7 @@ with_synth_output(f, out::SynthOutput) = task_local_storage(f, _SYNTH_OUTPUT_KEY
 La sortie en vigueur : celle du `with_synth_output` le plus proche, sinon
 `SynthOutput()` (jouer une fois sur la session live).
 """
-synth_output() = get(task_local_storage(), _SYNTH_OUTPUT_KEY, SynthOutput())::SynthOutput
+synth_output() = _SYNTH_OUTPUT[]
 
 # Prévenu de chaque son compilé : `f(sc_name, params_effectifs, alias)`.
 # La couche plugin y branche l'inscription au registre des synthés

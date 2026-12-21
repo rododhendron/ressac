@@ -237,7 +237,7 @@ end
         @d2 :pad |> n(motif)
         """)
         _gdkey(app, 'E')
-        # Julia 1.12 partitionne les bindings par âge de monde : une variable
+        # Depuis Julia 1.12, les bindings suivent l'âge du monde : une variable
         # créée par Core.eval n'est pas visible du code déjà compilé (ce
         # testset), mais l'est des évaluations suivantes — comme dans la TUI.
         @test Core.eval(Main, :(basse isa Ressac.Pattern))

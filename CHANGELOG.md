@@ -4,6 +4,45 @@ All notable changes to this project. The first entries (May 2026) are grouped
 by the sprints that produced them; later ones by month, summarised from the
 commit history.
 
+## [Unreleased] — Julia 1.13 (2026-12-21)
+
+### Changed — behaviour you may notice
+- **Ressac needs Julia ≥ 1.13** (`[compat] julia = "1.13"`). Pkg refuses
+  the project on an older Julia, and the install scripts stop with a message
+  when the Julia already on `PATH` is older. CI tests the floor (`min`) and
+  the latest stable (`1`); the Nix shells get 1.13.4 (the flake's nixpkgs
+  pin moved from May to 2026-12-16: it still gave 1.12.6).
+- `-t auto` is recommended rather than required: since Julia 1.12 the TUI
+  gets its own interactive thread by default. Never use `-t 1`.
+- **Random draws no longer depend on the Julia version.** `rand_pat`,
+  `perlin`, `uniform`, `walk`, `?`, `[a|b]`, `shuffle`, `degradeBy`,
+  `sometimes`… used Julia's `hash`, whose values changed in Julia 1.13
+  (and may change again). They now use Ressac's own 64-bit hash
+  (`_stable_hash`, `src/core_patterns.jl`): every random sequence changes
+  once more, then sounds the same on every Julia version. A test pins the
+  values (`test/test_frontieres.jl`, test 1b).
+- **`?` drops each event on its own**, like Tidal's: `hh*8?` keeps some of
+  the eight hits instead of all or none, and two `?` (`[bd?, hh?]`) no
+  longer drop together. Each `?` draws with its own seed (its rank in the
+  text), as `[a|b]` already did.
+- `both(f)` / `sampled(f)` and `with_synth_output(f, out)`: the context is
+  now a `ScopedValue`, so a task started inside `f` sees it too (it used to
+  fall back to the default).
+- The reservoir plugin warms up on another thread with Julia's default
+  threads too (`-t1,1` since 1.12); it used to skip the warm-up unless
+  started with several threads.
+- The `chaos` and `reservoir` aliases are constants again (Julia ≥ 1.12
+  lets a reload redefine them).
+
+### Removed
+- Julia 1.10 support and its workarounds: the CI job, the `@compte` macro in
+  the property tests.
+
+### Decided
+- `docs/journal/20261221_julia_113_decision.md`: the 1.13 floor, the
+  stable hash, when to use `ScopedValue` rather than `task_local_storage`,
+  FF-JET on the `min` job.
+
 ## [Unreleased] — audit of 2026-11-16
 
 Everything below came out of a full audit (pattern engine, synthesis side,

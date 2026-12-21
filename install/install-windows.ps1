@@ -36,6 +36,13 @@ if (-not (Get-Command julia -ErrorAction SilentlyContinue)) {
     Say "Julia already installed: $(julia --version)"
 }
 
+# Ressac needs Julia >= 1.13 (Project.toml, `[compat] julia`).
+julia --startup-file=no -e 'exit(VERSION >= VersionNumber(1, 13) ? 0 : 1)'
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "Ressac needs Julia >= 1.13, found: $(julia --version). Update it (juliaup update) and re-run."
+    exit 1
+}
+
 # 3. SuperDirt + Dirt-Samples (sclang script)
 Say "Installing SuperDirt Quark + Dirt-Samples (~250 MB)…"
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
