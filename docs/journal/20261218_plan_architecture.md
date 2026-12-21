@@ -39,7 +39,7 @@ coupées.
 | A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | fait (2026-12-21), voir le bilan plus bas |
 | A9 | Le joueur dans un bac à sable | FF-MAIN vide | fait (2026-12-21), voir le bilan plus bas |
 | A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | fait (2026-12-21) : FF-COUCHES vide, `Ressac.Patterns` (core), `Ressac.Transport` (io), `Ressac.Synth`, `Ressac.Plugins`, `Ressac.Live` ; ui laissée dans la racine ; Aqua et ExplicitImports dans `test/test_qualite.jl`, voir le bilan plus bas |
-| A11 | Fitness functions dynamiques | FF-ALLOC en CI, FF-GIGUE et FF-RENDU en nightly | moyenne |
+| A11 | Fitness functions dynamiques | FF-ALLOC en CI, FF-GIGUE et FF-RENDU en nightly | fait (2026-12-21), avec FF-JET ; écarts au bilan plus bas |
 
 A2, A3 et A4 sont indépendantes entre elles une fois A1 faite. A5 et A6
 se font ensemble, mode par mode. A10 demande A2, A4, A8 et A9.
@@ -648,6 +648,61 @@ chaque vérification désactivée) et ExplicitImports.jl
   nightly.
 - **FF-JET** : `@test_opt` sur le tick, sur le job `min` en exigeant
   `JET.JET_AVAILABLE` (voir `20261221_julia_113_decision.md`).
+
+### Bilan d'A11 (2026-12-21)
+
+**FF-ALLOC** (`test/test_alloc.jl`, en CI). Mesure : `@allocated
+step_to!` sur un scheduler qui envoie dans un puits, 200 ticks de 25 ms
+après 50 de chauffe. Un tick vide allouait 320 octets : `_advance!`
+prenait le verrou par `lock(s.lock) do … end`, dont la fermeture mettait
+ses variables en boîte (`Core.Box`), et créait deux vecteurs vides à
+chaque tick. Passé à `lock … try … finally` et sans vecteur quand il n'y
+a rien à installer : 0 octet, testé strictement. **Écart :** la cible
+« zéro allocation par tick » n'est pas tenue avec des patterns : de 431
+octets/tick (un slot `silence`) à 25 604 (`n + gain`). Ces budgets sont
+gelés (+25 % fait échouer, −25 % demande de les abaisser). La couverture
+et `--check-bounds=yes` ne changent pas ces nombres (mesuré). *Analyse :*
+le gros du coût vient de ce que chaque tick (25 ms) interroge un cycle
+entier de chaque pattern et jette ce qui tombe hors de sa fenêtre : à
+`cps = 0,5`, 80 requêtes du même cycle. Garder la requête d'un cycle
+d'un tick à l'autre serait le levier ; il faut d'abord savoir ce qui la
+rend impure (contexte de session, `slot(n)`, tempo). AllocCheck.jl
+attendra : `invokelatest` et les arguments OSC `Vector{Any}` le feraient
+tout rejeter.
+
+**FF-GIGUE** (`test/perf/gigue.jl`, job nightly). Le vrai scheduler
+tourne en temps réel sur quatre slots (32 événements par cycle) ; la
+sortie note l'heure d'envoi et l'horodatage de chaque bundle. Le retard
+est mesuré au-delà du pire cas sans gigue (`lookahead − période`), en
+fraction de la période du tick. Budget : p99 ≤ 0,5, max ≤ 1 (au-delà,
+l'événement part après son heure). En local (conteneur, 800 ticks, deux
+essais) : p99 0,07, max 0,08 et 0,76. Une chauffe à la main compile
+d'abord requêtes et encodage, sinon les premiers ticks mesurent le
+compilateur (p99 19 périodes sans elle). **Écart :** 2·10⁴ ticks (8
+minutes) au lieu de 10⁵ (42 minutes) par nuit.
+
+**FF-RENDU** (`test/perf/rendu.jl`). Une app neuve peint dans le tampon
+d'un `TestBackend` 120×40 (`pre_render!` puis `view`). Dans la suite,
+sur chaque PR : affiché seulement. En nightly : la médiane doit tenir
+sous 8 ms, la moitié d'une frame à 60 Hz ; en local elle est de 0,3 à
+0,6 ms. **Écart :** ni BenchmarkTools ni AirspeedVelocity, un `@elapsed`
+sur 200 frames suffit à attraper un ordre de grandeur ; le suivi fin
+d'une PR à l'autre reste à faire.
+
+**FF-JET** (`test/test_jet.jl`). `JET.report_opt(step_to!, …)` filtré
+sur Ressac : 10 rapports de dispatch dynamique (arguments OSC
+`Vector{Any}`, dictionnaire de `Pattern` abstraits, observateurs
+stockés, `task_local_storage` du contexte de session). Plafond gelé à
+10. Sous Julia 1.12–1.14, JET doit être disponible ; au-delà, le test se
+saute.
+
+**Le job nightly** (`.github/workflows/nightly.yml`) : chaque nuit à
+3 h 37 UTC et à la main, jeton en lecture seule, actions épinglées par
+SHA comme `CI.yml`. Selon la doc GitHub (« Events that trigger
+workflows », § `schedule`), il ne tourne que sur la branche par défaut,
+donc pas avant la fusion ; il peut être retardé aux heures chargées
+(d'où la minute 37) et, le dépôt étant public, il se désactive après
+60 jours sans activité.
 
 ## Ce que ce plan ne fait pas
 

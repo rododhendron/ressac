@@ -194,9 +194,10 @@ isole chaque slot (un slot qui lève est muté, les autres jouent), et
 n'appelle que des fonctions de sa couche ou des hooks. Elle ne fait aucune
 I/O autre que l'envoi UDP.
 
-*Mesure :* FF-COUCHES pour les appels ; à venir **FF-ALLOC** (zéro
-allocation par tick après chauffe) et **FF-GIGUE** (retard sur l'échéance,
-p99 et max), voir § 4.
+*Mesure :* FF-COUCHES pour les appels ; **FF-ALLOC** (un tick vide
+n'alloue rien, les autres ont un budget gelé : zéro reste la cible),
+**FF-GIGUE** (retard sur l'échéance, p99 et max, en nightly) et
+**FF-JET** (plafond de dispatch dynamique), voir § 4.
 
 ### R6 — Un seul mode à la fois
 
@@ -378,12 +379,12 @@ qui note la variance d'un job à l'autre).
 | FF-RELOAD | R9 | charger un plugin deux fois, ou `restart_live!` = même état ; `using Ressac` part de registres vides ; deux plugins `[julia]` ne s'écrasent pas | test de comportement | dynamique | CI | **en place** (`test_frontieres.jl`, tests 5 à 6, sans `@test_broken` depuis A8) |
 | FF-SANDBOX | R10 | une erreur du joueur ne fait perdre aucune fenêtre aux autres slots | injection d'erreur, `step_to!` | dynamique | CI | **en place** pour l'erreur ; la boucle longue reste à mesurer |
 | FF-VUE | R8 | `view` ne modifie pas l'app (hors `m.screen`) | empreinte de l'état avant/après un rendu sur `TestBackend`, cinq situations | dynamique | CI | **en place** (A7) |
-| FF-ALLOC | R5 | zéro allocation par tick après chauffe | `@allocated`, puis [AllocCheck.jl](https://julialang.github.io/AllocCheck.jl/dev) | dynamique + statique | CI | à écrire (plan A11) |
-| FF-GIGUE | R5, § 1 | retard des ticks sur l'échéance (p99, max, part en retard) | harnais sans terminal, 10⁵ ticks | dynamique | nightly | à écrire (plan A11) |
-| FF-RENDU | R8 | temps d'une frame 120×40 | BenchmarkTools, AirspeedVelocity | dynamique | PR informatif, nightly bloquant | à écrire (plan A11) |
+| FF-ALLOC | R5 | zéro allocation par tick après chauffe | `@allocated` (`test/test_alloc.jl`) ; AllocCheck.jl pas encore | dynamique | CI | branché (A11) : tick vide = 0 octet, 5 scénarios à budget gelé (+25 %) |
+| FF-GIGUE | R5, § 1 | retard des ticks sur l'échéance (p99, max, part en retard) | `test/perf/gigue.jl`, 2·10⁴ ticks | dynamique | nightly | branché (A11) : p99 ≤ 0,5 période, max ≤ 1 |
+| FF-RENDU | R8 | temps d'une frame 120×40 | `test/perf/rendu.jl` (`@elapsed`, médiane de 200 frames) | dynamique | PR informatif, nightly bloquant | branché (A11) : budget 8 ms |
 | FF-AQUA | hygiène | ambiguïtés, piraterie, dépendances obsolètes, compat, tâches persistantes | [Aqua.jl](https://juliatesting.github.io/Aqua.jl/dev) `test_all` | statique | CI (`test/test_qualite.jl`) | branché (A10), rien de désactivé |
 | FF-IMPORTS | R1 | imports explicites et accès qualifiés publics entre sous-modules | [ExplicitImports.jl](https://juliatesting.github.io/ExplicitImports.jl/stable/api) | statique | CI (`test/test_qualite.jl`) | branché (A10) : 4 vérifications tenues, imports implicites de la racine et accès non publics en cliquet, imports périmés non vérifiés |
-| FF-JET | R5 | dispatch dynamique sur le chemin chaud | [JET.jl](https://aviatesk.github.io/JET.jl/dev) `@test_opt` | statique | CI, job `min` (JET exigé) | à brancher (A11) |
+| FF-JET | R5 | dispatch dynamique sur le chemin chaud | [JET.jl](https://aviatesk.github.io/JET.jl/dev) `@test_opt` | statique | CI, tout job où `JET.JET_AVAILABLE` (`test/test_jet.jl`) | branché (A11) : `report_opt` de `step_to!`, plafond 10 rapports |
 
 *Analyse :* pourquoi des tests maison plutôt qu'un outil. Julia n'a pas
 d'équivalent d'ArchUnit ou d'import-linter (pas trouvé dans la recherche
@@ -424,9 +425,9 @@ reste.
 - **FF-TESTS-PRIVÉS** lit le texte : un nom cité en commentaire compte.
 - JET 0.13 couvre Julia 1.12 à 1.14 et charge des coquilles vides
   au-delà ([README de JET](https://github.com/aviatesk/JET.jl), « Julia
-  compatibility and versioning ») : FF-JET tourne sur le job `min` en
-  exigeant `JET.JET_AVAILABLE` (pas de faux vert), et le job `1` la saute
-  quand JET n'est pas disponible.
+  compatibility and versioning ») : FF-JET exige `JET.JET_AVAILABLE`
+  sous Julia 1.12 à 1.14 (pas de faux vert) et se saute au-delà ; tant
+  que `min` et `1` sont en 1.13, les deux jobs (et celui de nix) la font.
 
 ## 5. Les décisions en vigueur
 

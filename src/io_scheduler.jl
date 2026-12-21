@@ -309,20 +309,28 @@ function _advance!(s::Scheduler, clock, catchup::Float64)
     # `set_pattern!` / `set_cps!` / `hush!` call from the UI thread
     # would block until a full pattern query completed — eval on a
     # complex chain stutters the audio.
-    local cps, t_start, start_cycles, end_cycles, patterns_snapshot
+    # `lock … try … finally` plutôt que `lock(s.lock) do … end` : la
+    # fermeture d'un `do` capture ces variables, que Julia met alors en
+    # boîte (`Core.Box`) — une allocation par tick et un type perdu sur le
+    # chemin chaud (FF-ALLOC, A11). Un tick sans pattern n'alloue rien.
+    local cps::Float64, t_start::Float64, start_cycles::Float64, end_cycles::Float64
     skipped = 0.0
-    lock(s.lock) do
+    patterns_snapshot = nothing
+    lock(s.lock)
+    try
         cps = s.cps
         t_start = s.t_start
         end_cycles = (clock() + s.lookahead) * cps
         # Drain any pending pattern swaps whose apply_at_cycle has arrived.
-        to_install = Symbol[]
-        for (slot, (_, at)) in pairs(s.pending)
-            Float64(at) <= end_cycles && push!(to_install, slot)
-        end
-        for slot in to_install
-            s.patterns[slot] = s.pending[slot][1]
-            delete!(s.pending, slot)
+        if !isempty(s.pending)
+            to_install = Symbol[]
+            for (slot, (_, at)) in pairs(s.pending)
+                Float64(at) <= end_cycles && push!(to_install, slot)
+            end
+            for slot in to_install
+                s.patterns[slot] = s.pending[slot][1]
+                delete!(s.pending, slot)
+            end
         end
         start_cycles = s.last_end_cycles
         # Trop de retard : on saute au présent plutôt que de tout rejouer.
@@ -335,15 +343,14 @@ function _advance!(s::Scheduler, clock, catchup::Float64)
         # boundary; we'll skip the work outside the lock if start>=end.
         if end_cycles > start_cycles
             s.last_end_cycles = end_cycles
-            patterns_snapshot = collect(pairs(s.patterns))  # shallow copy
-        else
-            patterns_snapshot = Pair{Symbol,Pattern}[]
+            isempty(s.patterns) || (patterns_snapshot = collect(pairs(s.patterns)))  # shallow copy
         end
+    finally
+        unlock(s.lock)
     end
     skipped > 0 &&
         _notify!("[WARN] scheduler en retard — $(round(skipped; digits = 1)) cycle(s) sautés, reprise au présent")
-    isempty(patterns_snapshot) && return
-    end_cycles > start_cycles || return
+    patterns_snapshot === nothing && return
 
     # ── Query + ship phase (no lock) ──
     # Chaque slot est isolé : un pattern qui lève (à la requête ou à
@@ -358,11 +365,15 @@ function _advance!(s::Scheduler, clock, catchup::Float64)
     end
     # Write back `last_fired_at` under lock — small, fast.
     isempty(fired_at_local) && return
-    lock(s.lock) do
+    lock(s.lock)
+    try
         for (slot, t) in fired_at_local
             s.last_fired_at[slot] = t
         end
+    finally
+        unlock(s.lock)
     end
+    return nothing
 end
 
 function _ship_slot!(s::Scheduler, slot::Symbol, pattern::Pattern,
