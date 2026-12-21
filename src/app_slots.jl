@@ -131,7 +131,7 @@ la ligne — et ce qui jouait avant continue.
 function _eval_slot_block!(m::RessacApp, slot::Symbol, src::AbstractString; phase = nothing)
     try
         ex = Meta.parse(src)
-        _with_slot_phase(() -> Core.eval(Main, ex), phase)
+        _with_slot_phase(() -> Core.eval(player_module(), ex), phase)
         _slot_evaluated!(m, slot, src; phase = phase)
         return true
     catch e

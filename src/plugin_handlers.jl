@@ -71,8 +71,8 @@ relative to `plugin_dir` and included into the plugin's own module, made
 fresh at each load (`plugin_module(plugin_name)`, plugin_capabilities.jl) :
 two plugins never overwrite each other's code, and reloading replaces the
 old module instead of stacking on it (règle R9, étape A8). What the module
-shows the player (`plugin_exports`) is then bound in the player's namespace
-— still `Main` until the session sandbox of step A9. Missing or errored
+shows the player (`plugin_exports`) is then bound in the player's module
+(`player_module()`, plugin_session.jl). Missing or errored
 files are logged at `@error` level; the next file still runs.
 """
 function _handle_julia(plugin_dir, data, plugin_name)
@@ -94,8 +94,8 @@ function _handle_julia(plugin_dir, data, plugin_name)
             end
         end
     end
-    # L'espace du joueur. A9 le remplace par le module de session.
-    Base.invokelatest(_expose_plugin!, Main, plugin_name, mod)
+    # Les noms du plugin chez le joueur (Ressac.Session, étape A9).
+    Base.invokelatest(_expose_plugin!, player_module(), plugin_name, mod)
     return nothing
 end
 

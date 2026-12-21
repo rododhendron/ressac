@@ -423,6 +423,18 @@ function is_main_eval(e)
     return false
 end
 
+# FF-SYNTHDSL : le code `@synth` du joueur (et des plugins) s'évalue dans le
+# module `SynthDSL` lui-même : `Core.eval(SynthDSL, …)`,
+# `include_string(SynthDSL, …)`, directement ou par `invokelatest`. Mesuré
+# depuis A9, avant de le déplacer (plan d'architecture, « A8 et A9 »).
+function is_synthdsl_eval(e)
+    e isa Expr && e.head === :call || return false
+    d = _dotted(e.args[1])
+    d in ("invokelatest", "Base.invokelatest") && length(e.args) >= 3 &&
+        return _dotted(e.args[2]) in _MAIN_EVAL_FNS && e.args[3] === :SynthDSL
+    return d in _MAIN_EVAL_FNS && length(e.args) >= 2 && e.args[2] === :SynthDSL
+end
+
 # FF-PLUGIN-NOMMÉ : le cœur atteint un plugin par son nom : `Main.X`,
 # `getfield(Main, :X)`, `isdefined(Main, :X)`. `Main.eval` et `Main.include`
 # relèvent de FF-MAIN.
@@ -569,6 +581,7 @@ function measure()
         "mutable_globals"    => sort!(collect(mutable_globals())),
         "main_eval_sites"    => sort!(collect(count_sites(is_main_eval))),
         "plugin_name_refs"   => sort!(collect(plugin_name_refs())),
+        "synthdsl_eval_sites" => sort!(collect(count_sites(is_synthdsl_eval))),
         "task_spawn_sites"   => sort!(collect(count_sites(is_task_spawn))),
         "private_test_names" => sort!(collect(private_names_in_tests())),
         "multi_layer_defs"   => sort!(collect(multi_layer_defs())),

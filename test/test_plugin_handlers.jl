@@ -11,8 +11,8 @@ using Ressac
         mod = plugin_module(m.name)
         @test mod isa Module
         @test Base.invokelatest(getglobal, mod, :_ressac_jul_hook_loaded) === true
-        # Un nom en `_` reste au plugin : rien n'en arrive dans Main (A8).
-        @test !isdefined(Main, :_ressac_jul_hook_loaded)
+        # Un nom en `_` reste au plugin : rien n'en arrive chez le joueur (A8).
+        @test !isdefined(Ressac.Session, :_ressac_jul_hook_loaded)
     end
 
     @testset "[julia] missing file logs error, does not throw" begin

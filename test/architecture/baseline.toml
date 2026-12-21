@@ -30,15 +30,6 @@ layer_violations = [
 ]
 
 main_eval_sites = [
-    "app_offgrid.jl ×1",
-    "app_patterns.jl ×3",
-    "app_slots.jl ×1",
-    "live_api.jl ×1",
-    "live_boot.jl ×1",
-    "modal_evolve.jl ×1",
-    "modal_reserve.jl ×1",
-    "pattern_evolve.jl ×1",
-    "plugin_handlers.jl ×1",
 ]
 
 multi_layer_defs = [
@@ -704,6 +695,18 @@ private_test_names = [
     "_workspace_rects",
     "_workspace_scroll_to_pane!",
     "_wrap_text",
+]
+
+synthdsl_eval_sites = [
+    "app_drone.jl ×1",
+    "app_explore_slot.jl ×1",
+    "app_sound.jl ×1",
+    "app_synth.jl ×1",
+    "atelier.jl ×1",
+    "modal_synth_library.jl ×1",
+    "plugin_handlers.jl ×1",
+    "synth_explainer.jl ×1",
+    "synth_library.jl ×1",
 ]
 
 task_spawn_sites = [

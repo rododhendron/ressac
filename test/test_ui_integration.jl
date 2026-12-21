@@ -1154,7 +1154,7 @@ end
 
 @testset ":scope reservoir <name> sets reservoir scope state" begin
     app, _ = _new_app()
-    @test any(l -> occursin("« testres » n'est pas défini dans Main", l),
+    @test any(l -> occursin("« testres » n'est pas défini", l),
               _cmd_logs(app, "scope reservoir testres"))
 end
 

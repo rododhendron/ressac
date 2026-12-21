@@ -13,7 +13,7 @@
 const _APP_GRAPH_LAYOUT = Ref{Vector{Tuple{Float64,Float64}}}(Tuple{Float64,Float64}[])
 
 # Currently-attached reservoir for the `:reservoir` scope. Set by
-# `:scope reservoir <varname>` which resolves the name in `Main` and
+# `:scope reservoir <varname>` which resolves the name in the player module (`Ressac.Session`) and
 # turns on history recording. `nothing` when no reservoir is bound.
 const _APP_SCOPE_RESERVOIR = Ref{Any}(nothing)
 const _APP_SCOPE_RESERVOIR_NAME = Ref{Symbol}(:none)
@@ -75,8 +75,9 @@ instead of the now-stale object. Preserves the current scope mode
 function _refresh_scope_reservoir!(m::RessacApp)
     name = _APP_SCOPE_RESERVOIR_NAME[]
     name === :none && return
-    isdefined(Main, name) || return
-    obj = getfield(Main, name)
+    pm = player_module()
+    Base.invokelatest(isdefined, pm, name) || return
+    obj = Base.invokelatest(getglobal, pm, name)
     target = try
         scope_attach(obj, _SCOPE_RESERVOIR_CAPACITY)
     catch
@@ -142,11 +143,12 @@ the scope into `:reservoir` mode. Detaches by re-running with a
 non-reservoir or with `:off`.
 """
 function _scope_reservoir!(m::RessacApp, varname::Symbol)
-    if !isdefined(Main, varname)
-        _push_app_log!(m, "[ERROR] :scope reservoir — « $varname » n'est pas défini dans Main")
+    pm = player_module()
+    if !Base.invokelatest(isdefined, pm, varname)
+        _push_app_log!(m, "[ERROR] :scope reservoir — « $varname » n'est pas défini (évalue d'abord le bloc qui le crée)")
         return
     end
-    obj = getfield(Main, varname)
+    obj = Base.invokelatest(getglobal, pm, varname)
     # Le plugin qui sait montrer l'objet (register_scope_adapter!) allume son
     # historique et rend ce qu'il faut dessiner : le réservoir de sortie d'un
     # groupe couplé, par exemple. Le cœur ne nomme pas le plugin (R9).

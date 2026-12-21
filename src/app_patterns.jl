@@ -316,7 +316,7 @@ function _eval_pattern_blocks!(m::RessacApp, target)
                     _push_app_log!(m, "[ERROR] éval : $(_impure_message(orphan))")
                     continue
                 end
-                Core.eval(Main, ex)
+                Core.eval(player_module(), ex)
                 union!(seen, names)
                 defs += 1
             catch e
@@ -433,7 +433,7 @@ function _eval_current_line!(m::RessacApp; phase = nothing)
     (redone, nslots) = _calc_run!(m, nodes, live, pre)
     try
         ex = Meta.parse(block)
-        result = _with_slot_phase(() -> Core.eval(Main, ex), slot === nothing ? nothing : phase)
+        result = _with_slot_phase(() -> Core.eval(player_module(), ex), slot === nothing ? nothing : phase)
         slot === nothing || _slot_evaluated!(m, slot, block; phase = phase)
         rstr = sprint(io -> show(IOContext(io, :limit=>true, :displaysize=>(1, 60)), result))
         _push_app_log!(m, (slot !== nothing && phase !== nothing) ?
@@ -660,7 +660,7 @@ function _calc_run!(m::RessacApp, nodes::Vector{CalcNode}, live::Dict, order::Ve
             _install_sound_text!(m, n.src) && push!(redone, String(match(_SOUND_HEAD_RX, n.src).captures[1]))
         else
             try
-                Core.eval(Main, n.ex)
+                Core.eval(player_module(), n.ex)
                 append!(redone, String.(collect(n.names)))
             catch err
                 _push_app_log!(m, "[ERROR] cascade — $(join(n.names, ", ")) : $(_humanize_eval_error(err, n.src))")

@@ -239,14 +239,14 @@ end
         # Depuis Julia 1.12, les bindings suivent l'âge du monde : une variable
         # créée par Core.eval n'est pas visible du code déjà compilé (ce
         # testset), mais l'est des évaluations suivantes — comme dans la TUI.
-        @test Core.eval(Main, :(basse isa Ressac.Pattern))
-        @test Core.eval(Main, :(motif == [0, 3, 7]))
+        @test Core.eval(Ressac.Session, :(basse isa Ressac.Pattern))
+        @test Core.eval(Ressac.Session, :(motif == [0, 3, 7]))
         @test haskey(app.scheduler.patterns, :d1) && haskey(app.scheduler.patterns, :d2)
         @test any(l -> occursin("définition", l), app.logs)
         # une ligne commentée reste ignorée
         Tachikoma.set_text!(ed, "# zzz_pas_defini = 1\n@d1 p\"bd\"")
         _gdkey(app, 'E')
-        @test !Core.eval(Main, :(isdefined(Main, :zzz_pas_defini)))
+        @test !Core.eval(Ressac.Session, :(isdefined(Ressac.Session, :zzz_pas_defini)))
         # une erreur dans une définition est signalée et n'empêche pas les slots
         Tachikoma.set_text!(ed, "oups = (\n@d1 p\"bd\"")
         _gdkey(app, 'E')

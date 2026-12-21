@@ -281,7 +281,11 @@ sort pas de son slot.
 `Main.eval`, `@eval Main`) ;
 **FF-SANDBOX** (un slot qui lève ne prive les autres d'aucune fenêtre ;
 `test/test_frontieres.jl`, test 9). Pas encore mesuré : une boucle longue
-du joueur, qui bloque tout le tick. *État :* 9 fichiers gelés (`main_eval_sites`).
+du joueur, qui bloque tout le tick. *État :* **vide** depuis A9
+(`main_eval_sites`) : le code du joueur s'évalue dans `Ressac.Session`
+(`player_module()`, `src/plugin_session.jl`), où le loader lie aussi les
+noms des plugins. Reste le code `@synth`, évalué dans `SynthDSL` : mesuré
+par **FF-SYNTHDSL** (9 fichiers gelés, `synthdsl_eval_sites`).
 
 ### R11 — Les tests parlent à l'API
 
@@ -357,7 +361,8 @@ qui note la variance d'un job à l'autre).
 | FF-MODES | R6 | champs de mode de `RessacApp` | `fieldnames` | statique | CI | **en place**, `mode` et `overlay` (cible) |
 | FF-APP | R7 | nombre de champs de `RessacApp` | `fieldcount` | statique | CI | **en place**, 45 (objectif ≤ 60 atteint) |
 | FF-PLUGIN-NOMMÉ | R9 | `Main.X` et noms de dossiers de plugins dans `src/` (hors leur déclaration en `const`) | parse | statique | CI | **en place**, vide (A8) |
-| FF-MAIN | R10 | `Core.eval(Main, …)`, `include(Main, …)`, `@eval Main`, `_expose_plugin!(Main, …)`, par fichier | parse | statique | CI | **en place**, 9 fichiers gelés |
+| FF-MAIN | R10 | `Core.eval(Main, …)`, `include(Main, …)`, `@eval Main`, `_expose_plugin!(Main, …)`, par fichier | parse | statique | CI | **en place**, vide (A9) |
+| FF-SYNTHDSL | R10 | `Core.eval(SynthDSL, …)`, `include_string(SynthDSL, …)`, direct ou par `invokelatest`, par fichier | parse | statique | CI | **en place** (A9), 9 fichiers gelés |
 | FF-TESTS-PRIVÉS | R11 | noms privés de Ressac atteints par `test/` | regex | statique | CI | **en place**, 465 gelés |
 | FF-DOUBLONS | R1 | noms définis dans deux couches (ils échappent à FF-COUCHES) | parse | statique | CI | **en place**, 5 gelés |
 | FF-CARTE | R12 | la carte du wiki nomme tout `src/`, rien de fantôme | regex | statique | CI | **en place** |
@@ -397,11 +402,11 @@ pour les flèches entre modules.
   `DEFAULT_SCHEDULER_HOOKS` lui échappaient.
 - **FF-TÂCHES** et **FF-MAIN** comptent par fichier : un site déplacé d'une
   fonction à l'autre du même fichier ne se voit pas.
-- **FF-MAIN** ne voit pas l'évaluation dans `SynthDSL` : 9 sites
-  (`Core.eval(SynthDSL, …)`, `include_string(SynthDSL, …)`, et un
-  `invokelatest(Core.eval, SynthDSL, …)` dans `synth_explainer.jl`) y
-  posent le code `@synth` du joueur, ce qui va aussi contre R10. Ils sont listés par
-  le plan (étape A9), pas encore mesurés.
+- L'évaluation dans `SynthDSL` (9 sites, dont un
+  `invokelatest(Core.eval, SynthDSL, …)` dans `synth_explainer.jl`) pose
+  le code `@synth` du joueur dans le module du DSL, ce qui va aussi contre
+  R10. Depuis A9, **FF-SYNTHDSL** les compte et les gèle ; les déplacer
+  reste à faire.
 - **FF-TESTS-PRIVÉS** lit le texte : un nom cité en commentaire compte.
 - JET 0.13 couvre Julia 1.12 à 1.14 et charge des coquilles vides
   au-delà ([README de JET](https://github.com/aviatesk/JET.jl), « Julia

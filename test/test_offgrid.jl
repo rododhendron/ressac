@@ -85,7 +85,7 @@ _og_starts(p, a, b) = [ev.start for ev in p(Rational{Int64}(a), Rational{Int64}(
             # Entrée sur une ligne qui n'est pas un slot : comme e
             Ressac._patterns_editor(app).cursor_row = 2
             _key!(app, :enter)
-            @test Core.eval(Main, :x) == 3 && occursin("éval ⇒ 3", app.logs[end])
+            @test Core.eval(Ressac.Session, :x) == 3 && occursin("éval ⇒ 3", app.logs[end])
             # E recale tout
             Ressac._patterns_editor(app).cursor_row = 1
             _key!(app, :enter); @test haskey(app.slots.offgrid, :d1)

@@ -10,16 +10,16 @@ using Sockets
 @testset "sc-autodiscover" begin
     @testset "_sc_cache_dir defaults to ~/.cache/ressac/plugins/sc-autodiscover" begin
         delete!(ENV, "RESSAC_CACHE_DIR")
-        @test Main.ScDiscoverer._sc_cache_dir() ==
+        @test Ressac.Session.ScDiscoverer._sc_cache_dir() ==
             joinpath(homedir(), ".cache", "ressac", "plugins", "sc-autodiscover")
         # …et c'est la racine de cache de Ressac, pas une seconde lecture de l'environnement.
-        @test Main.ScDiscoverer._sc_cache_dir() == joinpath(Ressac._cache_dir(), "plugins", "sc-autodiscover")
+        @test Ressac.Session.ScDiscoverer._sc_cache_dir() == joinpath(Ressac._cache_dir(), "plugins", "sc-autodiscover")
     end
 
     @testset "_sc_cache_dir honours RESSAC_CACHE_DIR env var" begin
         ENV["RESSAC_CACHE_DIR"] = "/tmp/myressac"
         try
-            @test Main.ScDiscoverer._sc_cache_dir() ==
+            @test Ressac.Session.ScDiscoverer._sc_cache_dir() ==
                 joinpath("/tmp/myressac", "plugins", "sc-autodiscover")
         finally
             delete!(ENV, "RESSAC_CACHE_DIR")
@@ -31,8 +31,8 @@ using Sockets
         try
             p = joinpath(tmpdir, "discover.scd")
             write(p, "// hello\n")
-            h1 = Main.ScDiscoverer._sc_script_sha256(p)
-            h2 = Main.ScDiscoverer._sc_script_sha256(p)
+            h1 = Ressac.Session.ScDiscoverer._sc_script_sha256(p)
+            h2 = Ressac.Session.ScDiscoverer._sc_script_sha256(p)
             @test h1 == h2
             @test length(h1) == 64
         finally
@@ -45,9 +45,9 @@ using Sockets
         try
             p = joinpath(tmpdir, "discover.scd")
             write(p, "// hello\n")
-            h1 = Main.ScDiscoverer._sc_script_sha256(p)
+            h1 = Ressac.Session.ScDiscoverer._sc_script_sha256(p)
             write(p, "// hello!\n")
-            h2 = Main.ScDiscoverer._sc_script_sha256(p)
+            h2 = Ressac.Session.ScDiscoverer._sc_script_sha256(p)
             @test h1 != h2
         finally
             rm(tmpdir; recursive=true, force=true)
@@ -59,7 +59,7 @@ using Sockets
         try
             scd = joinpath(tmpdir, "discover.scd")
             write(scd, "// noop")
-            @test Main.ScDiscoverer._sc_cache_valid(tmpdir, scd; sc_meta = ("3.13.0", 587)) == false
+            @test Ressac.Session.ScDiscoverer._sc_cache_valid(tmpdir, scd; sc_meta = ("3.13.0", 587)) == false
         finally
             rm(tmpdir; recursive=true, force=true)
         end
@@ -70,7 +70,7 @@ using Sockets
         try
             scd = joinpath(tmpdir, "discover.scd")
             write(scd, "// content\n")
-            sha = Main.ScDiscoverer._sc_script_sha256(scd)
+            sha = Ressac.Session.ScDiscoverer._sc_script_sha256(scd)
             meta_path = joinpath(tmpdir, "cache_meta.toml")
             open(meta_path, "w") do io
                 println(io, """
@@ -80,7 +80,7 @@ using Sockets
                 discover_script_sha256 = "$sha"
                 """)
             end
-            @test Main.ScDiscoverer._sc_cache_valid(tmpdir, scd; sc_meta = ("3.13.0", 587)) == true
+            @test Ressac.Session.ScDiscoverer._sc_cache_valid(tmpdir, scd; sc_meta = ("3.13.0", 587)) == true
         finally
             rm(tmpdir; recursive=true, force=true)
         end
@@ -91,7 +91,7 @@ using Sockets
         try
             scd = joinpath(tmpdir, "discover.scd")
             write(scd, "// content\n")
-            sha = Main.ScDiscoverer._sc_script_sha256(scd)
+            sha = Ressac.Session.ScDiscoverer._sc_script_sha256(scd)
             meta_path = joinpath(tmpdir, "cache_meta.toml")
             open(meta_path, "w") do io
                 println(io, """
@@ -101,7 +101,7 @@ using Sockets
                 discover_script_sha256 = "$sha"
                 """)
             end
-            @test Main.ScDiscoverer._sc_cache_valid(tmpdir, scd; sc_meta = ("3.14.0", 587)) == false
+            @test Ressac.Session.ScDiscoverer._sc_cache_valid(tmpdir, scd; sc_meta = ("3.14.0", 587)) == false
         finally
             rm(tmpdir; recursive=true, force=true)
         end
@@ -112,7 +112,7 @@ using Sockets
         try
             scd = joinpath(tmpdir, "discover.scd")
             write(scd, "// content\n")
-            sha = Main.ScDiscoverer._sc_script_sha256(scd)
+            sha = Ressac.Session.ScDiscoverer._sc_script_sha256(scd)
             meta_path = joinpath(tmpdir, "cache_meta.toml")
             open(meta_path, "w") do io
                 println(io, """
@@ -122,7 +122,7 @@ using Sockets
                 discover_script_sha256 = "$sha"
                 """)
             end
-            @test Main.ScDiscoverer._sc_cache_valid(tmpdir, scd; sc_meta = ("3.13.0", 600)) == false
+            @test Ressac.Session.ScDiscoverer._sc_cache_valid(tmpdir, scd; sc_meta = ("3.13.0", 600)) == false
         finally
             rm(tmpdir; recursive=true, force=true)
         end
@@ -142,7 +142,7 @@ using Sockets
                 discover_script_sha256 = "wronghashvalue"
                 """)
             end
-            @test Main.ScDiscoverer._sc_cache_valid(tmpdir, scd; sc_meta = ("3.13.0", 587)) == false
+            @test Ressac.Session.ScDiscoverer._sc_cache_valid(tmpdir, scd; sc_meta = ("3.13.0", 587)) == false
         finally
             rm(tmpdir; recursive=true, force=true)
         end
@@ -156,7 +156,7 @@ using Sockets
             meta_path = joinpath(tmpdir, "cache_meta.toml")
             write(meta_path, "not = valid = toml = [[")
             @test_logs (:warn, r"corrupted") begin
-                @test Main.ScDiscoverer._sc_cache_valid(tmpdir, scd; sc_meta = ("3.13.0", 587)) == false
+                @test Ressac.Session.ScDiscoverer._sc_cache_valid(tmpdir, scd; sc_meta = ("3.13.0", 587)) == false
             end
         finally
             rm(tmpdir; recursive=true, force=true)
@@ -168,7 +168,7 @@ using Sockets
         try
             scd = joinpath(tmpdir, "discover.scd")
             write(scd, "// content\n")
-            sha = Main.ScDiscoverer._sc_script_sha256(scd)
+            sha = Ressac.Session.ScDiscoverer._sc_script_sha256(scd)
             meta_path = joinpath(tmpdir, "cache_meta.toml")
             open(meta_path, "w") do io
                 println(io, """
@@ -178,7 +178,7 @@ using Sockets
                 discover_script_sha256 = "$sha"
                 """)
             end
-            @test Main.ScDiscoverer._sc_cache_valid(tmpdir, scd; sc_meta = nothing) == false
+            @test Ressac.Session.ScDiscoverer._sc_cache_valid(tmpdir, scd; sc_meta = nothing) == false
         finally
             rm(tmpdir; recursive=true, force=true)
         end
@@ -187,12 +187,12 @@ using Sockets
     @testset "_take_with_timeout — fires when value arrives" begin
         ch = Channel{Int}(1)
         @async (sleep(0.05); put!(ch, 42))
-        @test Main.ScDiscoverer._take_with_timeout(ch, 1.0) == 42
+        @test Ressac.Session.ScDiscoverer._take_with_timeout(ch, 1.0) == 42
     end
 
     @testset "_take_with_timeout — returns nothing on timeout" begin
         ch = Channel{Int}(1)
-        @test Main.ScDiscoverer._take_with_timeout(ch, 0.1) === nothing
+        @test Ressac.Session.ScDiscoverer._take_with_timeout(ch, 0.1) === nothing
     end
 
     @testset "_sc_meta_roundtrip returns nothing when no scheduler" begin
@@ -201,7 +201,7 @@ using Sockets
         prev = Ressac._LIVE_SCHEDULER[]
         Ressac._LIVE_SCHEDULER[] = nothing
         try
-            @test Main.ScDiscoverer._sc_meta_roundtrip(timeout = 0.5) === nothing
+            @test Ressac.Session.ScDiscoverer._sc_meta_roundtrip(timeout = 0.5) === nothing
         finally
             Ressac._LIVE_SCHEDULER[] = prev
         end
@@ -212,7 +212,7 @@ using Sockets
         Ressac._LIVE_SCHEDULER[] = nothing
         try
             @test_logs (:warn, r"no live session") begin
-                @test Main.ScDiscoverer._handle_sc_discover("/nonexistent", Dict{String,Any}(),
+                @test Ressac.Session.ScDiscoverer._handle_sc_discover("/nonexistent", Dict{String,Any}(),
                                                 "sc-discoverer") === nothing
             end
         finally
@@ -229,7 +229,7 @@ using Sockets
         plugin_dir = mktempdir()
         scd_path = joinpath(plugin_dir, "discover.scd")
         write(scd_path, "// fixture content\n")
-        sha = Main.ScDiscoverer._sc_script_sha256(scd_path)
+        sha = Ressac.Session.ScDiscoverer._sc_script_sha256(scd_path)
 
         open(joinpath(cache_dir, "cache_meta.toml"), "w") do io
             println(io, """
@@ -249,7 +249,7 @@ using Sockets
         Ressac._LIVE_SCHEDULER[] = mock_sched
         try
             @test_logs (:info, r"cache fresh") begin
-                @test Main.ScDiscoverer._handle_sc_discover(plugin_dir, Dict{String,Any}(),
+                @test Ressac.Session.ScDiscoverer._handle_sc_discover(plugin_dir, Dict{String,Any}(),
                     "sc-discoverer";
                     sc_meta_override = ("3.13.0", 587)) === nothing
             end
@@ -266,11 +266,11 @@ using Sockets
         try
             scd = joinpath(tmpdir, "discover.scd")
             write(scd, "// payload\n")
-            Main.ScDiscoverer._write_cache_meta(tmpdir, scd, ("3.13.1", 612))
+            Ressac.Session.ScDiscoverer._write_cache_meta(tmpdir, scd, ("3.13.1", 612))
             meta = TOML.parsefile(joinpath(tmpdir, "cache_meta.toml"))
             @test meta["sc_version"] == "3.13.1"
             @test meta["ugen_count"] == 612
-            @test meta["discover_script_sha256"] == Main.ScDiscoverer._sc_script_sha256(scd)
+            @test meta["discover_script_sha256"] == Ressac.Session.ScDiscoverer._sc_script_sha256(scd)
             @test haskey(meta, "generated_at")
         finally
             rm(tmpdir; recursive=true, force=true)
@@ -315,7 +315,7 @@ using Sockets
         end
 
         try
-            Main.ScDiscoverer._handle_sc_discover(plugin_dir, Dict{String,Any}(),
+            Ressac.Session.ScDiscoverer._handle_sc_discover(plugin_dir, Dict{String,Any}(),
                 "sc-discoverer";
                 sc_meta_override = ("3.13.1", 664),
                 discovery_timeout = 5.0)
@@ -326,11 +326,11 @@ using Sockets
             meta = TOML.parsefile(meta_path)
             @test meta["sc_version"] == "3.13.1"
             @test meta["ugen_count"] == 664
-            @test meta["discover_script_sha256"] == Main.ScDiscoverer._sc_script_sha256(scd_path)
+            @test meta["discover_script_sha256"] == Ressac.Session.ScDiscoverer._sc_script_sha256(scd_path)
 
             # Second invocation: cache is now valid → must short-circuit.
             @test_logs (:info, r"cache fresh") begin
-                Main.ScDiscoverer._handle_sc_discover(plugin_dir, Dict{String,Any}(),
+                Ressac.Session.ScDiscoverer._handle_sc_discover(plugin_dir, Dict{String,Any}(),
                     "sc-discoverer";
                     sc_meta_override = ("3.13.1", 664))
             end
@@ -369,7 +369,7 @@ end
             plugin_dir = joinpath(@__DIR__, "..", "plugins", "sc-discoverer")
             t0 = time()
             @test_logs (:error, Regex("port UDP $(port) indisponible")) begin
-                Main.ScDiscoverer._handle_sc_discover(plugin_dir, Dict{String,Any}(), "sc-discoverer")
+                Ressac.Session.ScDiscoverer._handle_sc_discover(plugin_dir, Dict{String,Any}(), "sc-discoverer")
             end
             @test time() - t0 < 2.0                           # pas de 3 s + 120 s
             @test !isempty(Ressac._SCOPE_LISTENER_ERROR[])

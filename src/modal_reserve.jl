@@ -204,7 +204,7 @@ function _patterns_preview_toggle!(m::RessacApp)
     e = _pattern_cur(m)
     e === nothing && return
     try
-        Core.eval(Main, Meta.parse(retarget_pattern(e.code, _PREVIEW_SLOT)))
+        Core.eval(player_module(), Meta.parse(retarget_pattern(e.code, _PREVIEW_SLOT)))
         m.reserve.pat_preview = true
         _push_app_log!(m, "[INFO] écoute de « $(e.name) » — Espace l'arrête")
     catch err

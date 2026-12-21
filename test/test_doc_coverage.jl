@@ -18,7 +18,7 @@ const _DOC_EXEMPT = Set{String}([
     "register_section_handler!", "unregister_section_handler!", "get_section_handler",
     # l'interface des plugins (A8) : ce que leur code appelle, pas ce qu'on joue
     "plugin_module", "plugin_exports", "loading_plugin", "register_plugin_command!",
-    "list_plugin_commands", "register_scope_adapter!", "user_synths_dir",
+    "list_plugin_commands", "register_scope_adapter!", "user_synths_dir", "player_module",
 ])
 _is_slot_macro(n::AbstractString) = occursin(r"^@d\d+$", n)
 

@@ -41,7 +41,7 @@ const _FRAPPES_TAIL_RX = r"\s*\|>\s*frappes\([^()]*\)\s*$"
 # Les valeurs que joue une expression sur son premier cycle (ce que chaque
 # frappe fait entendre, tour à tour).
 function _loop_values(expr::AbstractString)
-    v = Core.eval(Main, Meta.parse(expr))
+    v = Core.eval(player_module(), Meta.parse(expr))
     p = v isa AbstractString ? parse_minino(String(v)) : _as_pattern(v)
     evs = sort!(collect(Base.invokelatest(p, 0 // 1, 1 // 1)); by = ev -> ev.start)
     return Any[ev.value for ev in evs]

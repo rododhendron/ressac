@@ -77,7 +77,7 @@ function _evolve_preview!(m::RessacApp)
     sched === nothing && return
     try
         ex = Meta.parse(retarget_pattern(code, _EVOLVE_SLOT))
-        Core.eval(Main, ex)
+        Core.eval(player_module(), ex)
         _push_app_log!(m, "[INFO] variation sur d$(_EVOLVE_SLOT) — Espace pour la suivante, x coupe l'écoute")
     catch err
         _push_app_log!(m, "[ERROR] variation : $(sprint(showerror, err))")

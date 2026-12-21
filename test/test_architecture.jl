@@ -126,6 +126,9 @@ end
         @testset "FF-MAIN — pas de nouvelle évaluation dans Main" begin
             _ratchet_set("FF-MAIN", m["main_eval_sites"], base["main_eval_sites"])
         end
+        @testset "FF-SYNTHDSL — pas de nouvelle évaluation dans SynthDSL" begin
+            _ratchet_set("FF-SYNTHDSL", m["synthdsl_eval_sites"], base["synthdsl_eval_sites"])
+        end
         @testset "FF-PLUGIN-NOMMÉ — le cœur ne nomme pas de plugin" begin
             _ratchet_set("FF-PLUGIN-NOMMÉ", m["plugin_name_refs"], base["plugin_name_refs"])
         end

@@ -183,6 +183,7 @@ include("app_modul.jl")          # gm : le mode MODUL, les réglettes sous les d
 #     Base.include for .jl orphan auto-discovery) ─────────────────
 include("plugin_handlers.jl")
 include("plugin_routing.jl")       # event_to_osc : le routeur branché sur le scheduler
+include("plugin_session.jl")       # Ressac.Session : où s'évalue le code du joueur (R10)
 
 export Event, Pattern, query
 export pure, silence, fast, slow, density, rev, every, gate, geom
@@ -233,7 +234,7 @@ export Scheduler, start!, stop!, set_pattern!, unset_pattern!, set_cps!, hush!, 
 export live, start_live!, stop_live!, restart_live!, d!, unset!, hush_all!, cps!
 export register_section_handler!, unregister_section_handler!, get_section_handler
 export plugin_module, plugin_exports, loading_plugin, register_plugin_command!, list_plugin_commands
-export register_scope_adapter!, user_synths_dir
+export register_scope_adapter!, user_synths_dir, player_module
 export load_plugin, parse_manifest, discover_plugins, default_plugin_path
 export SampleEntry, sample_info, list_samples, register_sample!
 export InstrumentEntry, instrument_info, list_instruments, register_instrument!

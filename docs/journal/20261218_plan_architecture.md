@@ -37,7 +37,7 @@ coupées.
 | A6 | `RessacApp` en parties | FF-APP : objectif ≤ 60 champs | fait (2026-12-21) : 45 champs, voir le bilan plus bas |
 | A7 | `tick!` puis `view` | FF-VUE écrite et verte | fait (2026-12-21), voir le bilan plus bas |
 | A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | fait (2026-12-21), voir le bilan plus bas |
-| A9 | Le joueur dans un bac à sable | FF-MAIN vide | moyenne |
+| A9 | Le joueur dans un bac à sable | FF-MAIN vide | fait (2026-12-21), voir le bilan plus bas |
 | A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | grande |
 | A11 | Fitness functions dynamiques | FF-ALLOC en CI, FF-GIGUE et FF-RENDU en nightly | moyenne |
 
@@ -489,6 +489,45 @@ par un autre plugin est signalé), l'adaptateur de scope
   (`_capability_registries`, pour que la suite remette ces registres entre
   deux fichiers). Ces registres sont ceux que demande la décision ; ils
   suivent la règle d'enregistrement commune (`_register!`).
+
+## Bilan d'A9 (2026-12-21)
+
+**Le code du joueur s'évalue dans `Ressac.Session`.** Un module défini
+dans `src/plugin_session.jl` (`using Ressac`, `using Ressac.SynthDSL`),
+rendu par `player_module()`. Les 9 fichiers qui faisaient `Core.eval(Main,
+…)` (blocs `@dN`, cascade, variations, réserve, `:eval` hors grille,
+aperçu d'une ligne) y évaluent ; le loader y lie les noms des plugins ;
+`:scope reservoir <var>` y cherche la variable ; `live()` ne fait plus
+`using Ressac.SynthDSL` dans `Main`. FF-MAIN : 9 → 0. Tests : le nom
+d'un bloc évalué est dans `Ressac.Session` et pas dans `Main` (test 8) ;
+une image neuve livre `Ressac.Session` vide (test 5c).
+
+**Mesure ajoutée : FF-SYNTHDSL**, 9 fichiers gelés (le code `@synth` du
+joueur et des plugins, évalué dans `SynthDSL`). Les déplacer n'est pas
+fait : ce code est évalué dans `SynthDSL` pour que les noms du DSL s'y
+résolvent (commentaire de `src/modal_synth_library.jl:108`), y compris
+ceux qu'il n'exporte pas ; l'évaluer ailleurs demande de vérifier quels
+noms chaque son utilise. *Analyse :* à
+traiter avec les sous-modules (A10), où `SynthDSL` devient un module
+comme les autres.
+
+**Choix et écarts.**
+
+- Un seul module pour le processus, pas un neuf par session (la décision
+  laissait les deux) : un `restart_live!` garde les variables du joueur,
+  comme avant. *Conséquence :* les noms d'un plugin retiré restent jusqu'à
+  la fin du processus.
+- Le module est rangé dans la couche plugin (`plugin_session.jl`) : le
+  loader y lie les noms des plugins, et la couche plugin est sous live et
+  ui. Le ranger en live faisait dépendre le loader d'une couche plus haute
+  (FF-COUCHES l'a refusé).
+- À la REPL, `Main` ne voit plus les noms du joueur ni ceux des plugins
+  (`Chaos`, `adex`…) : `Ressac.Session.Chaos` ou `using Ressac.Session`
+  ne suffit pas (les noms liés n'y sont pas exportés). *Analyse :* l'usage
+  documenté passe par l'app (`live()`) ; la REPL garde l'API de Ressac
+  (`d!`, `set_pattern!`…), qui ne change pas.
+- `sessions/` n'existe pas dans le dépôt et le wiki n'écrit nulle part
+  `Main.` : rien à migrer côté joueur.
 
 ## A8 et A9 — Plugins et joueur hors de `Main`
 

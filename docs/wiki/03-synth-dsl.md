@@ -1,8 +1,8 @@
 # DSL de synthèse — Julia → SuperCollider
 
 Le DSL décrit un SynthDef comme une expression Julia enchaînée par des
-pipes, compilée en SC au chargement. Chargé dans Main automatiquement,
-pas de `using` nécessaire.
+pipes, compilée en SC au chargement. Chargé automatiquement là où
+s'évalue ton code (`Ressac.Session`), pas de `using` nécessaire.
 
 
 > **Dans un pattern** : `@d1 :monsynth |> n("0 4 7")` pilote `freq` du

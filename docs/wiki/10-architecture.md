@@ -96,6 +96,7 @@ src/
   ── plugin ──
   plugin_registry.jl       ★ découverte, ordre, _SAMPLE/_INSTRUMENT/_SYNTH_REGISTRY
   plugin_capabilities.jl     le module de chaque plugin, ses noms chez le joueur, ses commandes `:`, ses adaptateurs de scope
+  plugin_session.jl          Ressac.Session : le module où s'évalue le code du joueur et où arrivent les noms des plugins
   plugin_handlers.jl         sections [julia] [samples] [synthdefs] [instruments] [synths]
   plugin_routing.jl          event_to_osc : événement → message OSC, d'après les
                              registres ; branché sur le scheduler au chargement
