@@ -38,6 +38,13 @@ end
     @test [ev.value[:gain] for ev in ("bd*2" |> gain(0.5) |> gain("1 0.5 1 0.5"))(0 // 1, 1 // 1)] == [0.5, 0.5]
     # both est bien délimité : après lui, le défaut revient
     @test Ressac._control_struct() === :left
+    # portée dynamique : une tâche lancée dans both() en hérite (4
+    # fragments) ; une tâche lancée avant, ailleurs, garde la gauche (2)
+    dedans = "bd sn" |> both(q -> fetch(Threads.@spawn (q |> gain("1 0.5 1 0.5"))))
+    @test length(dedans(0 // 1, 1 // 1)) == 4
+    t_ailleurs = Threads.@spawn (sleep(0.05); "bd sn" |> gain("1 0.5 1 0.5"))
+    ailleurs = "bd sn" |> both(_ -> fetch(t_ailleurs))
+    @test length(ailleurs(0 // 1, 1 // 1)) == 2
     # pump découpe encore (il demande both lui-même)
     @test length(("bd sn" |> pump())(0 // 1, 1 // 1)) == 4
     # un contrôle qui alterne par cycle, lu au bon cycle

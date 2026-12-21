@@ -157,13 +157,18 @@ end
 # même là ; `both(f)` découpe aux intersections (le `|>|` de Tidal), ce
 # que `pump` et `bend` demandent.
 #
-# Le mode est une portée dynamique, propre à la tâche : `both(f)` sur la
-# tâche UI ne doit pas changer ce que voit le scheduler quand il appelle,
-# sur son thread, un `f(p)` construit à la requête. (Un Ref global partagé
-# faisait exactement ça.)
-_control_struct() = get(task_local_storage(), :ressac_control_struct, :left)::Symbol   # :left | :strict | :both
+# Le mode est une portée dynamique (ScopedValue, Julia ≥ 1.11) : `both(f)`
+# sur la tâche UI ne change pas ce que voit le scheduler quand il appelle,
+# sur son thread, un `f(p)` construit à la requête (un Ref global partagé
+# faisait exactement ça). Une tâche lancée DANS la portée en hérite, ce
+# que `task_local_storage` ne faisait pas ; une tâche lancée ailleurs
+# garde `:left`. Entrer dans la portée alloue (≈ 160 o mesurés sous
+# 1.13.4) : c'est le chemin froid, une fois par requête de `both`/`sampled`.
+const _CONTROL_STRUCT = Base.ScopedValues.ScopedValue(:left)   # :left | :strict | :both
 
-_with_control_struct(mode::Symbol, f) = task_local_storage(f, :ressac_control_struct, mode)
+_control_struct() = _CONTROL_STRUCT[]
+
+_with_control_struct(mode::Symbol, f) = Base.ScopedValues.with(f, _CONTROL_STRUCT => mode)
 
 """
     both(f) -> (Pattern -> ControlPattern)
