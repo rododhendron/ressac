@@ -79,9 +79,10 @@ demande donc de connaître toute l'app.
 qu'il appelle ou lit, et signale ceux qui sont définis dans une couche plus
 haute.
 
-*État :* 16 dépendances vers le haut, gelées (`layer_violations` dans la
-baseline) : `live_boot.jl` → 15 fonctions de l'UI et le type `RessacApp`.
-Les couches `core` et `io` n'en ont plus depuis l'étape A2 (2026-12-18,
+*État :* **aucune** dépendance vers le haut depuis l'étape A10
+(2026-12-21) : les 16 qui restaient venaient de `live()`, la racine de la
+TUI, rangée dans `live_boot.jl` ; elle est passée dans `app_live.jl`
+(couche ui). Les couches `core` et `io` n'en ont plus depuis l'étape A2 (2026-12-18,
 41 auparavant), la couche `synth` depuis l'étape A4 (2026-12-19, 6
 auparavant). Les hooks qui les remplacent :
 

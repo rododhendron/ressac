@@ -11,22 +11,6 @@ app_mode_fields = [
 ]
 
 layer_violations = [
-    "live_boot.jl → RessacApp (app_model.jl)",
-    "live_boot.jl → _apply_theme! (session_themes.jl)",
-    "live_boot.jl → _capture_output! (app_view.jl)",
-    "live_boot.jl → _default_layout_path (workspace_persistence.jl)",
-    "live_boot.jl → _ensure_default_workspace! (app_volet.jl)",
-    "live_boot.jl → _install_syntax_theme! (session_themes.jl)",
-    "live_boot.jl → _leader_user_load! (app_keymap.jl)",
-    "live_boot.jl → _load_ressac_config! (session_config.jl)",
-    "live_boot.jl → _push_app_log! (app_view.jl)",
-    "live_boot.jl → _release_mouse_motion (app_hover.jl)",
-    "live_boot.jl → _request_mouse_motion (app_hover.jl)",
-    "live_boot.jl → _session_state_restore! (app_sessions.jl)",
-    "live_boot.jl → _session_state_save! (app_sessions.jl)",
-    "live_boot.jl → _setup_keyboard! (session_keyboard.jl)",
-    "live_boot.jl → load_layout! (workspace_persistence.jl)",
-    "live_boot.jl → save_layout (workspace_persistence.jl)",
 ]
 
 main_eval_sites = [

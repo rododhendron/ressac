@@ -103,7 +103,7 @@ src/
   extension_registry.jl      sections [docs] [snippets] [wiki] [scales]
 
   ── live : la session de jeu ──
-  live_boot.jl               start_live!, live() (racine de la TUI), écrit _LIVE_SCHEDULER,
+  live_boot.jl               start_live!, stop_live!, restart_live!, écrit _LIVE_SCHEDULER,
                              d!, hush_all!, cps! (par _check_live)
   live_api.jl                @d1..@d64, _route_to_slot! (par _check_live)
   mod_links.jl               adresses « son.argument », le pas, @link, @cc, midi.toml
@@ -187,6 +187,7 @@ src/
   app_synth.jl               ouvrir / sauver / tester un son
   app_drone.jl               D : drone depuis l'éditeur
   app_modul.jl               gm : le mode MODUL, les réglettes sous les drones
+  app_live.jl                live() : la racine de la TUI, au-dessus de start_live!
   app_midi.jl                entrée MIDI : les notes du clavier branché
   app_scope.jl               :scope + rendu des vues
   app_transport.jl           rec / export / panic / hush
@@ -421,7 +422,7 @@ que le handler a tourné.
 ### Le listener démarre au boot
 
 `_ensure_app_scope_listener!()` ouvre le socket de réception et lance la
-boucle de dispatch. `live()` l'appelle au démarrage (`live_boot.jl`) et
+boucle de dispatch. `live()` l'appelle au démarrage (`app_live.jl`) et
 journalise une erreur si le port est pris. La fonction est idempotente :
 `:scope`, `:audio-in` et les handlers sc-autodiscover la rappellent, et
 tout code qui envoie un paquet OSC en attendant une réponse doit

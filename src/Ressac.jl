@@ -36,7 +36,7 @@ include("editor_fuzzy.jl")       # _fuzzy_score, _fuzzy_rank (complétion)
 include("keymap.jl")             # registre de bindings (pur) — barre, aide, which-key
 
 # ─── Live session lifecycle ───────────────────────────────────────
-include("live_boot.jl")          # start_live!, live() (écrit _LIVE_SCHEDULER)
+include("live_boot.jl")          # start_live!, stop_live! (écrit _LIVE_SCHEDULER)
 include("live_api.jl")           # @d1..@d64 macros, _route_to_slot!
 
 # ─── Plugin registry ─────────────────────────────────────────────
@@ -178,6 +178,7 @@ include("app_tick.jl")           # tick! : les effets d'une frame, avant view (R
 include("app_view.jl")           # TK.view : chrome + arbre + modal
 include("app_keymap.jl")         # bindings :global/:editor/:patterns/:synth/:leader (après toutes les actions)
 include("app_modul.jl")          # gm : le mode MODUL, les réglettes sous les drones et les liens
+include("app_live.jl")           # live() : lancer l'app au-dessus de la session (start_live!)
 
 # ─── Plugin section handlers (last — uses SynthDSL.@synth via
 #     Base.include for .jl orphan auto-discovery) ─────────────────
