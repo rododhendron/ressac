@@ -78,7 +78,7 @@ function _open_transient_engine!(m::RessacApp, evt::TK.KeyEvent)
     in_normal = ed === nothing || ed.mode === :normal
     in_normal || return false
     if evt.key === :ctrl && evt.char == 'w'
-        _PANE_MODE.active = true
+        m.mode = PaneMode()
         return true
     end
     if evt.key === :char && !_awaiting_literal(m)

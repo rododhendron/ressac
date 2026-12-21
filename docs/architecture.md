@@ -131,7 +131,7 @@ partout ; un objet passé en argument dit qui y a accès.
 construits dans un `let`, instances d'une `mutable struct` de `src/`, et
 globaux non constants ; les verrous ne comptent pas). Limites au § 4.3.
 
-*État :* 180 entrées gelées (`mutable_globals`), dont une partie sont des
+*État :* 179 entrées gelées (`mutable_globals`), dont une partie sont des
 tables constantes en pratique. Décision :
 [`20261218_etat_possede_decision.md`](journal/20261218_etat_possede_decision.md).
 
@@ -199,8 +199,9 @@ Une combinaison impossible ne doit pas être représentable.
 *État :* 11 champs gelés (`app_mode_fields`), cible 1. Décision :
 [`20261218_mode_unique_decision.md`](journal/20261218_mode_unique_decision.md).
 Le champ `mode` (`InputMode`, `src/app_input_mode.jl`) porte depuis A5 la
-pause, le piano, le tap, la boucle et MODUL ; le mode pane, les attentes
-et les modales suivent.
+pause, le piano, le tap, la boucle, MODUL et le mode pane (un global,
+`_PANE_MODE`, partagé par toutes les apps jusque-là) ; les attentes et les
+modales suivent.
 
 ### R7 — L'app est faite de parties
 
@@ -323,13 +324,13 @@ qui note la variance d'un job à l'autre).
 | FF-INCLUDES | R2 | chaque fichier inclus une fois, pas d'include fantôme | parse de `Ressac.jl` | statique, atomique | CI | **en place** |
 | FF-RANGEMENT | R2 | chaque fichier a une couche | `layers.toml` | statique | CI | **en place** |
 | FF-COUCHES | R1 | noms utilisés venant d'une couche plus haute | parse des fichiers, propriétaire de chaque nom | statique, holiste | CI | **en place**, 16 gelées |
-| FF-GLOBAUX | R3 | conteneurs mutables et globaux non constants | parse | statique | CI | **en place**, 180 gelés |
+| FF-GLOBAUX | R3 | conteneurs mutables et globaux non constants | parse | statique | CI | **en place**, 179 gelés |
 | FF-TÂCHES | R4 | sites `@async` / `@spawn` / `Task` / `Timer(f, …)`, par fichier | parse | statique | CI | **en place**, 5 fichiers gelés |
 | FF-MODES | R6 | champs de mode de `RessacApp` | `fieldnames` | statique | CI | **en place**, 11 gelés |
 | FF-APP | R7 | nombre de champs de `RessacApp` | `fieldcount` | statique | CI | **en place**, 130 |
 | FF-PLUGIN-NOMMÉ | R9 | `Main.X` et noms de dossiers de plugins dans `src/` | parse | statique | CI | **en place**, 13 gelés |
 | FF-MAIN | R10 | `Core.eval(Main, …)`, `include(Main, …)`, `@eval Main`, par fichier | parse | statique | CI | **en place**, 9 fichiers gelés |
-| FF-TESTS-PRIVÉS | R11 | noms privés de Ressac atteints par `test/` | regex | statique | CI | **en place**, 465 gelés |
+| FF-TESTS-PRIVÉS | R11 | noms privés de Ressac atteints par `test/` | regex | statique | CI | **en place**, 464 gelés |
 | FF-DOUBLONS | R1 | noms définis dans deux couches (ils échappent à FF-COUCHES) | parse | statique | CI | **en place**, 5 gelés |
 | FF-CARTE | R12 | la carte du wiki nomme tout `src/`, rien de fantôme | regex | statique | CI | **en place** |
 | FF-RELOAD | R9 | charger un plugin deux fois, ou `restart_live!` = même état ; `using Ressac` part de registres vides | test de comportement | dynamique | CI | **en place** (`test_frontieres.jl`) |

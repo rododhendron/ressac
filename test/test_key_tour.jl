@@ -17,7 +17,7 @@ function _kt_app()
             ws.tree = leaf; ws.focused_pane = leaf.id; break
         end
     end
-    Ressac._PANE_MODE.active = false
+    app.mode = Ressac.NormalMode()
     Ressac._active_editor(app).mode = :normal
     return app, tb, frame
 end
@@ -120,7 +120,7 @@ const _KT_PANES = [
                 @test ok
                 # une modale ouverte par la touche ? on la referme
                 app.modal === :none || (_kt_key(app, :escape); app.modal === :none || (app.modal = :none))
-                Ressac._PANE_MODE.active = false
+                app.mode = Ressac.NormalMode()
                 # la pane a été fermée ou remplacée ? on la rouvre
                 if Ressac._focused_pane_impl(app) !== p
                     Ressac.cmd_vsplit!(app.workspaces, String(kind), Dict{String,Any}())
@@ -176,6 +176,6 @@ end
         Ressac._LIVE_SCHEDULER[] = old_live
     end
     # Ctrl-w j/k/l… : le mode pane reste joignable depuis la pane
-    Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w')); @test Ressac._PANE_MODE.active
-    _kt_key(app, :escape); @test !Ressac._PANE_MODE.active
+    Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w')); @test (app.mode isa Ressac.PaneMode)
+    _kt_key(app, :escape); @test !(app.mode isa Ressac.PaneMode)
 end

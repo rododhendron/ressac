@@ -307,7 +307,7 @@ try
     ex!(cmd) = (key!(':'); foreach(key!, cmd); key!(:enter); nothing)
     mouse!(x, y, b, a) = (Tachikoma.update!(app, Tachikoma.MouseEvent(x, y, b, a, false, false, false)); nothing)
     paint!()
-    _PANE_MODE.active = false
+    _leave_mode!(app, PaneMode)
     # PLAY : déplacements, insertion, évaluation, mute, commandes, aide, palette
     for k in (:left, :right, :up, :down, :pagedown, :pageup); key!(k); end
     key!('G'); key!('o'); foreach(key!, "@d7 \"bd hh\" |> gain(0.5)"); key!(:escape); paint!()
@@ -324,7 +324,7 @@ try
     paint!()
     # mode pane : scinder, naviguer, redimensionner, fermer
     ctrl!('w'); key!('v'); key!('h'); key!('>'); key!('='); key!('c'); key!(:escape)
-    _PANE_MODE.active = false
+    _leave_mode!(app, PaneMode)
     # Le son : texte / DOC, onglets, drone, modulation, atelier
     ex!("son"); paint!()
     ex!("synth _pc_sketch"); paint!()
@@ -335,7 +335,7 @@ try
     key!('X'); paint!(); key!('Y'); paint!(); key!('P'); paint!(); key!('K')
     key!('g'); key!('g'); key!('j'); key!('o'); paint!(); key!('j'); key!(:escape); paint!()
     ex!("todsl")
-    ctrl!('w'); key!('h'); key!(:escape); _PANE_MODE.active = false
+    ctrl!('w'); key!('h'); key!(:escape); _leave_mode!(app, PaneMode)
     key!('g'); key!('t'); paint!()
     # L'explorateur
     ex!("explore"); paint!()
@@ -354,7 +354,6 @@ finally
     _LIVE_SCHEDULER[] = nothing
     _NRT_ALLOWED[] = true
     empty!(_SYNTH_REGISTRY); empty!(_SYNTH_ALIASES)
-    _PANE_MODE.active = false
 end
 
 end

@@ -81,7 +81,6 @@ end
     app = Ressac.RessacApp(; scheduler=sched)
     Ressac._ensure_default_workspace!(app)
     _only_patterns!(app)
-    Ressac._PANE_MODE.active = false
     # Ctrl-Shift-F (sent as :ctrl 'F') toggles floats_hidden
     @test app.floats_hidden == false
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'F'))
@@ -97,21 +96,21 @@ end
     Ressac._ensure_default_workspace!(app)
     _only_patterns!(app)
     Ressac._active_editor(app).mode = :normal
-    Ressac._PANE_MODE.active = false
+    app.mode = Ressac.NormalMode()
     # Enter pane mode
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w'))
-    @test Ressac._PANE_MODE.active == true
+    @test app.mode isa Ressac.PaneMode
     # Two splits in a row — mode stays active.
     ws = Ressac.current_workspace(app.workspaces)
     n0 = length(collect(Ressac._all_leaves(ws.tree)))
     Tachikoma.update!(app, Tachikoma.KeyEvent('v'))
-    @test Ressac._PANE_MODE.active == true
+    @test app.mode isa Ressac.PaneMode
     Tachikoma.update!(app, Tachikoma.KeyEvent('v'))
-    @test Ressac._PANE_MODE.active == true
+    @test app.mode isa Ressac.PaneMode
     @test length(collect(Ressac._all_leaves(ws.tree))) == n0 + 2
     # Esc exits
     Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
-    @test Ressac._PANE_MODE.active == false
+    @test !(app.mode isa Ressac.PaneMode)
 end
 
 @testset "Enter and Ctrl-W also exit pane mode" begin
@@ -122,13 +121,13 @@ end
     _only_patterns!(app)
     Ressac._active_editor(app).mode = :normal
 
-    Ressac._PANE_MODE.active = true
+    app.mode = Ressac.PaneMode()
     Tachikoma.update!(app, Tachikoma.KeyEvent(:enter))
-    @test Ressac._PANE_MODE.active == false
+    @test !(app.mode isa Ressac.PaneMode)
 
-    Ressac._PANE_MODE.active = true
+    app.mode = Ressac.PaneMode()
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w'))
-    @test Ressac._PANE_MODE.active == false
+    @test !(app.mode isa Ressac.PaneMode)
 end
 
 @testset "key routing — focused non-patterns pane receives keys" begin
@@ -173,7 +172,7 @@ end
     sched = Scheduler(mock; cps=0.5)
     app = Ressac.RessacApp(; scheduler=sched)
     Ressac._active_editor(app).mode = :normal
-    Ressac._PANE_MODE.active = false
+    app.mode = Ressac.NormalMode()
     # Le mode et la surface sont dans la ligne d'état du bas (comme vim).
     tb = Tachikoma.TestBackend(120, 5)
     Ressac._render_footer(app, Tachikoma.Rect(1, 1, 120, 1), tb.buf)
@@ -186,11 +185,11 @@ end
     Ressac._render_footer(app, Tachikoma.Rect(1, 1, 120, 1), tb2.buf)
     @test occursin("INSERTION", _row_to_string(tb2.buf, 1))
     Ressac._active_editor(app).mode = :normal
-    Ressac._PANE_MODE.active = true
+    app.mode = Ressac.PaneMode()
     tb3 = Tachikoma.TestBackend(120, 5)
     Ressac._render_footer(app, Tachikoma.Rect(1, 1, 120, 1), tb3.buf)
     @test occursin(" PANE ", _row_to_string(tb3.buf, 1))
-    Ressac._PANE_MODE.active = false
+    app.mode = Ressac.NormalMode()
 end
 
 # UI-level integration test: simulate the keystrokes ":q" against a
@@ -203,11 +202,11 @@ end
     Ressac._ensure_default_workspace!(app)
     _only_patterns!(app)                    # :q ferme une pane s'il y en a plusieurs
     Ressac._active_editor(app).mode = :normal
-    Ressac._PANE_MODE.active = false
+    app.mode = Ressac.NormalMode()
     # Enter and exit pane mode to make sure no residual state lingers.
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w'))
     Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
-    @test Ressac._PANE_MODE.active == false
+    @test !(app.mode isa Ressac.PaneMode)
     # Now :q — Tachikoma sends ':' to enter command mode, 'q', then enter.
     Tachikoma.update!(app, Tachikoma.KeyEvent(':'))
     Tachikoma.update!(app, Tachikoma.KeyEvent('q'))

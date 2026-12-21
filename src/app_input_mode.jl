@@ -32,6 +32,9 @@ struct PianoMode <: InputMode end
 "`:tap` : Espace enregistre un coup ; l'état est `m.tap`."
 struct TapMode <: InputMode end
 
+"Le mode pane (`Ctrl-w`) : s, v, h/j/k/l… agissent sur les panes jusqu'à Échap."
+struct PaneMode <: InputMode end
+
 # Une boucle en cours d'enregistrement (app_offgrid.jl).
 mutable struct LoopRec
     slot::Symbol

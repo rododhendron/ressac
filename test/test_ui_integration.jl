@@ -31,15 +31,15 @@ end
     app, _ = _new_app()
     Ressac._active_editor(app).mode = :normal
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w'))
-    @test Ressac._PANE_MODE.active == true
+    @test app.mode isa Ressac.PaneMode
     Tachikoma.update!(app, Tachikoma.KeyEvent('v'))
     Tachikoma.update!(app, Tachikoma.KeyEvent('v'))
     Tachikoma.update!(app, Tachikoma.KeyEvent('v'))
     ws = Ressac.current_workspace(app.workspaces)
     @test length(collect(Ressac._all_leaves(ws.tree))) == 4
-    @test Ressac._PANE_MODE.active == true   # still in pane mode
+    @test app.mode isa Ressac.PaneMode   # still in pane mode
     Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
-    @test Ressac._PANE_MODE.active == false
+    @test !(app.mode isa Ressac.PaneMode)
 end
 
 @testset "typing isolation — split, type, switch, type" begin

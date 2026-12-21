@@ -111,7 +111,7 @@ src/
   workspace_manager.jl       arbre de splits, focus, floats
   workspace_commands.jl      cmd_split!/cmd_close!/cmd_focus!/…
   workspace_resize.jl        proportions des panes : clavier (mode pane) et souris
-  workspace_keymap.jl        mode pane (Ctrl-w), état _PANE_MODE
+  workspace_keymap.jl        mode pane (Ctrl-w) : m.mode = PaneMode()
   workspace_persistence.jl   :layout save / :layout load
   pane_editor.jl             EditorPane (le texte des patterns, celui d'un son)
   pane_log.jl                le journal
@@ -146,7 +146,7 @@ src/
   editor_fuzzy.jl            complétion : score flou, contexte du curseur, candidats
 
   ── ui : l'application (chaque fichier prend un m::RessacApp) ──
-  app_input_mode.jl          InputMode (m.mode : normal, pause, piano, tap, boucle, MODUL), PianoState, TapState
+  app_input_mode.jl          InputMode (m.mode : normal, pause, piano, tap, boucle, MODUL, pane), PianoState, TapState
   app_model.jl             ★ RessacApp + accesseurs (_active_editor, _focused_pane_impl…)
   app_jobs.jl                travail lent hors de la tâche UI (_background!, _drain_jobs!)
   app_hover.jl               bulle de glossaire au survol
@@ -276,9 +276,6 @@ _APP_MUTED_PATTERNS                                  app_patterns.jl
 
 _APP_LOG                                             pane_log.jl
   Alias de m.logs, re-pointé par _ensure_default_workspace!.
-
-_PANE_MODE :: PaneModeState                          workspace_keymap.jl
-  État du mode pane (Ctrl-w) ; les tests remettent .active à false.
 
 _EXPLORER_EXPORT_REQUEST / _EXPLORER_WAVEFORM_REQUEST / _EXPLORER_SCULPT_REQUEST
                                                      pane_synth_explorer.jl
@@ -492,12 +489,12 @@ besoin de l'app (ouvrir un son, exporter), elle poste une requête dans un
 
 Le mode exclusif est le champ `m.mode` (`InputMode`, app_input_mode.jl) :
 `NormalMode`, `PausedMode`, `PianoMode`, `TapMode`, `LoopMode(rec)`,
-`ModulMode(s)`. Entrer dans un mode, c'est remplacer ce champ ;
+`ModulMode(s)`, `PaneMode`. Entrer dans un mode, c'est remplacer ce champ ;
 `_leave_mode!(m, T)` revient au normal si l'on est encore en `T`. L'état
 du piano et du tap vit dans `m.piano` et `m.tap`, qui survivent au mode
 (l'octave reste) ; celui de la boucle et de MODUL meurt avec lui
-(`loop_recording(m)`, `modul_state(m)`). Le mode pane, les `pending_*` et
-les modales sont encore des champs à part : ils migrent un par un
+(`loop_recording(m)`, `modul_state(m)`). Les `pending_*` et les modales
+sont encore des champs à part : ils migrent un par un
 (`docs/journal/20261218_mode_unique_decision.md`).
 
 ## Tâches de fond

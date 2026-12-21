@@ -33,7 +33,7 @@ coupées.
 | A2 | Le chemin chaud ne remonte plus | FF-COUCHES : 0 entrée depuis `io_*.jl` ; cycle scheduler ↔ drones coupé | fait (2026-12-18), voir le bilan plus bas |
 | A3 | L'état du scope et les fils | FF-TÂCHES sans `app_transport.jl` ni `pane_synthdoc.jl`, `Timer` justifiés ; plus aucune écriture sans verrou depuis le listener | fait (2026-12-19), voir le bilan plus bas |
 | A4 | `SynthDSL` sans paramètres cachés | FF-COUCHES : 0 entrée depuis `synth_*.jl` ; `_AUDITION_ARGS`, `_DRONE_CAPTURE`, `_INSTALLING_SYNTH` sortent de FF-GLOBAUX | fait (2026-12-19), voir le bilan plus bas |
-| A5 | Un seul mode | FF-MODES : `mode` + l'overlay | grande ; en cours, deux lots faits (2026-12-21), voir les bilans plus bas |
+| A5 | Un seul mode | FF-MODES : `mode` + l'overlay | grande ; en cours, trois lots faits (2026-12-21), voir les bilans plus bas |
 | A6 | `RessacApp` en parties | FF-APP : objectif ≤ 60 champs | grande |
 | A7 | `tick!` puis `view` | FF-VUE écrite et verte | moyenne |
 | A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | moyenne |
@@ -288,8 +288,18 @@ champs, FF-APP de 132 à 130.
   `modul_state(m)` (`nothing` hors du mode).
 - MODUL cède toujours aux modales, qui ne sont pas encore dans `m.mode` :
   la couche MODUL ne s'empile que si `m.modal === :none`.
-- Prochain lot : le mode pane (`_PANE_MODE`), puis les `pending_*`, et les
-  modales en dernier.
+
+**Bilan du troisième lot, au 2026-12-21.** Le mode pane devient
+`PaneMode` dans `m.mode`. Il n'était pas un champ de `RessacApp` mais un
+global (`_PANE_MODE`, `workspace_keymap.jl`) partagé par toutes les apps :
+FF-MODES et FF-APP ne bougent pas, FF-GLOBAUX passe de 180 à 179 et
+FF-TESTS-PRIVÉS de 465 à 464. Les tests qui remettaient ce global à faux
+après chaque création d'app n'en ont plus besoin (une app neuve est en
+`NormalMode`) ; ceux qui le font en cours de test écrivent
+`app.mode = Ressac.NormalMode()`.
+
+- Prochain lot : les `pending_*` (leader, recherche, `g`, objet, atelier),
+  puis les modales en dernier.
 
 ## A7 — `tick!` puis `view`
 

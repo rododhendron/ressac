@@ -19,7 +19,6 @@ function _pr_app()
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 140, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
     Tachikoma.view(app, frame)
-    Ressac._PANE_MODE.active = false
     return app, tb, frame
 end
 _prkey(app, c::Char) = Tachikoma.update!(app, Tachikoma.KeyEvent(c))
@@ -30,7 +29,7 @@ function _prscreen(app, tb, frame)
     join((Tachikoma.row_text(tb, y) for y in 1:40), "\n")
 end
 _prmouse(app, x, y, btn, act) = Tachikoma.update!(app, Tachikoma.MouseEvent(x, y, btn, act, false, false, false))
-_prpane(app) = (Ressac._PANE_MODE.active = false; Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w')))
+_prpane(app) = (app.mode = Ressac.NormalMode(); Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w')))
 # Trois panes : les patterns à gauche ; à droite la DOC du son, et le
 # journal scindé dessous.
 _pr_son_et_journal!(app) = (_prex(app, "son"); _prex(app, "hsplit log"))
@@ -54,7 +53,7 @@ _pr_son_et_journal!(app) = (_prex(app, "son"); _prex(app, "hsplit log"))
         Ressac._focus_pane!(app, sdoc)
         _prpane(app); _prkey(app, '>')
         @test root.ratios ≈ [0.53, 0.47]
-        @test Ressac._PANE_MODE.active                       # le mode pane reste actif
+        @test (app.mode isa Ressac.PaneMode)                       # le mode pane reste actif
         _prkey(app, '<'); _prkey(app, '<')
         @test root.ratios ≈ [0.63, 0.37]
         # + la grandit en hauteur, aux dépens de la feuille du dessous

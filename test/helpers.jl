@@ -60,7 +60,6 @@ function _restore_globals!(only = nothing)
     if only === nothing
         Ressac._LIVE_SCHEDULER[] = nothing
         empty!(Ressac._DRONES); empty!(Ressac._LIVE_OSC_SCOPE_PANES)
-        Ressac._PANE_MODE.active = false
         Ressac._JOBS_INLINE[] = true
         Ressac._drain_notices!()
     end
@@ -148,7 +147,6 @@ function _new_app()
                             Tachikoma.PixelSnapshot[])
     Tachikoma.view(app, frame)
     _only_patterns!(app)
-    Ressac._PANE_MODE.active = false
     return app, frame
 end
 
