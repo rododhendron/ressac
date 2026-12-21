@@ -15,9 +15,9 @@ function _creation_hint(m::RessacApp)
     1 <= ed.cursor_row <= length(ed.lines) || return nothing
     line = String(ed.lines[ed.cursor_row])
     _ = line
-    if m.placeholder_active
-        n = length(m.placeholder_cols)
-        return "✎ trou $(m.placeholder_idx)/$n : i remplit · Tab suivant · u annule"
+    if (ph = placeholders(m)) !== nothing
+        n = length(ph.cols)
+        return "✎ trou $(ph.idx)/$n : i remplit · Tab suivant · u annule"
     end
     if isempty(strip(line))
         return "✎ vide : Espace d slot · Espace I snippets · K doc"
@@ -519,12 +519,12 @@ function _render_status_bar(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
         label = m.piano.rec ? "PIANO REC" : "PIANO"
         add!(" $label ", _chip(p.y)); add!(" oct=$(m.piano.octave) [$(length(m.piano.events))]   ", on(p.y))
     end
-    if m.visual_active && (ved = _active_editor(m)) !== nothing
-        r1 = min(m.visual_anchor_row, ved.cursor_row)
-        r2 = max(m.visual_anchor_row, ved.cursor_row)
+    if (vs = visual_sel(m)) !== nothing && (ved = _active_editor(m)) !== nothing
+        r1 = min(vs.anchor_row, ved.cursor_row)
+        r2 = max(vs.anchor_row, ved.cursor_row)
         n = r2 - r1 + 1
-        add!(m.visual_kind === :char ?
-             "VISUAL CHAR $(m.visual_anchor_row):$(m.visual_anchor_col)→$(ved.cursor_row):$(ved.cursor_col)   " :
+        add!(vs.kind === :char ?
+             "VISUAL CHAR $(vs.anchor_row):$(vs.anchor_col)→$(ved.cursor_row):$(ved.cursor_col)   " :
              "VISUAL LINE $r1-$r2 ($n line$(n == 1 ? "" : "s"))   ", on(p.o; bold = true))
     end
     # Tempo : BPM suppose 4 temps par cycle (la convention de Tidal).
@@ -640,7 +640,7 @@ function _current_mode_symbol(m::RessacApp)
     m.mode isa PaneMode && return :pane
     m.command_line.mode === :command && return :command
     m.command_line.mode === :search  && return :search
-    m.visual_active && return :visual
+    visual_sel(m) === nothing || return :visual
     ed = _active_editor(m)
     return ed === nothing ? :normal : ed.mode   # no editor → neutral NORMAL
 end
@@ -716,10 +716,10 @@ function _render_footer(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     left_end = x
     # À droite : quatre touches au plus, puis « ? aide ». Le reste est dans
     # l'aide et dans le menu Espace.
-    entries = if m.placeholder_active
+    entries = if (ph = placeholders(m)) !== nothing
         NamedTuple[(key = k, label = l, binding = nothing, target = nothing) for (k, l) in
                    [("Tab", "suivant"), ("S-Tab", "précédent"), ("Esc", "sortir"),
-                    ("$(m.placeholder_idx)/$(length(m.placeholder_cols))", "placeholders")]]
+                    ("$(ph.idx)/$(length(ph.cols))", "placeholders")]]
     else
         layers, prefix = _keybar_layers(m)
         hint_entries(layers; prefix = prefix)

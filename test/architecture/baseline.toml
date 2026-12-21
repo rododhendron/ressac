@@ -3,13 +3,11 @@
 # Ne s'édite pas à la main sauf pour retirer une entrée corrigée.
 # Voir docs/architecture.md § 4.
 
-app_field_count = 123
+app_field_count = 110
 
 app_mode_fields = [
-    "placeholder_active",
-    "vim_in_insert",
-    "visual_active",
-    "visual_kind",
+    "mode",
+    "overlay",
 ]
 
 layer_violations = [

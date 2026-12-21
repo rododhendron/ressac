@@ -193,7 +193,7 @@ end
         p = Ressac._ui()
         Tachikoma.update!(app, Tachikoma.KeyEvent(key))
         Tachikoma.update!(app, Tachikoma.KeyEvent('j'))
-        @test app.visual_active
+        @test Ressac.visual_sel(app) !== nothing
         buf = _ui_draw(app, frame)
         (x, y) = _ui_find(buf, "second")
         sel = _ui_cellat(buf, x + 1, y); cur = _ui_cellat(buf, x + 3, y)

@@ -104,7 +104,7 @@ end
     _gdkey(app, ' '); _gdkey(app, 'l')
     lines = split(Tachikoma.text(ed), '\n')
     @test lines[2] == "  |> gain(0.8) |> lpf()"                     # fin du bloc (ligne |> suivante)
-    @test ed.cursor_row == 2 && app.placeholder_active
+    @test ed.cursor_row == 2 && Ressac.placeholders(app) !== nothing
     @test ed.cursor_col == length("  |> gain(0.8) |> lpf(")
     _gdkey(app, :escape)
     # ligne complète @dN : sous le bloc, slot libre = 2
@@ -113,7 +113,7 @@ end
     _gdkey(app, ' '); _gdkey(app, 'd')
     lines = split(Tachikoma.text(ed), '\n')
     @test lines[3] == "@d2 p\"\"" && ed.cursor_row == 3
-    @test ed.cursor_col == length("@d2 p\"") && app.placeholder_idx == 1
+    @test ed.cursor_col == length("@d2 p\"") && Ressac.placeholders(app).idx == 1
     _gdkey(app, :escape)
     # ligne vide : sur place ; commentée compte comme occupée
     Tachikoma.set_text!(ed, "# @d1 p\"bd\"\n")
@@ -130,7 +130,7 @@ end
     Tachikoma.set_text!(ed, ""); ed.cursor_row = 1; ed.cursor_col = 0
     _gdkey(app, ' '); _gdkey(app, 'J')
     @test Tachikoma.text(ed) == "@d1 p\"bd(3,8)\" |> gain()"
-    @test length(app.placeholder_cols) == 1 && ed.cursor_col == length("@d1 p\"bd(3,8)\" |> gain(")
+    @test length(Ressac.placeholders(app).cols) == 1 && ed.cursor_col == length("@d1 p\"bd(3,8)\" |> gain(")
     @test Ressac._prefill_slot("|> gain(\$1)", ed) == "|> gain(\$1)"
     @test Ressac._snippet_kind("|> x") === :chain && Ressac._snippet_kind("@d\$1") === :block &&
           Ressac._snippet_kind("rev") === :inline

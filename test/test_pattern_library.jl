@@ -290,5 +290,5 @@ end
     ed.cursor_row = 1; ed.cursor_col = 0
     _plkey(app, ' '); _plkey(app, 'a')
     @test Tachikoma.text(ed) == "@d1 p\"bd\" |> gain() |> lpf() |> room()"
-    @test app.placeholder_active && length(app.placeholder_cols) == 3
+    @test Ressac.placeholders(app) !== nothing && length(Ressac.placeholders(app).cols) == 3
 end

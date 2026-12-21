@@ -70,10 +70,10 @@ scope!(:editor, "Éditeur (patterns et synth)"; layer = :pane)
 bind!(:editor, ".", "répéter la dernière édition"; group = :edit, hint = false,
       when = _km_normal_ed, action = m -> _vim_replay!(m, _km_ed(m)))
 bind!(:editor, "v", "sélection visuelle (caractères)"; group = :select, hint = false,
-      when = m -> _km_normal_ed(m) && !m.visual_active,
+      when = m -> _km_normal_ed(m) && visual_sel(m) === nothing,
       action = m -> _visual_enter!(m, :char))
 bind!(:editor, "V", "sélection visuelle (lignes)"; group = :select, hint = false,
-      when = m -> _km_normal_ed(m) && !m.visual_active,
+      when = m -> _km_normal_ed(m) && visual_sel(m) === nothing,
       action = m -> _visual_enter!(m, :line))
 # Nudge du nombre sous le curseur : maintenu = scrub.
 bind!(:editor, "+", "nombre +1 (maintenir = scrub)"; group = :edit, hint = false, repeat = true,
@@ -376,7 +376,7 @@ bind!(:pane_mode, ["Ctrl-w Esc", "Ctrl-w Enter", "Ctrl-w Ctrl-w"], "quitter le m
       action = m -> (_leave_mode!(m, PaneMode)))
 
 scope!(:visual, "Sélection visuelle (v / V)"; layer = :transient)
-_km_visual_char(m::RessacApp) = m.visual_kind === :char
+_km_visual_char(m::RessacApp) = (v = visual_sel(m); v !== nothing && v.kind === :char)
 bind!(:visual, ["j", "k", "↓", "↑"], "étendre la sélection (lignes)"; short = "étendre", group = :select, repeat = true,
       action = (m, evt) -> _visual_move!(m, keyname(evt) in ("j", "↓") ? :down : :up))
 bind!(:visual, ["h", "l", "←", "→"], "étendre la sélection (caractères, en v)"; group = :select, hint = false, repeat = true,
@@ -386,11 +386,11 @@ bind!(:visual, ["0", "\$"], "jusqu'au début / à la fin de la ligne (en v)"; gr
 bind!(:visual, ["d", "y", "c"], "supprimer / copier / changer"; group = :edit,
       action = (m, evt) -> (_visual_apply!(m, _active_editor(m), evt.char)))
 bind!(:visual, "m", "mute les slots sélectionnés"; group = :audio,
-      action = m -> (_visual_blocks!(m, _active_editor(m), :mute); m.visual_active = false))
+      action = m -> (_visual_blocks!(m, _active_editor(m), :mute); _drop_overlay!(m, VisualSel)))
 bind!(:visual, "e", "évaluer les blocs sélectionnés"; short = "évaluer", group = :eval,
-      action = m -> (_visual_blocks!(m, _active_editor(m), :eval); m.visual_active = false))
+      action = m -> (_visual_blocks!(m, _active_editor(m), :eval); _drop_overlay!(m, VisualSel)))
 bind!(:visual, "Esc", "annuler"; group = :select,
-      action = m -> (m.visual_active = false; _push_app_log!(m, "[INFO] sélection annulée")))
+      action = m -> (_drop_overlay!(m, VisualSel); _push_app_log!(m, "[INFO] sélection annulée")))
 
 scope!(:insert, "Mode insertion"; layer = :transient)
 # (L'insertion est la frappe elle-même : pas des touches nommées, un moteur
@@ -402,7 +402,7 @@ bind!(:insert, "S-Tab", "placeholder précédent"; group = :edit)
 scope!(:placeholder, "Snippet avec des trous (après Space + lettre)"; layer = :transient, modes = (:play, :design))
 bind!(:placeholder, "Tab", "trou suivant"; group = :edit, action = m -> _placeholder_jump!(m, _active_editor(m), +1))
 bind!(:placeholder, "S-Tab", "trou précédent"; group = :edit, action = m -> _placeholder_jump!(m, _active_editor(m), -1))
-bind!(:placeholder, "Esc", "sortir des trous"; group = :edit, action = m -> (m.placeholder_active = false))
+bind!(:placeholder, "Esc", "sortir des trous"; group = :edit, action = m -> _drop_overlay!(m, Placeholders))
 # `i` et `u` sont ceux de l'éditeur (insertion, annulation) : la couche les
 # laisse passer, l'aide les rappelle.
 bind!(:placeholder, "i", "remplir le trou (insertion)"; group = :edit)
@@ -431,11 +431,7 @@ bind!(:piano, "Esc", "quitter"; group = :audio, action = _piano_stop!)
 # Entrée en mode visuel (v / V), partagée par les deux bindings.
 function _visual_enter!(m::RessacApp, kind::Symbol)
     ed = _km_ed(m)
-    m.visual_active = true
-    m.transient_ed = ed
-    m.visual_kind = kind
-    m.visual_anchor_row = ed.cursor_row
-    m.visual_anchor_col = ed.cursor_col
+    m.overlay = VisualSel(ed, kind, ed.cursor_row, ed.cursor_col)
     if kind === :line
         _push_app_log!(m, "[INFO] V — sélection de lignes · j/k étend · d/y/c agit · Esc annule")
     else

@@ -21,7 +21,9 @@ const _BASELINE_PATH = joinpath(@__DIR__, "architecture", "baseline.toml")
 # Les champs de RessacApp qui encodent un mode ou un état transitoire de
 # saisie (docs/journal/20261218_mode_unique_decision.md). Cible : un seul
 # champ `mode`.
-const _MODE_FIELD_RX = r"^(pending_|.*_active$|paused$|tap_recording$|piano_rec$|modul$|loop$|modal$|help_return$|visual_kind$|vim_in_insert$)"
+# `mode` et `overlay` sont la cible (décision du mode unique) ; tout autre
+# champ qui ressemble à un drapeau de mode fait échouer le cliquet.
+const _MODE_FIELD_RX = r"^(mode$|overlay$|pending_|.*_active$|paused$|tap_recording$|piano_rec$|modul$|loop$|modal$|help_return$|visual_kind$|vim_in_insert$)"
 
 function _measure_all()
     m = ArchFitness.measure()

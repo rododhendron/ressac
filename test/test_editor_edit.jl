@@ -187,7 +187,7 @@ _ee_keys!(app, ks::AbstractString) = foreach(c -> _key!(app, c), ks)
             _ee_keys!(app, "Vjjj")
             _key!(app, 'e')
             @test sort(Ressac.pattern_keys(app.scheduler)) == [:d1, :d2, :d3]
-            @test !app.visual_active
+            @test Ressac.visual_sel(app) === nothing
             _ee_keys!(app, "ggVjjj")
             _key!(app, 'm')
             @test _buffer_text(app) == "# @d1 \"bd*4\"\n# @d2 \"hh*8\"\n#     |> gain(0.5)\n# @d3 \"cp\"\n@d4 \"oh\""
@@ -217,26 +217,35 @@ _ee_keys!(app, ks::AbstractString) = foreach(c -> _key!(app, c), ks)
         ed = Ressac._active_editor(app)
         ed.cursor_row = 2
         Ressac._expand_snippet!(app, ed, "|> gain(\$1) |> pan(\$2)")
-        @test app.placeholder_active && app.transient_ed === ed
+        @test Ressac.placeholders(app) !== nothing && Ressac.placeholders(app).ed === ed
         _ee_keys!(app, "dd")
         n = length(app.logs)
         _key!(app, :tab); _key!(app, :tab)
-        @test !app.placeholder_active
+        @test Ressac.placeholders(app) === nothing
         @test !any(l -> occursin("[ERROR]", l), app.logs[(n + 1):end])
         # Une sélection visuelle ne survit pas à un changement de pane.
         app, frame = _ee_app("a\nb\nc")
         _ee_keys!(app, "Vj")
-        @test app.visual_active
+        @test Ressac.visual_sel(app) !== nothing
         Ressac.cmd_split!(app.workspaces, "editor", Dict{String,Any}())
         Tachikoma.view(app, frame)
-        @test !app.visual_active                                # un autre texte a le focus
+        @test Ressac.visual_sel(app) === nothing                                # un autre texte a le focus
         # …ni à un changement de volet, pour les trous.
         app, frame = _ee_app("@d1 \"bd\"")
         Ressac._expand_snippet!(app, Ressac._active_editor(app), " |> gain(\$1)")
-        @test app.placeholder_active
+        @test Ressac.placeholders(app) !== nothing
         Ressac._open_volet!(app, :explorer)
         Tachikoma.view(app, frame)
-        @test !app.placeholder_active
+        @test Ressac.placeholders(app) === nothing
+        # Une seule superposition (A5) : `V` sur des trous ouverts les ferme,
+        # au lieu de garder les deux couches empilées.
+        app, frame = _ee_app("@d1 \"bd\"")
+        Ressac._expand_snippet!(app, Ressac._active_editor(app), " |> gain(\$1)")
+        @test Ressac.placeholders(app) !== nothing
+        _ee_keys!(app, "V")
+        @test Ressac.visual_sel(app) !== nothing && Ressac.placeholders(app) === nothing
+        _key!(app, :escape)
+        @test app.overlay === nothing
     end
 
 end

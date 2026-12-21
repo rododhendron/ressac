@@ -77,45 +77,14 @@ non-empty), and the focus toggle for keystroke routing.
     # Wiki state (only meaningful when modal === :wiki). Pages re-read
     # at every :wiki so editing a .md file in docs/wiki/ takes effect
     # without restarting.
-    # Vim-style `.` repeat. We capture the text typed during the last
-    # i/a/o-insert session and re-type it on `.` press.
-    vim_in_insert::Bool          = false
-    vim_insert_buf::String       = ""
-    vim_last_insert::String      = ""
-    # Normal-mode `.` repeat: track keystrokes whose combined effect
-    # changed the buffer (dd, x, p, J, ...) so `.` can replay them.
-    # `pending` accumulates keystrokes since the last buffer change;
-    # whenever the buffer changes while in :normal, pending becomes
-    # the new `last_normal`. `last_kind` picks which of last_insert /
-    # last_normal `.` should replay.
-    vim_pending_normal::Vector{TK.KeyEvent} = TK.KeyEvent[]
-    vim_last_normal::Vector{TK.KeyEvent}    = TK.KeyEvent[]
-    vim_last_kind::Symbol        = :none   # :insert, :normal, or :none
-    # Visual-line mode. `V` enters; j/k/arrows extend selection;
-    # d/y/c operate on the line range [min(anchor, cursor),
-    # max(anchor, cursor)] then exit; Esc cancels without action.
-    visual_active::Bool          = false
-    visual_anchor_row::Int       = 1
-    visual_anchor_col::Int       = 0
-    # :line (capital V, whole-line yank/delete) or :char (lowercase v,
-    # character-wise across rows). Default :line for backward compat.
-    visual_kind::Symbol          = :line
-    # Space-leader snippet expansion. Space in normal mode enters
-    # `LeaderPending` (m.mode, app_input_mode.jl) and waits for the trigger
-    # char; the trigger expands a template that may contain $1, $2, …
-    # placeholders. `placeholder_active` is then true while the user fills
-    # them, with Tab navigating to the next position. All positions are
-    # tracked on the same `placeholder_row` for now (every current template
-    # fits a single line; multi-line would require a parallel `placeholder_rows`).
-    # Le buffer auquel appartiennent la sélection visuelle et les trous de
-    # snippet en cours : ces états n'ont de sens que dans LEUR texte. Dès
-    # que le focus passe ailleurs (ou que la ligne visée n'existe plus),
-    # ils tombent — voir `_validate_transients!`.
-    transient_ed::Union{Nothing,TK.CodeEditor} = nothing
-    placeholder_active::Bool     = false
-    placeholder_row::Int         = 0
-    placeholder_cols::Vector{Int} = Int[]
-    placeholder_idx::Int         = 0
+    # Vim-style `.` repeat (VimRepeat, app_input_mode.jl) : la dernière
+    # insertion et le dernier changement en mode normal.
+    vim::VimRepeat               = VimRepeat()
+    # La sélection visuelle (`V`, `v`) ou les trous d'un snippet (Space +
+    # déclencheur, `$1`, `$2`… ; Tab passe au suivant) : un seul à la fois,
+    # lié à son buffer (VisualSel, Placeholders ; app_input_mode.jl). Ils
+    # tombent dès que le focus quitte ce buffer — voir `_validate_transients!`.
+    overlay::Union{Nothing,VisualSel,Placeholders} = nothing
     # Post-eval flash — rows that were just evaluated (one per @dN
     # block). _render_eval_flash! paints them in :success for the
     # FLASH_DURATION_S window, fading toward the end.

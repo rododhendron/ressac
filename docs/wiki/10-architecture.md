@@ -146,7 +146,7 @@ src/
   editor_fuzzy.jl            complétion : score flou, contexte du curseur, candidats
 
   ── ui : l'application (chaque fichier prend un m::RessacApp) ──
-  app_input_mode.jl          InputMode (m.mode : normal, pause, piano, tap, boucle, MODUL, pane, touches en attente, modale), PianoState, TapState
+  app_input_mode.jl          InputMode (m.mode : normal, pause, piano, tap, boucle, MODUL, pane, touches en attente, modale), m.overlay (VisualSel, Placeholders), PianoState, TapState, VimRepeat
   app_model.jl             ★ RessacApp + accesseurs (_active_editor, _focused_pane_impl…)
   app_jobs.jl                travail lent hors de la tâche UI (_background!, _drain_jobs!)
   app_hover.jl               bulle de glossaire au survol
@@ -503,6 +503,14 @@ remplace une autre hérite de ce mode), et l'aide, ouverte par-dessus une
 modale, rend cette modale (`_close_help!`). L'état de chaque modale est
 encore dans des champs de `RessacApp` (A6)
 (`docs/journal/20261218_mode_unique_decision.md`).
+
+À côté du mode, `m.overlay` tient ce qui appartient à un texte : la
+sélection visuelle (`VisualSel` : le buffer, `:line` ou `:char`, l'ancre)
+ou les trous d'un snippet (`Placeholders` : le buffer, la ligne, les
+colonnes, le trou courant), un seul des deux. Lecture : `visual_sel(m)`,
+`placeholders(m)` ; `_drop_overlay!(m, T)` le ferme. `_validate_transients!`
+(app_layers.jl) le fait tomber quand le focus quitte son buffer ou que sa
+ligne n'existe plus. L'état du `.` de vim est `m.vim::VimRepeat`.
 
 ## Tâches de fond
 

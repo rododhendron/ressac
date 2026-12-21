@@ -196,15 +196,18 @@ plus une éventuelle superposition liée à un buffer (visuel, placeholders).
 Une combinaison impossible ne doit pas être représentable.
 
 *Mesure :* **FF-MODES** (les champs de `RessacApp` qui encodent un mode).
-*État :* 4 champs gelés (`app_mode_fields`), cible 1. Décision :
+*État :* cible atteinte (A5, 2026-12-21) : `app_mode_fields` = `mode` et
+`overlay`, gelés. Décision :
 [`20261218_mode_unique_decision.md`](journal/20261218_mode_unique_decision.md).
 Le champ `mode` (`InputMode`, `src/app_input_mode.jl`) porte depuis A5 la
 pause, le piano, le tap, la boucle, MODUL, le mode pane (un global,
 `_PANE_MODE`, partagé par toutes les apps jusque-là) et les touches qui
 attendent la suivante (`PendingMode` : leader, `f`/`t`, `gc`, objet texte,
 atelier), et la modale ouverte (`ModalMode(kind, ret)`, qui rend en se
-fermant le mode qu'elle recouvre). Reste la superposition (visuel,
-placeholders) et `vim_in_insert`.
+fermant le mode qu'elle recouvre). La superposition est le champ `overlay`
+(`VisualSel` ou `Placeholders`, un seul à la fois, lié à son buffer). Le
+`.` de vim garde son état dans `vim::VimRepeat` : ce n'est pas un mode,
+l'insertion elle-même est `ed.mode` dans le `CodeEditor`.
 
 ### R7 — L'app est faite de parties
 
@@ -212,10 +215,12 @@ placeholders) et `vim_in_insert`.
 sous-structure qui a un nom et un responsable (l'état d'une modale, du
 piano, du tap, de l'atelier…).
 
-*Mesure :* **FF-APP** (`fieldcount(RessacApp)`). *État :* 123, gelé
+*Mesure :* **FF-APP** (`fieldcount(RessacApp)`). *État :* 110, gelé
 (142 avant A5 : les 13 champs du piano, du tap et de la pause sont devenus
 `mode`, `piano::PianoState` et `tap::TapState` ; `loop`, `modul`, les
-cinq `pending_*`, `modal` et `help_return` sont entrés dans `mode`).
+cinq `pending_*`, `modal` et `help_return` sont entrés dans `mode` ; les
+neuf champs du visuel et des trous de snippet sont `overlay`, les six du
+`.` de vim sont `vim::VimRepeat`).
 L'état de chaque modale (environ 35 champs) devient une partie à
 l'étape A6.
 
@@ -331,8 +336,8 @@ qui note la variance d'un job à l'autre).
 | FF-COUCHES | R1 | noms utilisés venant d'une couche plus haute | parse des fichiers, propriétaire de chaque nom | statique, holiste | CI | **en place**, 16 gelées |
 | FF-GLOBAUX | R3 | conteneurs mutables et globaux non constants | parse | statique | CI | **en place**, 179 gelés |
 | FF-TÂCHES | R4 | sites `@async` / `@spawn` / `Task` / `Timer(f, …)`, par fichier | parse | statique | CI | **en place**, 5 fichiers gelés |
-| FF-MODES | R6 | champs de mode de `RessacApp` | `fieldnames` | statique | CI | **en place**, 4 gelés |
-| FF-APP | R7 | nombre de champs de `RessacApp` | `fieldcount` | statique | CI | **en place**, 123 |
+| FF-MODES | R6 | champs de mode de `RessacApp` | `fieldnames` | statique | CI | **en place**, `mode` et `overlay` (cible) |
+| FF-APP | R7 | nombre de champs de `RessacApp` | `fieldcount` | statique | CI | **en place**, 110 |
 | FF-PLUGIN-NOMMÉ | R9 | `Main.X` et noms de dossiers de plugins dans `src/` | parse | statique | CI | **en place**, 13 gelés |
 | FF-MAIN | R10 | `Core.eval(Main, …)`, `include(Main, …)`, `@eval Main`, par fichier | parse | statique | CI | **en place**, 9 fichiers gelés |
 | FF-TESTS-PRIVÉS | R11 | noms privés de Ressac atteints par `test/` | regex | statique | CI | **en place**, 464 gelés |

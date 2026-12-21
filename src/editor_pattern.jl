@@ -172,7 +172,8 @@ Le curseur est repeint en dernier, en orange : c'est le bout de la
 sélection qui bouge, il doit se voir dedans.
 """
 function _render_visual_selection!(m::RessacApp, rect::TK.Rect, buf::TK.Buffer)
-    m.visual_active || return
+    v = visual_sel(m)
+    v === nothing && return
     ed = _active_editor(m)
     p = _ui()
 
@@ -194,9 +195,9 @@ function _render_visual_selection!(m::RessacApp, rect::TK.Rect, buf::TK.Buffer)
         xy === nothing || _tint_cell!(buf, xy[1], xy[2], p.s3)
     end
 
-    if m.visual_kind === :line
-        r1 = min(m.visual_anchor_row, ed.cursor_row)
-        r2 = max(m.visual_anchor_row, ed.cursor_row)
+    if v.kind === :line
+        r1 = min(v.anchor_row, ed.cursor_row)
+        r2 = max(v.anchor_row, ed.cursor_row)
         for row in r1:r2
             row <= length(ed.lines) || continue
             # Toute la ligne, jusqu'au bord droit : un bloc.
@@ -206,7 +207,7 @@ function _render_visual_selection!(m::RessacApp, rect::TK.Rect, buf::TK.Buffer)
             end
         end
     else  # :char
-        ar, ac = m.visual_anchor_row, m.visual_anchor_col
+        ar, ac = v.anchor_row, v.anchor_col
         cr, cc = ed.cursor_row, ed.cursor_col
         if (cr < ar) || (cr == ar && cc < ac)
             r1, c1, r2, c2 = cr, cc, ar, ac

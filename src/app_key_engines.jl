@@ -140,7 +140,7 @@ end
 function _visual_engine!(m::RessacApp, evt::TK.KeyEvent)
     evt.action === TK.key_press || return false
     isempty(keyname(evt)) && return false          # un modificateur seul : on attend
-    m.visual_active = false
+    _drop_overlay!(m, VisualSel)
     return false
 end
 
@@ -231,10 +231,10 @@ function _editor_insert_engine!(m::RessacApp, evt::TK.KeyEvent)
         evt = TK.KeyEvent(evt.key, evt.char, TK.key_press)
     end
     evt.action === TK.key_press || return true
-    if m.placeholder_active && evt.key === :tab
+    if placeholders(m) !== nothing && evt.key === :tab
         _placeholder_jump!(m, ed, +1); return true
     end
-    if m.placeholder_active && evt.key === :backtab
+    if placeholders(m) !== nothing && evt.key === :backtab
         _placeholder_jump!(m, ed, -1); return true
     end
     if evt.key === :tab
@@ -253,12 +253,12 @@ function _editor_insert_engine!(m::RessacApp, evt::TK.KeyEvent)
     _reset_completion!(m)
     # Longueur de la ligne avant l'édition, pour que le suivi des trous
     # décale les $N restants du bon delta.
-    pre_len = (m.placeholder_active && 1 <= ed.cursor_row <= length(ed.lines)) ?
+    pre_len = (placeholders(m) !== nothing && 1 <= ed.cursor_row <= length(ed.lines)) ?
               length(ed.lines[ed.cursor_row]) : 0
     TK.handle_key!(ed, evt)
     cmd = TK.pending_command!(ed)
     isempty(cmd) || _handle_ex_command!(m, cmd)
-    m.placeholder_active && _placeholder_track_change!(m, ed, pre_len)
+    _placeholder_track_change!(m, ed, pre_len)
     _compute_ghost!(m)
     return true
 end

@@ -33,7 +33,7 @@ coupées.
 | A2 | Le chemin chaud ne remonte plus | FF-COUCHES : 0 entrée depuis `io_*.jl` ; cycle scheduler ↔ drones coupé | fait (2026-12-18), voir le bilan plus bas |
 | A3 | L'état du scope et les fils | FF-TÂCHES sans `app_transport.jl` ni `pane_synthdoc.jl`, `Timer` justifiés ; plus aucune écriture sans verrou depuis le listener | fait (2026-12-19), voir le bilan plus bas |
 | A4 | `SynthDSL` sans paramètres cachés | FF-COUCHES : 0 entrée depuis `synth_*.jl` ; `_AUDITION_ARGS`, `_DRONE_CAPTURE`, `_INSTALLING_SYNTH` sortent de FF-GLOBAUX | fait (2026-12-19), voir le bilan plus bas |
-| A5 | Un seul mode | FF-MODES : `mode` + l'overlay | grande ; en cours, cinq lots faits (2026-12-21), voir les bilans plus bas |
+| A5 | Un seul mode | FF-MODES : `mode` + l'overlay | fait (2026-12-21, six lots), voir les bilans plus bas |
 | A6 | `RessacApp` en parties | FF-APP : objectif ≤ 60 champs | grande |
 | A7 | `tick!` puis `view` | FF-VUE écrite et verte | moyenne |
 | A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | moyenne |
@@ -356,7 +356,29 @@ tests lisent `Ressac.modal_kind(app)`, un nom public).
   `vim_in_insert`, que la décision ne range nulle part. *À trancher* : la
   superposition est le dernier lot d'A5.
 
-- Prochain lot : la superposition (visuel, placeholders) et `vim_in_insert`.
+**Bilan du sixième lot, au 2026-12-21 : A5 est faite.** FF-MODES atteint
+sa cible : `app_mode_fields` = `mode` et `overlay` (la regex de
+`test_architecture.jl` les compte désormais, pour qu'un retour en arrière
+se voie). FF-APP passe de 123 à 110 ; FF-GLOBAUX et FF-TESTS-PRIVÉS ne
+bougent pas (les tests lisent `Ressac.visual_sel(app)` et
+`Ressac.placeholders(app)`, des noms publics).
+
+- `overlay::Union{Nothing,VisualSel,Placeholders}`, comme dans la
+  décision. Chaque valeur porte son buffer (`ed`) : `transient_ed`
+  disparaît. `VisualSel` est immuable (on en ouvre une autre),
+  `Placeholders` mutable (le trou courant avance, les colonnes suivent la
+  frappe). Neuf champs deviennent un.
+- `vim_in_insert`, que la décision ne rangeait nulle part. *Analyse :* ce
+  n'est pas un mode de l'app mais l'état de la répétition `.` (« une
+  insertion est en cours d'enregistrement ») ; l'insertion elle-même est
+  `ed.mode`, que la décision laisse au `CodeEditor`. Il part avec les cinq
+  autres champs du `.` dans `vim::VimRepeat`, une partie au sens de R7.
+- Changement de comportement voulu : un seul overlay. Avant, `V` sur des
+  trous de snippet ouverts empilait les deux couches ; désormais la
+  sélection ferme les trous. Test : « U9 » (`test_editor_edit.jl`).
+
+- Prochaine étape : A6 (`RessacApp` en parties, ≤ 60 champs), à commencer
+  par l'état des modales.
 
 ## A7 — `tick!` puis `view`
 

@@ -292,7 +292,7 @@ function _render_slot_marks!(m::RessacApp, pane::EditorPane, rect::TK.Rect, buf:
     pix = zone !== nothing && pixon
     scene = pixon ? PixelScene(x0, body.y, w, body.height, PixelLane[], PixelPanel[], Tuple{PixelPanel,TK.Rect}[],
                                sched.t_start > 0 ? phase : -1.0,
-                               (ed.mode === :normal && !m.visual_active) ? cursor_y : 0,
+                               (ed.mode === :normal && visual_sel(m) === nothing) ? cursor_y : 0,
                                modal_kind(m) !== :none) : nothing
     pixon && (m.pixel_scene = scene)
     pix && push!(_PIXEL_HOLES, TK.Rect(x0, body.y, w, body.height))
@@ -325,7 +325,7 @@ function _render_slot_marks!(m::RessacApp, pane::EditorPane, rect::TK.Rect, buf:
     cursor_bg = _ui_tint(p.o, 0.15)
     # En mode visuel, la sélection tient lieu de ligne du curseur : deux fonds
     # de même valeur l'un sur l'autre ne se distinguent pas.
-    if body.y <= cursor_y <= bottom && ed.mode === :normal && !m.visual_active
+    if body.y <= cursor_y <= bottom && ed.mode === :normal && visual_sel(m) === nothing
         cx = _cursor_cell_x(ed, body)
         for x in signs_x:(pix ? x0 - 1 : right)                     # en pixels, l'image porte la suite du fond
             x == cx || _tint_cell!(buf, x, cursor_y, cursor_bg)     # la cellule du curseur garde son orange
@@ -485,7 +485,7 @@ end
 function _render_cursor_line!(m::RessacApp, pane::EditorPane, rect::TK.Rect, buf::TK.Buffer)
     1 <= pane.current_tab <= length(pane.tabs) || return
     ed = pane.tabs[pane.current_tab].code_editor
-    (ed === _patterns_editor(m) || !ed.focused || ed.mode !== :normal || modal_kind(m) !== :none || m.visual_active) && return
+    (ed === _patterns_editor(m) || !ed.focused || ed.mode !== :normal || modal_kind(m) !== :none || visual_sel(m) !== nothing) && return
     body = _editor_text_rect(pane, rect)
     y = body.y + (ed.cursor_row - 1 - ed.scroll_offset) + _gap_before(ed, ed.cursor_row)
     body.y <= y < body.y + body.height || return
