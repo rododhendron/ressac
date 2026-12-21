@@ -1,7 +1,7 @@
 # Live-coding entry points used by the TUI. All routes go through
 # `_route_to_slot!` which inspects `_EVAL_MODE` to choose between immediate
 # `set_pattern!` and deferred `schedule_pattern!`. The TUI sets the mode
-# before `Core.eval(Main, …)` and restores it in a `finally`.
+# before `Core.eval(player_module(), …)` and restores it in a `finally`.
 
 const _EVAL_MODE = Ref{Tuple{Symbol,Int}}((:immediate, 0))
 # La phase imposée à la prochaine pose d'un slot (`nothing` : sur la grille) :
@@ -74,7 +74,7 @@ function _pattern_of_line(code::AbstractString)
     got = Pattern[]
     _ROUTE_CAPTURE[] = got
     try
-        Core.eval(Main, Meta.parse(String(code)))
+        Core.eval(player_module(), Meta.parse(String(code)))
     catch
         return nothing
     finally

@@ -50,7 +50,7 @@ src/
   ── base ──
   paths.jl                   où Ressac écrit : _config_dir / _cache_dir / _project_dir
 
-  ── core : le domaine pur (aucune I/O) ──
+  ── core : le domaine pur (aucune I/O), module Ressac.Patterns ──
   core_patterns.jl         ★ Pattern{T}, Event{T} — requête d'attaque, requête de
                              tenue (_held), hasard déterministe (_u01)
   core_mininotation.jl       le parseur de p"…"
@@ -62,7 +62,7 @@ src/
   core_maths.jl              courbes, lois de probabilité, suites, hauteurs
   mix_helpers.jl             duck / avoid / band / fan / declash / clashes, slot(n)
 
-  ── io : OSC et temps réel ──
+  ── io : OSC et temps réel, module Ressac.Transport ──
   io_notices.jl              threads de fond → journal de l'app (_notify!)
   io_osc.jl                  format OSC (encode/decode), client UDP, table des
                              destinataires des messages reçus (osc_reply_handler!)
@@ -71,7 +71,7 @@ src/
                              et les observateurs lui sont branchés (SchedulerHooks).
   io_scope.jl                écoute OSC 57121 : scope, mètres, réponses SC
 
-  ── synth : sons, génome, explorateur ──
+  ── synth : sons, génome, explorateur, module Ressac.Synth ──
   synth_dsl.jl               module SynthDSL : Julia → SC, @synth, wrappers d'UGens
   synth_library.jl           recettes DSL intégrées (kick, acid303, …)
   synth_drone.jl             drones tenus par SC : registre + OSC start/set/stop
@@ -93,15 +93,17 @@ src/
   ga_analysis.jl             distance génétique, clustering
   nrt_analysis.jl            descripteurs acoustiques hors-ligne (sclang headless)
 
-  ── plugin ──
+  ── plugin : registres, chargement, routage, module Ressac.Plugins ──
   plugin_registry.jl       ★ découverte, ordre, _SAMPLE/_INSTRUMENT/_SYNTH_REGISTRY
+  plugin_capabilities.jl     le module de chaque plugin, ses noms chez le joueur, ses commandes `:`, ses adaptateurs de scope
+  plugin_session.jl          Ressac.Session : le module où s'évalue le code du joueur et où arrivent les noms des plugins
   plugin_handlers.jl         sections [julia] [samples] [synthdefs] [instruments] [synths]
   plugin_routing.jl          event_to_osc : événement → message OSC, d'après les
                              registres ; branché sur le scheduler au chargement
   extension_registry.jl      sections [docs] [snippets] [wiki] [scales]
 
-  ── live : la session de jeu ──
-  live_boot.jl               start_live!, live() (racine de la TUI), écrit _LIVE_SCHEDULER,
+  ── live : la session de jeu, module Ressac.Live ──
+  live_boot.jl               start_live!, stop_live!, restart_live!, écrit _LIVE_SCHEDULER,
                              d!, hush_all!, cps! (par _check_live)
   live_api.jl                @d1..@d64, _route_to_slot! (par _check_live)
   mod_links.jl               adresses « son.argument », le pas, @link, @cc, midi.toml
@@ -146,7 +148,8 @@ src/
   editor_fuzzy.jl            complétion : score flou, contexte du curseur, candidats
 
   ── ui : l'application (chaque fichier prend un m::RessacApp) ──
-  app_input_mode.jl          InputMode (m.mode : normal, pause, piano, tap, boucle, MODUL, pane, touches en attente, modale), PianoState, TapState
+  app_input_mode.jl          InputMode (m.mode : normal, pause, piano, tap, boucle, MODUL, pane, touches en attente, modale), m.overlay (VisualSel, Placeholders), PianoState, TapState, VimRepeat
+  app_parts.jl               les parties de RessacApp (R7) : une par modale, ScreenCache (ce que le rendu laisse), Completion, SlotState…
   app_model.jl             ★ RessacApp + accesseurs (_active_editor, _focused_pane_impl…)
   app_jobs.jl                travail lent hors de la tâche UI (_background!, _drain_jobs!)
   app_hover.jl               bulle de glossaire au survol
@@ -184,6 +187,7 @@ src/
   app_synth.jl               ouvrir / sauver / tester un son
   app_drone.jl               D : drone depuis l'éditeur
   app_modul.jl               gm : le mode MODUL, les réglettes sous les drones
+  app_live.jl                live() : la racine de la TUI, au-dessus de start_live!
   app_midi.jl                entrée MIDI : les notes du clavier branché
   app_scope.jl               :scope + rendu des vues
   app_transport.jl           rec / export / panic / hush
@@ -205,7 +209,8 @@ src/
   modal_sccode.jl            :sccode
   pattern_library.jl         patterns rangés sur disque
   pattern_evolve.jl          variations de patterns (mutation, croisement)
-  app_view.jl              ★ TK.view : chrome + arbre de panes + modale
+  app_tick.jl                tick! : les effets d'une frame (files, *_tick!, ping SC), appelé par pre_render! avant view
+  app_view.jl              ★ TK.view : chrome + arbre de panes + modale (ne fait que dessiner ; écrit seulement m.screen)
 ```
 
 ★ = à lire en premier pour comprendre la mécanique.
@@ -347,7 +352,7 @@ remplacée en entier dans un champ `@atomic` de `SCOPE_STATE`
 (`docs/architecture.md`, R4).
 
 Un thread de fond ne touche **jamais** au journal de l'app : il dépose une
-ligne avec `_notify!`, que la vue verse à la frame suivante.
+ligne avec `_notify!`, que `tick!` verse à la frame suivante.
 
 ## Routage OSC
 
@@ -417,7 +422,7 @@ que le handler a tourné.
 ### Le listener démarre au boot
 
 `_ensure_app_scope_listener!()` ouvre le socket de réception et lance la
-boucle de dispatch. `live()` l'appelle au démarrage (`live_boot.jl`) et
+boucle de dispatch. `live()` l'appelle au démarrage (`app_live.jl`) et
 journalise une erreur si le port est pris. La fonction est idempotente :
 `:scope`, `:audio-in` et les handlers sc-autodiscover la rappellent, et
 tout code qui envoie un paquet OSC en attendant une réponse doit
@@ -425,8 +430,12 @@ l'appeler d'abord (utile hors de `live()`, dans les tests par exemple).
 
 ## Flux de rendu
 
-`TK.view(m::RessacApp, f::TK.Frame)` (app_view.jl) tourne au fps
-configuré (120 par défaut). Il :
+À chaque frame (au fps configuré, 120 par défaut), Tachikoma appelle
+`pre_render!` puis `view`. `TK.pre_render!(m)` est `tick!(m)`
+(app_tick.jl) : il vide les notices des threads, les travaux de fond et
+le MIDI, puis, hors pause, incrémente `m.tick`, appelle les `*_tick!` des
+modes et envoie le ping SC. `TK.view(m::RessacApp, f::TK.Frame)`
+(app_view.jl) ne fait ensuite que dessiner. Il :
 
 1. découpe l'écran : status line / arbre de panes / barre de touches (ou
    de commande) / journal ;
@@ -448,12 +457,12 @@ cellules sans rien savoir de l'état de l'éditeur. Tout cela se passe dans
 `_view!` ; seule la couche pixel (`pixel_layer.jl`, la grille du cycle
 sous le texte dans kitty) passe après, dans `TK.view`.
 
-`view` n'est pas une fonction pure de l'état : avant de dessiner, elle
-vide les notices, les travaux de fond et le MIDI, incrémente `m.tick`,
-appelle les `*_tick!` des modes, envoie le ping SC, et publie pendant le
-rendu des caches et des zones cliquables (`playhead_cache`, `lane_cache`,
-`modul_hits`…). La cible est de séparer `tick!` (effets) de `view`
-(lecture seule) : voir `docs/architecture.md`.
+`view` n'écrit que dans `m.screen` (`ScreenCache`) : les caches de rendu
+(playhead, pistes, pixels) et les zones cliquables que la souris lit
+ensuite. FF-VUE (`test/test_view_pure.jl`) le vérifie. Seule exception
+voulue : la largeur des volets se règle au rendu, où la taille de l'écran
+est connue. Dans les tests, `_frame!(app, frame)` (`test/helpers.jl`)
+joue la frame comme Tachikoma : `pre_render!` puis `view`.
 
 ## Routage d'une touche
 
@@ -503,6 +512,14 @@ remplace une autre hérite de ce mode), et l'aide, ouverte par-dessus une
 modale, rend cette modale (`_close_help!`). L'état de chaque modale est
 encore dans des champs de `RessacApp` (A6)
 (`docs/journal/20261218_mode_unique_decision.md`).
+
+À côté du mode, `m.overlay` tient ce qui appartient à un texte : la
+sélection visuelle (`VisualSel` : le buffer, `:line` ou `:char`, l'ancre)
+ou les trous d'un snippet (`Placeholders` : le buffer, la ligne, les
+colonnes, le trou courant), un seul des deux. Lecture : `visual_sel(m)`,
+`placeholders(m)` ; `_drop_overlay!(m, T)` le ferme. `_validate_transients!`
+(app_layers.jl) le fait tomber quand le focus quitte son buffer ou que sa
+ligne n'existe plus. L'état du `.` de vim est `m.vim::VimRepeat`.
 
 ## Tâches de fond
 

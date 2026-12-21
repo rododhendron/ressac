@@ -401,21 +401,38 @@ end
 
 # FF-MAIN : le code du joueur et des plugins est évalué dans Main.
 # `Core.eval(Main, …)`, `include(Main, …)`, `include_string(Main, …)`,
-# `Main.eval(…)`, `Main.include(…)` et `@eval Main …`.
+# `Main.eval(…)`, `Main.include(…)` et `@eval Main …`, directement ou par
+# `invokelatest`.
+# `_expose_plugin!(Main, …)` lie les noms d'un plugin chez le joueur (A8) :
+# c'est une écriture dans `Main` comme une autre.
+const _MAIN_EVAL_FNS = ("Core.eval", "Base.eval", "eval", "Base.include", "include",
+                        "include_string", "Base.include_string", "_expose_plugin!")
 function is_main_eval(e)
     e isa Expr || return false
     if e.head === :call
         d = _dotted(e.args[1])
         d in ("Main.eval", "Main.include", "Main.include_string") && return true
-        return d in ("Core.eval", "Base.eval", "eval", "Base.include", "include",
-                     "include_string", "Base.include_string") &&
-               length(e.args) >= 2 && e.args[2] === :Main
+        d in ("invokelatest", "Base.invokelatest") && length(e.args) >= 3 &&
+            return _dotted(e.args[2]) in _MAIN_EVAL_FNS && e.args[3] === :Main
+        return d in _MAIN_EVAL_FNS && length(e.args) >= 2 && e.args[2] === :Main
     elseif e.head === :macrocall
         return _dotted(e.args[1]) in ("@eval", "Base.@eval") &&
                count(a -> !(a isa LineNumberNode), e.args[2:end]) >= 2 &&
                e.args[findfirst(a -> !(a isa LineNumberNode), e.args[2:end]) + 1] === :Main
     end
     return false
+end
+
+# FF-SYNTHDSL : le code `@synth` du joueur (et des plugins) s'évalue dans le
+# module `SynthDSL` lui-même : `Core.eval(SynthDSL, …)`,
+# `include_string(SynthDSL, …)`, directement ou par `invokelatest`. Mesuré
+# depuis A9, avant de le déplacer (plan d'architecture, « A8 et A9 »).
+function is_synthdsl_eval(e)
+    e isa Expr && e.head === :call || return false
+    d = _dotted(e.args[1])
+    d in ("invokelatest", "Base.invokelatest") && length(e.args) >= 3 &&
+        return _dotted(e.args[2]) in _MAIN_EVAL_FNS && e.args[3] === :SynthDSL
+    return d in _MAIN_EVAL_FNS && length(e.args) >= 2 && e.args[2] === :SynthDSL
 end
 
 # FF-PLUGIN-NOMMÉ : le cœur atteint un plugin par son nom : `Main.X`,
@@ -437,6 +454,8 @@ end
 is_main_access(e) = main_access_name(e) !== nothing
 # Les noms de dossiers de plugins (« chaos », « reservoir » sont aussi des mots
 # ordinaires du texte : seuls les noms à tiret sont sans ambiguïté).
+is_plugin_const(e) = e isa Expr && e.head === :const && e.args[1] isa Expr &&
+                     e.args[1].head === :(=) && is_plugin_literal(e.args[1].args[2])
 is_plugin_literal(e) = e isa String && e in ("user-synths", "sc-discoverer", "synth-seeds",
                                              "starter-instruments", "superdirt-synths")
 
@@ -453,6 +472,9 @@ function plugin_name_refs()
             n = main_access_name(e)
             n === nothing || push!(out, "$f → Main.$n")
             is_plugin_literal(e) && (lits += 1)
+            # Le nom déclaré une fois en constante (`const USER_SYNTHS_PLUGIN =
+            # "user-synths"`, paths.jl) est le réglage, pas une répétition.
+            is_plugin_const(e) && (lits -= 1)
         end
         lits > 0 && push!(out, "$f → littéral de plugin ×$lits")
     end
@@ -486,8 +508,10 @@ end
 """
     private_names_in_tests() -> Set{String}
 
-Les noms privés (`_x`) de Ressac que la suite atteint, par `Ressac._x` ou
-par `using/import Ressac: _x`. Tous les `.jl` de test/, sous-dossiers
+Les noms privés (`_x`) de Ressac que la suite atteint, par `Ressac._x`
+(ou `Ressac.Live._x`, à travers un sous-module de couche ou `SynthDSL` ;
+les internes d'un plugin, `Ressac.Session.Plugin._x`, n'en sont pas) ou par
+`using/import Ressac: _x`. Tous les `.jl` de test/, sous-dossiers
 compris, sauf test/architecture. Lecture textuelle (pas de parse) : un nom
 cité dans un commentaire compte aussi, ce qui ne fait que durcir le cliquet.
 """
@@ -498,7 +522,7 @@ function private_names_in_tests()
         for f in files
             endswith(f, ".jl") || continue
             text = read(joinpath(dir, f), String)
-            for m in eachmatch(r"Ressac\.(_[A-Za-z0-9_!]+)", text)
+            for m in eachmatch(r"Ressac\.(?:(?:Patterns|Transport|Synth|SynthDSL|Plugins|Live)\.)*(_[A-Za-z0-9_!]+)", text)
                 push!(out, m.captures[1])
             end
             for m in eachmatch(r"(?:using|import)\s+(?:\.\.?)?Ressac\s*:\s*([^\n]+)", text)
@@ -559,6 +583,7 @@ function measure()
         "mutable_globals"    => sort!(collect(mutable_globals())),
         "main_eval_sites"    => sort!(collect(count_sites(is_main_eval))),
         "plugin_name_refs"   => sort!(collect(plugin_name_refs())),
+        "synthdsl_eval_sites" => sort!(collect(count_sites(is_synthdsl_eval))),
         "task_spawn_sites"   => sort!(collect(count_sites(is_task_spawn))),
         "private_test_names" => sort!(collect(private_names_in_tests())),
         "multi_layer_defs"   => sort!(collect(multi_layer_defs())),

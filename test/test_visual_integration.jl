@@ -24,7 +24,7 @@ function _vis_app()
     # First view triggers _ensure_default_workspace! so subsequent
     # cmd_vsplit / cmd_focus / etc. operate on a real workspace
     # instead of no-op'ing on an empty manager.
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     _only_patterns!(app)
     return app, tb, frame
 end
@@ -43,10 +43,10 @@ end
 
 @testset "':' enters command mode and the bar shows on screen" begin
     app, tb, frame = _vis_app()
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test app.command_line.mode === :idle
     Tachikoma.update!(app, Tachikoma.KeyEvent(':'))
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test app.command_line.mode === :command
     # The bar renders a `:` somewhere in the bottom chrome.
     found = _find_row(tb, ":")
@@ -55,28 +55,28 @@ end
 
 @testset "typing ':hush' shows `:hush` in the chrome bar" begin
     app, tb, frame = _vis_app()
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     Tachikoma.update!(app, Tachikoma.KeyEvent(':'))
     for c in "hush"
         Tachikoma.update!(app, Tachikoma.KeyEvent(c))
     end
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test _find_row(tb, ":hush") > 0
 end
 
 @testset "command bar visible from a focused side pane too" begin
     app, tb, frame = _vis_app()
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     # Vsplit a log pane → focus moves to the new (non-patterns) leaf.
     Ressac.cmd_vsplit!(app.workspaces, "log", Dict{String,Any}())
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     ws = Ressac.current_workspace(app.workspaces)
     @test Ressac._find_leaf_by_id(ws.tree, ws.focused_pane).tabs[1] isa Ressac.LogPane
     Tachikoma.update!(app, Tachikoma.KeyEvent(':'))
     for c in "panic"
         Tachikoma.update!(app, Tachikoma.KeyEvent(c))
     end
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     # CommandLine is a chrome row, independent of which pane has
     # focus — even with the log pane focused, `:panic` must show.
     @test _find_row(tb, ":panic") > 0
@@ -84,28 +84,28 @@ end
 
 @testset "Esc cancels the command bar — text disappears" begin
     app, tb, frame = _vis_app()
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     Tachikoma.update!(app, Tachikoma.KeyEvent(':'))
     for c in "abc"
         Tachikoma.update!(app, Tachikoma.KeyEvent(c))
     end
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test _find_row(tb, ":abc") > 0
     Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test app.command_line.mode === :idle
     @test _find_row(tb, ":abc") == 0
 end
 
 @testset "Tab completion picker replaces the log tail when active" begin
     app, tb, frame = _vis_app()
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     Tachikoma.update!(app, Tachikoma.KeyEvent(':'))
     for c in "hu"
         Tachikoma.update!(app, Tachikoma.KeyEvent(c))
     end
     Tachikoma.update!(app, Tachikoma.KeyEvent(:tab))
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test Ressac.completion_active(app.command_line)
     # The COMPLETIONS title appears where the LOG title used to be.
     @test _find_row(tb, "COMPLETIONS") > 0
@@ -117,31 +117,31 @@ end
 
 @testset "la status line ne montre plus de workspaces : un seul écran" begin
     app, tb, frame = _vis_app()
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test _find_row(tb, "RESSAC") == 1
     @test _find_row(tb, "1 PLAY") == 0
 end
 
 @testset "status bar shows 'NORMAL @ patterns' by default" begin
     app, tb, frame = _vis_app()
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test _find_row(tb, "NORMAL") > 0
 end
 
 @testset "status bar switches to 'COMMAND' when command bar is active" begin
     app, tb, frame = _vis_app()
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     Tachikoma.update!(app, Tachikoma.KeyEvent(':'))
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test _find_row(tb, "COMMAND") > 0
 end
 
 @testset "mode pane : badge PANE dans la status line + touches dans la barre" begin
     app, tb, frame = _vis_app()
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     Ressac._active_editor(app).mode = :normal
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w'))
-    Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame)
+    Tachikoma.reset!(tb.buf); _frame!(app, frame)
     @test _find_row(tb, " PANE ") > 0
     rendered = join((Tachikoma.row_text(tb, y) for y in 1:_VIS_H), '\n')
     @test occursin("split vertical", rendered)
@@ -152,18 +152,18 @@ end
 
 @testset "Default workspace renders a PATTERNS-titled pane block" begin
     app, tb, frame = _vis_app()
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test _find_row(tb, "PATTERNS") > 0
 end
 
 @testset "after C-w v, two PATTERNS blocks are visible side by side" begin
     app, tb, frame = _vis_app()
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     Ressac._active_editor(app).mode = :normal
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w'))
     Tachikoma.update!(app, Tachikoma.KeyEvent('v'))
     Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     # Two PATTERNS titles appear somewhere on the screen.
     rendered = join((Tachikoma.row_text(tb, y) for y in 1:_VIS_H), '\n')
     @test count("PATTERNS", rendered) >= 2
@@ -173,14 +173,14 @@ end
 
 @testset "typing in insert mode shows the chars in the pane body" begin
     app, tb, frame = _vis_app()
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     Ressac.TK.set_text!(Ressac._active_editor(app), "")
     Ressac._active_editor(app).mode = :normal
     Tachikoma.update!(app, Tachikoma.KeyEvent('i'))
     for c in "alphabeta"
         Tachikoma.update!(app, Tachikoma.KeyEvent(c))
     end
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test _find_row(tb, "alphabeta") > 0
 end
 
@@ -188,7 +188,7 @@ end
 
 @testset "footer hint row contains 'NORMAL' or mode legend" begin
     app, tb, frame = _vis_app()
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     # La barre de touches est juste au-dessus du journal, qui tient sur la dernière ligne.
     footer_y = _VIS_H - 1
     row = Tachikoma.row_text(tb, footer_y)
@@ -199,7 +199,7 @@ end
     app, tb, frame = _vis_app()
     Ressac.cmd_vsplit!(app.workspaces, "tuning",
                        Dict{String,Any}("name" => "major"))
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     # Title bar carries "TUNING · :major" somewhere
     @test _find_row(tb, "TUNING") > 0
     @test _find_row(tb, "major") > 0
@@ -211,7 +211,7 @@ end
     app, tb, frame = _vis_app()
     Ressac.cmd_vsplit!(app.workspaces, "tuning",
                        Dict{String,Any}("name" => "major"))
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test _find_row(tb, "press r to toggle") > 0
     @test _find_row(tb, "cents") > 0
 end
@@ -233,7 +233,7 @@ end
     app, tb, frame = _vis_app()
     Ressac.cmd_vsplit!(app.workspaces, "tuning",
                        Dict{String,Any}("name" => "nonexistent-zzz"))
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test _find_row(tb, "not found") > 0 || _find_row(tb, "unknown") > 0
 end
 
@@ -255,7 +255,7 @@ end
     app, tb, frame = _vis_app()
     Ressac.cmd_vsplit!(app.workspaces, "tuning",
                        Dict{String,Any}("name" => "major"))
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     # 7 degrees → at least 7 ○ ticks on the pane (some may overlap
     # in cell space when the pane is small but normally all visible).
     rendered = join((Tachikoma.row_text(tb, y) for y in 1:_VIS_H), '\n')
@@ -270,7 +270,7 @@ end
                        Dict{String,Any}("name" => "major"))
     # Push a note at exactly the root → degree 0 (0 cents → 0 semitones)
     Ressac.push_played_note!(0.0)
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     rendered = join((Tachikoma.row_text(tb, y) for y in 1:_VIS_H), '\n')
     # At least one ● appears (the lit root tick).
     @test occursin("●", rendered)
@@ -298,10 +298,10 @@ end
 
 @testset "global log tail collapses when a LogPane is in the tree" begin
     app, tb, frame = _vis_app()
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test Ressac._global_log_tail_height(app) == 1
     Ressac.cmd_vsplit!(app.workspaces, "log", Dict{String,Any}())
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     # Default chrome height is 10 when no LogPane is in the tree; the
     # workspace area expands by ~10 rows when one is present. We
     # assert the COLLAPSE side: the chrome LOG title is gone.

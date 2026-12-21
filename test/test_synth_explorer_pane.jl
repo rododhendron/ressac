@@ -525,7 +525,7 @@ end
     @testset "scroll over a card favors/devalues the hovered candidate" begin
         app, frame = _new_app()
         Ressac.cmd_vsplit!(app.workspaces, "explorer", Dict{String,Any}("rng" => 5))
-        Tachikoma.view(app, frame)              # fills _last_ws_area + cell_rects
+        _frame!(app, frame)              # fills _last_ws_area + cell_rects
         ws = Ressac.current_workspace(app.workspaces)
         leaf = Ressac._find_leaf_by_id(ws.tree, ws.focused_pane)
         pane = leaf.tabs[leaf.current_tab]

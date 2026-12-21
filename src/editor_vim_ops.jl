@@ -33,7 +33,7 @@ function _visual_move!(m::RessacApp, dir::Symbol)
     elseif dir === :end
         ed.cursor_col = length(ed.lines[ed.cursor_row])
     end
-    m.visual_kind === :char && (ed.cursor_col = clamp(ed.cursor_col, 0, length(ed.lines[ed.cursor_row])))
+    (v = visual_sel(m)) !== nothing && v.kind === :char && (ed.cursor_col = clamp(ed.cursor_col, 0, length(ed.lines[ed.cursor_row])))
     return
 end
 
@@ -46,9 +46,11 @@ le sont déjà tous, les remet tous ; `:eval` les évalue l'un après l'autre.
 Un seul `u` annule le mute du groupe.
 """
 function _visual_blocks!(m::RessacApp, ed::TK.CodeEditor, action::Symbol)
+    v = visual_sel(m)
+    v === nothing && return
     lines = collect(split(TK.text(ed), '\n'; keepempty = true))
-    r1 = clamp(min(m.visual_anchor_row, ed.cursor_row), 1, length(lines))
-    r2 = clamp(max(m.visual_anchor_row, ed.cursor_row), 1, length(lines))
+    r1 = clamp(min(v.anchor_row, ed.cursor_row), 1, length(lines))
+    r2 = clamp(max(v.anchor_row, ed.cursor_row), 1, length(lines))
     # La première ligne de chaque bloc touché, sans doublon.
     roots = Int[]
     r = r1
@@ -90,20 +92,22 @@ end
     _visual_apply!(m, ed, op)
 
 Run an operator (`'d'` / `'y'` / `'c'`) on the line range
-between visual_anchor_row and cursor_row, then exit visual mode.
+between the selection's anchor and the cursor, then exit visual mode.
 """
 function _visual_apply!(m::RessacApp, ed::TK.CodeEditor, op::Char)
-    if m.visual_kind === :char
-        _visual_apply_char!(m, ed, op)
+    v = visual_sel(m)
+    v === nothing && return
+    if v.kind === :char
+        _visual_apply_char!(m, ed, op, v)
     else
-        _visual_apply_line!(m, ed, op)
+        _visual_apply_line!(m, ed, op, v)
     end
-    m.visual_active = false
+    _drop_overlay!(m, VisualSel)
 end
 
-function _visual_apply_line!(m::RessacApp, ed::TK.CodeEditor, op::Char)
-    r1 = min(m.visual_anchor_row, ed.cursor_row)
-    r2 = max(m.visual_anchor_row, ed.cursor_row)
+function _visual_apply_line!(m::RessacApp, ed::TK.CodeEditor, op::Char, v::VisualSel)
+    r1 = min(v.anchor_row, ed.cursor_row)
+    r2 = max(v.anchor_row, ed.cursor_row)
     txt = TK.text(ed)
     lines = collect(split(txt, '\n'; keepempty=true))
     r1 = clamp(r1, 1, length(lines))
@@ -140,8 +144,8 @@ yank / delete / change. Single-line ranges stay on the same row;
 multi-line ranges keep the prefix of the start row, the suffix of
 the end row, and drop everything in between.
 """
-function _visual_apply_char!(m::RessacApp, ed::TK.CodeEditor, op::Char)
-    a_r, a_c = m.visual_anchor_row, m.visual_anchor_col
+function _visual_apply_char!(m::RessacApp, ed::TK.CodeEditor, op::Char, v::VisualSel)
+    a_r, a_c = v.anchor_row, v.anchor_col
     c_r, c_c = ed.cursor_row,         ed.cursor_col
     # Normalise: (r1, c1) is the visually-earlier point.
     if (c_r, c_c) < (a_r, a_c)
@@ -192,26 +196,26 @@ On the next `.` press, `_vim_replay!` re-types those characters.
 function _vim_record_keystroke!(m::RessacApp, ed::TK.CodeEditor,
                                 evt::TK.KeyEvent, is_press::Bool)
     is_press || return
-    if !m.vim_in_insert && ed.mode === :normal &&
+    if !m.vim.in_insert && ed.mode === :normal &&
        evt.key === :char && evt.char in ('i', 'a', 'o', 'O', 'I', 'A')
         # We're about to enter insert via this key (Tachikoma will
         # process it just after we return). Start a fresh buffer.
-        m.vim_in_insert = true
-        m.vim_insert_buf = ""
+        m.vim.in_insert = true
+        m.vim.insert_buf = ""
         return
     end
-    if m.vim_in_insert && ed.mode === :insert
+    if m.vim.in_insert && ed.mode === :insert
         if evt.key === :char && evt.char != '\0'
-            m.vim_insert_buf *= string(evt.char)
+            m.vim.insert_buf *= string(evt.char)
         elseif evt.key === :enter
-            m.vim_insert_buf *= "\n"
+            m.vim.insert_buf *= "\n"
         end
     end
-    if m.vim_in_insert && evt.key === :escape
+    if m.vim.in_insert && evt.key === :escape
         # Insert session ended — freeze it as the last-replay target.
-        m.vim_last_insert = m.vim_insert_buf
-        m.vim_in_insert = false
-        m.vim_last_kind  = :insert
+        m.vim.last_insert = m.vim.insert_buf
+        m.vim.in_insert = false
+        m.vim.last_kind  = :insert
     end
 end
 
@@ -280,22 +284,22 @@ function _vim_post_normal!(m::RessacApp, ed::TK.CodeEditor,
     # Entering insert mode hands recording to _vim_record_keystroke!;
     # discard whatever was pending in normal-mode buffer.
     if ed.mode === :insert
-        empty!(m.vim_pending_normal); return
+        empty!(m.vim.pending_normal); return
     end
     # Esc, arrows, scroll keys, etc — not part of an edit sequence
     # but they shouldn't poison pending either, so just ignore.
     if evt.key !== :char
         return
     end
-    push!(m.vim_pending_normal, evt)
+    push!(m.vim.pending_normal, evt)
     # Cap pending length so a runaway sequence (typos in normal mode)
     # doesn't grow forever.
-    length(m.vim_pending_normal) > 8 && popfirst!(m.vim_pending_normal)
+    length(m.vim.pending_normal) > 8 && popfirst!(m.vim.pending_normal)
     post_text = TK.text(ed)
     if post_text != pre_text
-        m.vim_last_normal = copy(m.vim_pending_normal)
-        m.vim_last_kind   = :normal
-        empty!(m.vim_pending_normal)
+        m.vim.last_normal = copy(m.vim.pending_normal)
+        m.vim.last_kind   = :normal
+        empty!(m.vim.pending_normal)
         # Pattern lines that just vanished from the buffer should
         # stop playing. Only meaningful in the patterns pane —
         # synth-pane edits don't drive the scheduler directly.
@@ -307,22 +311,22 @@ end
 """
     _vim_replay!(m, ed)
 
-Replay `vim_last_insert` at the current cursor by synthesising
+Replay `m.vim.last_insert` at the current cursor by synthesising
 char-event handle_key! calls into the editor. The editor must be in
 :normal mode when `.` is pressed; we enter insert (via 'i'), type
 the characters, then Esc back to normal.
 """
 function _vim_replay!(m::RessacApp, ed::TK.CodeEditor)
-    if m.vim_last_kind === :normal && !isempty(m.vim_last_normal)
-        for k in m.vim_last_normal
+    if m.vim.last_kind === :normal && !isempty(m.vim.last_normal)
+        for k in m.vim.last_normal
             TK.handle_key!(ed, k)
         end
-        seq = join(string(k.char) for k in m.vim_last_normal)
+        seq = join(string(k.char) for k in m.vim.last_normal)
         _push_app_log!(m, "[INFO] . — `$(seq)` répété")
         return
     end
-    if m.vim_last_kind === :insert
-        text = m.vim_last_insert
+    if m.vim.last_kind === :insert
+        text = m.vim.last_insert
         isempty(text) &&
             (_push_app_log!(m, "[INFO] . — rien à répéter"); return)
         TK.handle_key!(ed, TK.KeyEvent(:char, 'i', TK.key_press))

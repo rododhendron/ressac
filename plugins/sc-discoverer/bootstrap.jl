@@ -4,10 +4,9 @@
 # Companion file: discover.scd (the SC introspection script).
 # Generated content target: ~/.cache/ressac/plugins/sc-autodiscover/.
 
-# Tout vit dans le module `ScDiscoverer` : les `[julia]` de tous les plugins
-# sont inclus dans `Main`, un espace de noms plat où deux plugins qui
-# nomment une fonction pareil s'écraseraient. (Et recharger le plugin
-# remplace le module, au lieu de redéfinir ses méthodes une à une.)
+# Le loader inclut ce fichier dans un module propre au plugin
+# (`plugin_module("sc-discoverer")`, étape A8) ; `ScDiscoverer` en est un
+# sous-module, que le joueur voit sous ce nom.
 module ScDiscoverer
 
 using Ressac
@@ -246,5 +245,67 @@ function _write_cache_meta(cache_dir::AbstractString, scd_path::AbstractString,
 end
 
 Ressac.register_section_handler!(:sc_discover, _handle_sc_discover)
+
+# ── Commandes `:` du plugin ───────────────────────────────────────────
+# Le cœur ne nomme pas ce plugin (règle R9) : il exécute les commandes que
+# le plugin enregistre. `say(line)` écrit dans le journal de l'app.
+
+const _PLUGIN_DIR = @__DIR__
+
+"""
+    _sc_rediscover(say)
+
+Force re-discovery of SC UGen docs. Deletes `cache_meta.toml` so the
+next `_handle_sc_discover` invocation treats the cache as invalid,
+then calls the handler synchronously. The docs/*.md files stay in
+place during the delete — if discovery fails halfway, the user
+still has the old docs to fall back on.
+"""
+function _sc_rediscover(say)
+    if Ressac.live_scheduler() === nothing
+        say("[ERROR] :sc-rediscover demande une session SC active — lance d'abord le live")
+        return
+    end
+    meta_path = joinpath(_sc_cache_dir(), "cache_meta.toml")
+    if isfile(meta_path)
+        rm(meta_path)
+        say("[INFO] :sc-rediscover — cache vidé, redécouverte en cours")
+    end
+    try
+        _handle_sc_discover(_PLUGIN_DIR, Dict{String,Any}(), "sc-discoverer")
+        say("[INFO] :sc-rediscover — terminé. Relance le live pour recharger les docs.")
+    catch err
+        say("[ERROR] :sc-rediscover a échoué : $(sprint(showerror, err))")
+    end
+end
+
+"""
+    _sc_cache_info(say)
+
+Print the contents of `cache_meta.toml` + cache dir path to the log.
+Useful for debugging stale caches or verifying SC version matches.
+"""
+function _sc_cache_info(say)
+    cache_dir = _sc_cache_dir()
+    say("[INFO] :sc-cache-info — répertoire du cache : $cache_dir")
+    meta_path = joinpath(cache_dir, "cache_meta.toml")
+    if !isfile(meta_path)
+        say("[INFO] :sc-cache-info — pas encore de cache_meta.toml (jamais découvert)")
+        return
+    end
+    for line in eachline(meta_path)
+        say("[INFO]   $line")
+    end
+    docs_dir = joinpath(cache_dir, "docs")
+    if isdir(docs_dir)
+        n = count(f -> endswith(f, ".md"), readdir(docs_dir))
+        say("[INFO] :sc-cache-info — $n fichiers MD en cache")
+    end
+end
+
+Ressac.register_plugin_command!("sc-rediscover", _sc_rediscover;
+    doc = "redemander à SuperCollider la liste de ses UGens")
+Ressac.register_plugin_command!("sc-cache-info", _sc_cache_info;
+    doc = "ce que Ressac sait des UGens de SuperCollider")
 
 end # module ScDiscoverer

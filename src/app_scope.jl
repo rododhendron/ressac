@@ -13,7 +13,7 @@
 const _APP_GRAPH_LAYOUT = Ref{Vector{Tuple{Float64,Float64}}}(Tuple{Float64,Float64}[])
 
 # Currently-attached reservoir for the `:reservoir` scope. Set by
-# `:scope reservoir <varname>` which resolves the name in `Main` and
+# `:scope reservoir <varname>` which resolves the name in the player module (`Ressac.Session`) and
 # turns on history recording. `nothing` when no reservoir is bound.
 const _APP_SCOPE_RESERVOIR = Ref{Any}(nothing)
 const _APP_SCOPE_RESERVOIR_NAME = Ref{Symbol}(:none)
@@ -75,23 +75,27 @@ instead of the now-stale object. Preserves the current scope mode
 function _refresh_scope_reservoir!(m::RessacApp)
     name = _APP_SCOPE_RESERVOIR_NAME[]
     name === :none && return
-    isdefined(Main, name) || return
-    obj = getfield(Main, name)
-    target = if obj isa Main.Reservoir.CoupledReservoirs
-        obj.members[obj.output_idx]
-    else
-        obj
-    end
-    try
-        Main.Reservoir.record_history!(target, _SCOPE_RESERVOIR_CAPACITY)
+    pm = player_module()
+    Base.invokelatest(isdefined, pm, name) || return
+    obj = Base.invokelatest(getglobal, pm, name)
+    target = try
+        scope_attach(obj, _SCOPE_RESERVOIR_CAPACITY)
     catch
-        return
+        nothing
     end
+    target === nothing && return
     _APP_SCOPE_RESERVOIR[] = target
-    if scope_type() === Symbol("reservoir-graph") &&
-       target isa Main.Reservoir.AdExReservoir
-        _APP_GRAPH_LAYOUT[] = _force_directed_layout(target.W, target.N)
+    if scope_type() === Symbol("reservoir-graph")
+        _set_graph_layout!(target)
     end
+    return
+end
+
+# La vue en graphe : la disposition se calcule une fois, au changement de
+# vue, si un plugin sait donner les poids de l'objet (scope_graph).
+function _set_graph_layout!(target)
+    g = scope_graph(target)
+    g === nothing || (_APP_GRAPH_LAYOUT[] = _force_directed_layout(g[1], g[2]))
     return
 end
 
@@ -123,11 +127,7 @@ function _scope_command!(m::RessacApp, type::Symbol)
         # ONCE so the renderer can just look up positions every frame.
         # Cost ≈ N² × iterations; ~30 ms for N=32, iterations=120.
         if type === Symbol("reservoir-graph")
-            r = _APP_SCOPE_RESERVOIR[]
-            if r !== nothing && isdefined(Main, :Reservoir) &&
-               r isa Main.Reservoir.AdExReservoir
-                _APP_GRAPH_LAYOUT[] = _force_directed_layout(r.W, r.N)
-            end
+            _set_graph_layout!(_APP_SCOPE_RESERVOIR[])
         end
     else
         _push_app_log!(m, "[ERROR] :scope — type inconnu ou pas de session live")
@@ -143,23 +143,22 @@ the scope into `:reservoir` mode. Detaches by re-running with a
 non-reservoir or with `:off`.
 """
 function _scope_reservoir!(m::RessacApp, varname::Symbol)
-    if !isdefined(Main, varname)
-        _push_app_log!(m, "[ERROR] :scope reservoir — « $varname » n'est pas défini dans Main")
+    pm = player_module()
+    if !Base.invokelatest(isdefined, pm, varname)
+        _push_app_log!(m, "[ERROR] :scope reservoir — « $varname » n'est pas défini (évalue d'abord le bloc qui le crée)")
         return
     end
-    obj = getfield(Main, varname)
-    # We rely on `record_history!` being callable on the object —
-    # the AdEx and RECA implementations both expose it, as does
-    # any CoupledReservoirs (it forwards to the output member).
+    obj = Base.invokelatest(getglobal, pm, varname)
+    # Le plugin qui sait montrer l'objet (register_scope_adapter!) allume son
+    # historique et rend ce qu'il faut dessiner : le réservoir de sortie d'un
+    # groupe couplé, par exemple. Le cœur ne nomme pas le plugin (R9).
     try
-        if obj isa Main.Reservoir.CoupledReservoirs
-            target = obj.members[obj.output_idx]
-            Main.Reservoir.record_history!(target, _SCOPE_RESERVOIR_CAPACITY)
-            _APP_SCOPE_RESERVOIR[] = target
-        else
-            Main.Reservoir.record_history!(obj, _SCOPE_RESERVOIR_CAPACITY)
-            _APP_SCOPE_RESERVOIR[] = obj
+        target = scope_attach(obj, _SCOPE_RESERVOIR_CAPACITY)
+        if target === nothing
+            _push_app_log!(m, "[ERROR] :scope reservoir — aucun plugin ne sait montrer « $varname » ($(typeof(obj)))")
+            return
         end
+        _APP_SCOPE_RESERVOIR[] = target
         _APP_SCOPE_RESERVOIR_NAME[] = varname
         scope_type!(:reservoir)
         _push_app_log!(m, "[INFO] :scope reservoir $varname")
@@ -175,7 +174,7 @@ end
 
 Draw the current scope frame into `area`. Pulls latest data from the
 dernière trame (`scope_frame()`). amp = bouncing meter; wave = braille
-waveform via Canvas (zoom from `m.scope_zoom`); spectrum = vertical
+waveform via Canvas (zoom from `m.scope.zoom`); spectrum = vertical
 bars (1 column per band).
 """
 function _render_app_scope(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
@@ -185,7 +184,7 @@ function _render_app_scope(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     h < 2 && return
     # Title row — show the zoom for wave so the user sees the keys' effect.
     title = if type === :wave
-        "scope: wave  Y×$(round(m.scope_zoom; digits=2)) X×$(round(m.scope_zoom_x; digits=2))   (+/-/= amp,  >/</= time)"
+        "scope: wave  Y×$(round(m.scope.zoom; digits=2)) X×$(round(m.scope.zoom_x; digits=2))   (+/-/= amp,  >/</= time)"
     elseif type === :reservoir
         rname = _APP_SCOPE_RESERVOIR_NAME[]
         sp = round(_APP_SCOPE_RESERVOIR_SPAN[]; digits=2)
@@ -221,7 +220,7 @@ function _render_app_scope(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
         _app_render_amp(data, body_area, buf)
     elseif type === :wave
         _app_render_wave(data, body_area, buf;
-                         zoom = m.scope_zoom, zoom_x = m.scope_zoom_x)
+                         zoom = m.scope.zoom, zoom_x = m.scope.zoom_x)
     elseif type === :spectrum
         _app_render_spectrum(data, body_area, buf)
     elseif type === :xy
@@ -381,13 +380,14 @@ function _app_render_reservoir_graph(area::TK.Rect, buf::TK.Buffer,
                        TK.tstyle(:text_dim))
         return
     end
-    if !isdefined(Main, :Reservoir) || !(r isa Main.Reservoir.AdExReservoir)
+    g = scope_graph(r)
+    if g === nothing
         TK.set_string!(buf, area.x, area.y,
                        "  (graph view needs an AdEx reservoir — try :scope reservoir for raster)",
                        TK.tstyle(:text_dim))
         return
     end
-    N = r.N
+    Wm, N = g
     H, W = area.height, area.width
     H < 3 || W < 6 && return
 
@@ -425,7 +425,7 @@ function _app_render_reservoir_graph(area::TK.Rect, buf::TK.Buffer,
 
     # Edge weight threshold — only draw the meaningful synapses to keep
     # the picture readable. Use 30% of the max |W| as the floor.
-    max_w = maximum(abs, r.W)
+    max_w = maximum(abs, Wm)
     threshold = max_w * 0.3
 
     # Snapshot history once — see _app_render_reservoir for the race
@@ -433,7 +433,7 @@ function _app_render_reservoir_graph(area::TK.Rect, buf::TK.Buffer,
     hist = _safe_history_snapshot(r.history)
     sched = live_scheduler()
     cps = sched === nothing ? 0.5 : sched.cps
-    steps_per_sec = r.N == 0 ? 1.0 : r.spc * cps
+    steps_per_sec = N == 0 ? 1.0 : r.spc * cps
     n_window = clamp(round(Int, span_seconds * steps_per_sec),
                      1, length(hist))
     recency = zeros(Float64, N)
@@ -468,7 +468,7 @@ function _app_render_reservoir_graph(area::TK.Rect, buf::TK.Buffer,
         sx, sy = positions[src]
         for dst in 1:N
             dst == src && continue
-            w = r.W[dst, src]
+            w = Wm[dst, src]
             absw = abs(w)
             absw < threshold && continue
             tx, ty = positions[dst]

@@ -66,7 +66,7 @@ function _toggle_mute_current_line!(m::RessacApp)
         # `Entrée` (hors de la grille) revient là où il était : son cycle 0
         # reste à la frappe d'origine, pas à celle du démute — il retombe
         # en place avec ce qui a continué de jouer.
-        origin = get(m.slot_offgrid, slot, nothing)
+        origin = get(m.slots.offgrid, slot, nothing)
         sched = live_scheduler()
         if origin === nothing || sched === nothing
             _eval_current_line!(m)
@@ -316,7 +316,7 @@ function _eval_pattern_blocks!(m::RessacApp, target)
                     _push_app_log!(m, "[ERROR] éval : $(_impure_message(orphan))")
                     continue
                 end
-                Core.eval(Main, ex)
+                Core.eval(player_module(), ex)
                 union!(seen, names)
                 defs += 1
             catch e
@@ -345,8 +345,8 @@ function _eval_pattern_blocks!(m::RessacApp, target)
         mt.captures[1] === nothing || continue   # skip commented
         Symbol("d", mt.captures[2]) in ok_slots && push!(flash, idx)
     end
-    m.eval_flash_rows = flash
-    m.eval_flash_ts   = time()
+    m.screen.flash_rows = flash
+    m.screen.flash_ts   = time()
     suffix = err > 0 ? " ($err failed)" : ""
     defs_txt = defs == 0 ? "" : " + $defs définition$(defs == 1 ? "" : "s")"
     _push_app_log!(m, "[INFO] :e — $ok bloc$(ok == 1 ? "" : "s") évalué$(ok == 1 ? "" : "s")$defs_txt$suffix")
@@ -433,7 +433,7 @@ function _eval_current_line!(m::RessacApp; phase = nothing)
     (redone, nslots) = _calc_run!(m, nodes, live, pre)
     try
         ex = Meta.parse(block)
-        result = _with_slot_phase(() -> Core.eval(Main, ex), slot === nothing ? nothing : phase)
+        result = _with_slot_phase(() -> Core.eval(player_module(), ex), slot === nothing ? nothing : phase)
         slot === nothing || _slot_evaluated!(m, slot, block; phase = phase)
         rstr = sprint(io -> show(IOContext(io, :limit=>true, :displaysize=>(1, 60)), result))
         _push_app_log!(m, (slot !== nothing && phase !== nothing) ?
@@ -660,7 +660,7 @@ function _calc_run!(m::RessacApp, nodes::Vector{CalcNode}, live::Dict, order::Ve
             _install_sound_text!(m, n.src) && push!(redone, String(match(_SOUND_HEAD_RX, n.src).captures[1]))
         else
             try
-                Core.eval(Main, n.ex)
+                Core.eval(player_module(), n.ex)
                 append!(redone, String.(collect(n.names)))
             catch err
                 _push_app_log!(m, "[ERROR] cascade — $(join(n.names, ", ")) : $(_humanize_eval_error(err, n.src))")
@@ -685,5 +685,5 @@ _refs_any(::Any, ::Set{Symbol}) = false
 # ---------------------------------------------------------------------
 
 _app_synth_path(name::AbstractString; mode::Symbol = :dsl) =
-    joinpath(_project_dir(), "plugins", "user-synths",
+    joinpath(user_synths_dir(),
              String(name) * (mode === :dsl ? ".jl" : ".scd"))

@@ -55,7 +55,7 @@ function _close_pane_or_quit!(m::RessacApp)
     ws = current_workspace(m.workspaces)
     pl = ws === nothing ? nothing : _patterns_leaf(ws)
     on_patterns = pl !== nothing && ws.focused_pane == pl.id
-    if m.volet !== :fiche && (on_patterns || _focus_in_volet(m))
+    if m.volet.which !== :fiche && (on_patterns || _focus_in_volet(m))
         # Un volet est ouvert : :q le ferme, la fiche revient, les patterns
         # reprennent le clavier.
         _close_volet!(m)
@@ -414,20 +414,20 @@ _register_literal!(m -> _open_evolve_modal!(m),      "vary", "variations", "evol
 _register_literal!(m -> _open_palette!(m),           "palette", "p")
 _register_literal!(m -> _clash_report!(m),           "clash", "clashes", "collisions")
 _register_literal!(m -> _open_notes_pane!(m),        "notes", "roll", "piano-roll")
-_register_literal!(m -> (m.lanes = !m.lanes;
-        _push_app_log!(m, "[INFO] pistes en bout de ligne " * (m.lanes ? "affichées" : "cachées"))),
+_register_literal!(m -> (m.show.lanes = !m.show.lanes;
+        _push_app_log!(m, "[INFO] pistes en bout de ligne " * (m.show.lanes ? "affichées" : "cachées"))),
     "pistes", "lanes", "inline")
-_register_literal!(m -> (m.calm = !m.calm;
-        _push_app_log!(m, m.calm ? "[INFO] écran calme : plus rien ne s'allume au coup" :
+_register_literal!(m -> (m.show.calm = !m.show.calm;
+        _push_app_log!(m, m.show.calm ? "[INFO] écran calme : plus rien ne s'allume au coup" :
                                    "[INFO] les lignes s'allument de nouveau au coup")),
     "calme", "calm")
-_register_literal!(m -> (m.pixels = !m.pixels;
-        _push_app_log!(m, !m.pixels ? "[INFO] la grille du cycle en caractères" :
+_register_literal!(m -> (m.show.pixels = !m.show.pixels;
+        _push_app_log!(m, !m.show.pixels ? "[INFO] la grille du cycle en caractères" :
                           TK.graphics_protocol() == TK.gfx_kitty ? "[INFO] la grille du cycle en pixels, derrière le texte" :
                           "[INFO] la grille en pixels est demandée, mais ce terminal ne parle pas le protocole graphique de kitty : elle reste en caractères")),
     "pixels")
-_register_literal!(m -> (m.inline = !m.inline;
-        _push_app_log!(m, m.inline ? "[INFO] les réglages et les visuels s'ouvrent sous leur slot" :
+_register_literal!(m -> (m.show.inline = !m.show.inline;
+        _push_app_log!(m, m.show.inline ? "[INFO] les réglages et les visuels s'ouvrent sous leur slot" :
                                      "[INFO] plus de rangées sous les slots : le texte reste serré")),
     "rangées", "rangees", "rows")
 # Patterns rangés — verbes distincts de :save / :load, qui appartiennent
@@ -567,11 +567,11 @@ function _explain_command!(m::RessacApp, name::AbstractString)
     lines = if isempty(nm)
         ["(pose le curseur sur un son — un bloc @synth — ou donne un nom : :explain <nom>)"]
     else
-        path = joinpath(_project_dir(), "plugins", "user-synths", "$nm.jl")
+        path = joinpath(user_synths_dir(), "$nm.jl")
         g = isfile(path) ? genome_from_dsl(read(path, String)) : nothing
         g === nothing ? explain_synth_file(path) : vcat(explain_genome(g), prune_report_lines(g))
     end
-    m.explain_lines = vcat(["EXPLAIN · $(isempty(nm) ? "?" : nm)", ""], lines)
+    m.modal_text.explain = vcat(["EXPLAIN · $(isempty(nm) ? "?" : nm)", ""], lines)
     _open_modal!(m, :explain)
     return
 end
@@ -583,63 +583,9 @@ _register_regex!(r"^explain\s+([\w.-]+)$",
     (m, mt) -> _explain_command!(m, mt.captures[1]))
 
 # ── Découverte des UGens SC ────────────────────────
-_register_literal!(m -> _sc_rediscover_command!(m), "sc-rediscover")
-_register_literal!(m -> _sc_cache_info_command!(m), "sc-cache-info")
-
-"""
-    _sc_rediscover_command!(m)
-
-Force re-discovery of SC UGen docs. Deletes `cache_meta.toml` so the
-next `_handle_sc_discover` invocation treats the cache as invalid,
-then calls the handler synchronously. The docs/*.md files stay in
-place during the delete — if discovery fails halfway, the user
-still has the old docs to fall back on.
-"""
-function _sc_rediscover_command!(m::RessacApp)
-    sched = live_scheduler()
-    if sched === nothing
-        _push_app_log!(m,
-            "[ERROR] :sc-rediscover demande une session SC active — lance d'abord le live")
-        return
-    end
-    cache_dir = Main.ScDiscoverer._sc_cache_dir()
-    meta_path = joinpath(cache_dir, "cache_meta.toml")
-    if isfile(meta_path)
-        rm(meta_path)
-        _push_app_log!(m, "[INFO] :sc-rediscover — cache vidé, redécouverte en cours")
-    end
-    plugin_dir = joinpath(_project_dir(), "plugins", "sc-discoverer")
-    try
-        Main.ScDiscoverer._handle_sc_discover(plugin_dir, Dict{String,Any}(), "sc-discoverer")
-        _push_app_log!(m, "[INFO] :sc-rediscover — terminé. Relance le live pour recharger les docs.")
-    catch err
-        _push_app_log!(m, "[ERROR] :sc-rediscover a échoué : $(sprint(showerror, err))")
-    end
-end
-
-"""
-    _sc_cache_info_command!(m)
-
-Print the contents of `cache_meta.toml` + cache dir path to the log.
-Useful for debugging stale caches or verifying SC version matches.
-"""
-function _sc_cache_info_command!(m::RessacApp)
-    cache_dir = Main.ScDiscoverer._sc_cache_dir()
-    _push_app_log!(m, "[INFO] :sc-cache-info — répertoire du cache : $cache_dir")
-    meta_path = joinpath(cache_dir, "cache_meta.toml")
-    if !isfile(meta_path)
-        _push_app_log!(m, "[INFO] :sc-cache-info — pas encore de cache_meta.toml (jamais découvert)")
-        return
-    end
-    for line in eachline(meta_path)
-        _push_app_log!(m, "[INFO]   $line")
-    end
-    docs_dir = joinpath(cache_dir, "docs")
-    if isdir(docs_dir)
-        n = count(f -> endswith(f, ".md"), readdir(docs_dir))
-        _push_app_log!(m, "[INFO] :sc-cache-info — $n fichiers MD en cache")
-    end
-end
+# `:sc-rediscover` et `:sc-cache-info` viennent du plugin sc-discoverer
+# (register_plugin_command!, plugins/sc-discoverer/bootstrap.jl) : le cœur ne
+# le nomme plus (R9, étape A8).
 
 # :import path  →  copies a .wav into plugins/user-samples/<basename>/
 #                  and registers it so it's usable as a sample name.

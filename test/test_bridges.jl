@@ -11,7 +11,7 @@ function _br_app()
     tb = Tachikoma.TestBackend(120, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 120, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     _only_patterns!(app)
     Ressac._active_editor(app).mode = :normal
     return app, tb, frame
@@ -22,7 +22,7 @@ _bex(app, cmd) = (_bkey(app, ':'); foreach(c -> _bkey(app, c), cmd); _bkey(app, 
 # Où le joueur travaille : le contexte de la pane focalisée.
 _bws(app) = Dict(:play => "PLAY", :design => "DESIGN", :explore => "EXPLORE")[Ressac._workspace_mode(app)]
 function _bscreen(app, tb, frame)
-    Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame)
+    Tachikoma.reset!(tb.buf); _frame!(app, frame)
     join((Tachikoma.row_text(tb, y) for y in 1:40), "\n")
 end
 # Le son sur lequel on travaille, et son texte.
@@ -46,14 +46,14 @@ end
 @testset "écran unique — les patterns à gauche, un volet à droite, l'explorateur par-dessus" begin
     app, tb, frame = _br_app()
     @test length(app.workspaces.workspaces) == 1             # un seul écran
-    @test _bws(app) == "PLAY" && app.volet === :fiche
+    @test _bws(app) == "PLAY" && app.volet.which === :fiche
     @test Ressac._focused_role(app) === :patterns
     scr = _bscreen(app, tb, frame)
     @test occursin("PATTERNS", scr) && !occursin("DESIGN", scr) && !occursin("EXPLORE", scr)
     patterns = _bwhole(app)
     # :son — la DOC d'un son, à droite ; elle n'écrit rien dans le texte.
     _bex(app, "son")
-    @test _bws(app) == "DESIGN" && app.volet === :son
+    @test _bws(app) == "DESIGN" && app.volet.which === :son
     @test Ressac._focused_pane_impl(app) isa Ressac.SynthDocPane
     @test Ressac._sound_doc(app) !== nothing && _bwhole(app) == patterns
     @test occursin("PATTERNS", _bscreen(app, tb, frame))     # les patterns restent à l'écran
@@ -62,13 +62,13 @@ end
     @test Ressac._focused_pane_impl(app) isa Ressac.SynthExplorerPane
     @test occursin("EXPLORER", _bscreen(app, tb, frame))
     _bex(app, "back")
-    @test _bws(app) == "PLAY" && app.volet === :fiche && app.zoom_leaf == 0
+    @test _bws(app) == "PLAY" && app.volet.which === :fiche && app.zoom_leaf == 0
     @test _bwhole(app) == patterns
     # Le mode suit le curseur : dans un bloc @synth on travaille un son, ailleurs les patterns.
     ed = Ressac._patterns_editor(app)
     ed.cursor_row = findfirst(l -> startswith(String(l), "@d1"), ed.lines)
     Ressac._open_sound!(app, "essai")
-    @test _bws(app) == "DESIGN" && Ressac._focused_role(app) === :synth && app.volet === :fiche
+    @test _bws(app) == "DESIGN" && Ressac._focused_role(app) === :synth && app.volet.which === :fiche
     @test _bsound(app).name == "essai" && _bsound_text(app) == "@synth :essai (freq=220, sustain=0.5) sin_osc(:freq)"
     @test occursin("SON · essai", _bscreen(app, tb, frame))
     row = ed.cursor_row
@@ -78,13 +78,13 @@ end
     ed.cursor_row = row
     # Changer de volet ne touche pas au texte ; :close est :back.
     with_sound = _bwhole(app)
-    _bex(app, "wiki"); @test app.volet === :wiki
-    _bex(app, "son");  @test app.volet === :son
-    _bex(app, "close"); @test app.volet === :fiche
+    _bex(app, "wiki"); @test app.volet.which === :wiki
+    _bex(app, "son");  @test app.volet.which === :son
+    _bex(app, "close"); @test app.volet.which === :fiche
     @test _bwhole(app) == with_sound && Ressac._focused_role(app) === :synth
     # :q ferme le volet, puis seulement quitte.
     _bex(app, "wiki")
-    _bex(app, "q"); @test app.volet === :fiche && !app.quit
+    _bex(app, "q"); @test app.volet.which === :fiche && !app.quit
     @test Ressac._focused_buffer(app) !== nothing            # le clavier est revenu dans le texte
     @test _bwhole(app) == with_sound
 end
@@ -183,10 +183,10 @@ end
         @test !isfile(joinpath(pwd(), "plugins", "user-synths", "zorglub.jl"))   # écrit dans le texte, pas encore rangé
         _bex(app, "son")
         sdoc = Ressac._sound_doc(app)
-        @test app.volet === :son && Ressac._focused_pane_impl(app) === sdoc
+        @test app.volet.which === :son && Ressac._focused_pane_impl(app) === sdoc
         Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w')); _bkey(app, 'c'); _bkey(app, :escape)
         app.mode = Ressac.NormalMode()
-        @test app.volet === :fiche                             # Ctrl-w c ferme le volet
+        @test app.volet.which === :fiche                             # Ctrl-w c ferme le volet
         @test Ressac._focused_role(app) === :synth             # le clavier est revenu sur le son
         # depuis la DOC aussi, U envoie le son dans un pattern
         _bex(app, "son")
@@ -227,7 +227,7 @@ end
     @test occursin("JOURNAL", scr) && !occursin("─ PATTERNS", scr)   # seule la pane journal
     @test occursin("ZOOM", split(scr, "\n")[1])                     # badge dans la status line
     # rects : le leaf zoomé prend toute la largeur
-    rects = Ressac._workspace_rects(app, ws, app._last_ws_area)
+    rects = Ressac._workspace_rects(app, ws, app.screen.ws_area)
     @test length(rects) == 1 && first(values(rects)).w == 120
     # changement de focus → dézoom
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w')); _bkey(app, 'h'); _bkey(app, :escape)
@@ -248,7 +248,7 @@ end
             _bex(app, "explore")
             _bkey(app, 'M')
             @test Ressac._focused_role(app) === :synth               # le clavier est dans le texte, sur le son
-            @test _bws(app) == "DESIGN" && app.volet !== :son         # plus de volet pour le texte d'un son
+            @test _bws(app) == "DESIGN" && app.volet.which !== :son         # plus de volet pour le texte d'un son
             lines = [String(l) for l in ed.lines]
             @test lines[1:3] == ["@d1 p\"bd sn\"", "  |> gain(0.8)", ""]   # posé SOUS le bloc du curseur, pas dedans
             @test startswith(lines[4], "@synth :candidat_1") && ed.cursor_row == 4
@@ -264,7 +264,7 @@ end
             dir = joinpath(pwd(), "plugins", "user-synths")
             _bex(app, "w brouillon")
             @test !isfile(joinpath(dir, "candidat_1.jl")) && !isfile(joinpath(dir, "brouillon.jl"))
-            @test app.session_name == "brouillon" && read(Ressac._session_path("brouillon"), String) == Tachikoma.text(ed)
+            @test app.session.name == "brouillon" && read(Ressac._session_path("brouillon"), String) == Tachikoma.text(ed)
             @test occursin("candidat_1", app.logs[end]) && occursin(":save", app.logs[end])
             # :keep le range sous son nom ; :keep <nom> sous un autre, et le bloc prend ce nom
             _bex(app, "keep")
@@ -314,21 +314,21 @@ end
     Ressac.load_layout!(app2.workspaces, path)
     tb2 = Tachikoma.TestBackend(120, 40)
     frame2 = Tachikoma.Frame(tb2.buf, Tachikoma.Rect(1, 1, 120, 40), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app2, frame2)
+    _frame!(app2, frame2)
     for leaf in Ressac._all_leaves(Ressac.current_workspace(app2.workspaces).tree)
         @test 1 <= leaf.current_tab <= length(leaf.tabs)
     end
-    @test app2.volet === :son                                # reconnu à ce qu'il contient
+    @test app2.volet.which === :son                                # reconnu à ce qu'il contient
     @test Ressac._sound_doc(app2) !== nothing
     Ressac._active_editor(app2).mode = :normal
     _bex(app2, "back")
-    @test app2.volet === :fiche && Ressac._focused_role(app2) === :patterns
+    @test app2.volet.which === :fiche && Ressac._focused_role(app2) === :patterns
     _bex(app2, "son")
-    @test app2.volet === :son && Ressac._focused_pane_impl(app2) isa Ressac.SynthDocPane
-    @test (Tachikoma.view(app2, frame2); true)
+    @test app2.volet.which === :son && Ressac._focused_pane_impl(app2) isa Ressac.SynthDocPane
+    @test (_frame!(app2, frame2); true)
     # un clic dans la pane, puis rendu : pas de BoundsError
     Tachikoma.update!(app2, Tachikoma.MouseEvent(60, 10, Tachikoma.mouse_left, Tachikoma.mouse_press, false, false, false))
-    @test (Tachikoma.view(app2, frame2); true)
+    @test (_frame!(app2, frame2); true)
 end
 
 @testset "layout — une disposition d'avant (trois workspaces, un éditeur de son) est reprise pour son texte de patterns" begin
@@ -348,7 +348,7 @@ end
     # L'éditeur de son d'avant n'est pas repris : un seul texte, celui des patterns.
     editors = [t for l in Ressac._all_leaves(Ressac.current_workspace(app.workspaces).tree) for t in l.tabs if t isa Ressac.EditorPane]
     @test length(editors) == 1 && all(b -> b.role === :patterns, only(editors).tabs)
-    @test app.volet === :fiche
+    @test app.volet.which === :fiche
     Ressac._open_volet!(app, :son)
     @test Ressac._focused_pane_impl(app) isa Ressac.SynthDocPane
 end
@@ -365,8 +365,8 @@ end
     Ressac._ensure_default_workspace!(app)
     editors = [t for l in Ressac._all_leaves(Ressac.current_workspace(app.workspaces).tree) for t in l.tabs if t isa Ressac.EditorPane]
     @test length(editors) == 1 && all(b -> b.role === :patterns, only(editors).tabs)
-    @test _bwhole(app) == patterns && app.volet === :fiche
-    @test (Tachikoma.view(app, frame); true)
+    @test _bwhole(app) == patterns && app.volet.which === :fiche
+    @test (_frame!(app, frame); true)
 end
 
 @testset "garde — une pane sans onglet courant valide ne fait pas planter le rendu" begin
@@ -375,7 +375,7 @@ end
     leaf = Ressac._find_leaf_by_id(ws.tree, ws.focused_pane)
     leaf.current_tab = 0                              # état corrompu
     @test Ressac._focused_pane_impl(app) === nothing
-    @test (Tachikoma.view(app, frame); true)
+    @test (_frame!(app, frame); true)
     leaf.current_tab = 1
 end
 
@@ -385,7 +385,7 @@ end
     @test Ressac.modal_kind(app) === :none
     wp = Ressac._focused_pane_impl(app)
     @test wp isa Ressac.WikiPane                                # le wiki est une pane
-    Tachikoma.view(app, frame)                                  # rendu : le ScrollPane reçoit son contenu
+    _frame!(app, frame)                                  # rendu : le ScrollPane reçoit son contenu
     Tachikoma.update!(app, Tachikoma.KeyEvent(:down, Tachikoma.key_repeat))
     Tachikoma.update!(app, Tachikoma.KeyEvent(:down, Tachikoma.key_repeat))
     @test wp.pane.offset == 2
@@ -393,14 +393,14 @@ end
     @test wp.pane.offset == 1
     _bex(app, "q")                                              # ferme la pane wiki
     _bkey(app, '?')
-    Tachikoma.view(app, frame)                                  # l'aide rendue : son ScrollPane a son contenu
+    _frame!(app, frame)                                  # l'aide rendue : son ScrollPane a son contenu
     Tachikoma.update!(app, Tachikoma.KeyEvent(:char, 'j', Tachikoma.key_repeat))
-    @test app.modal_view.offset == 1
+    @test app.modal_text.view.offset == 1
     _bkey(app, :escape)
     _bex(app, "vsplit log")
     p = Ressac._focused_pane_impl(app)
     for i in 1:60; Ressac._push_app_log!(app, "[INFO] ligne $i"); end
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     Tachikoma.update!(app, Tachikoma.KeyEvent(:char, 'k', Tachikoma.key_repeat))
     @test p.pane.offset == Ressac._scroll_last(p.pane) - 1 && !p.pane.following
 end
@@ -444,7 +444,7 @@ end
         Ressac.register_synth!(Ressac.SynthEntry(:brdsl, "user-synths", meta()); update = true)
         Ressac.register_synth!(Ressac.SynthEntry(:brsuper, "superdirt-synths", meta()); update = true)
         Ressac.register_sample!(Ressac.SampleEntry(:brsample, "test", "", String[], Dict{String,Any}()))
-        pick(name) = (app.browser_cursor = findfirst(e -> String(e.name) == name, Ressac._browser_entries(app)))
+        pick(name) = (app.browser.cursor = findfirst(e -> String(e.name) == name, Ressac._browser_entries(app)))
         try
             before = _bwhole(app)
             # un synth rangé : o écrit son bloc, la liste se ferme, le curseur est dessus

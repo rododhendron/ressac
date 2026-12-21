@@ -18,14 +18,14 @@ function _sw_app()
     tb = Tachikoma.TestBackend(160, 44)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 160, 44),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     return app, tb, frame
 end
 _swkey(app, c::Char) = Tachikoma.update!(app, Tachikoma.KeyEvent(c))
 _swkey(app, s::Symbol) = Tachikoma.update!(app, Tachikoma.KeyEvent(s))
 _swex(app, cmd) = (_swkey(app, ':'); foreach(c -> _swkey(app, c), cmd); _swkey(app, :enter))
 function _swscreen(app, tb, frame)
-    Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame)
+    Tachikoma.reset!(tb.buf); _frame!(app, frame)
     join((Tachikoma.row_text(tb, y) for y in 1:44), "\n")
 end
 _swleaves(app) = Ressac._all_leaves(Ressac.current_workspace(app.workspaces).tree)
@@ -48,7 +48,7 @@ end
             patterns = Tachikoma.text(_swed(app))
             _swex(app, "son")
             sdoc = Ressac._sound_doc(app)
-            @test sdoc isa Ressac.SynthDocPane && app.volet === :son
+            @test sdoc isa Ressac.SynthDocPane && app.volet.which === :son
             @test Ressac._focused_pane_impl(app) === sdoc
             @test sdoc.mode === :explain                 # un son s'ouvre sur son explication
             # Un seul texte à l'écran : celui des patterns. Le volet n'en a pas, et :son n'y écrit rien.
@@ -88,7 +88,7 @@ end
             @test sdoc.synced_name == "zorglub" && occursin("PATTERNS", scr) && !occursin("SON · zorglub", scr)
             # :close (comme :back) rend la colonne à la fiche ; le texte, lui, garde ses sons
             _swex(app, "close")
-            @test app.volet === :fiche && Ressac._sound_doc(app) === nothing
+            @test app.volet.which === :fiche && Ressac._sound_doc(app) === nothing
             @test count(l -> occursin(r"^@synth :", String(l)), ed.lines) == 2
         end
     end
@@ -161,11 +161,11 @@ end
 @testset "volet du son — K / X / Y ouvrent la DOC sans prendre le clavier" begin
     app, tb, frame = _sw_app()
     ed = _sw_sound!(app, _SW_SRC * "\n\n@d1 p\"bd sn\"")
-    @test app.volet === :fiche && Ressac._sound_doc(app) === nothing
+    @test app.volet.which === :fiche && Ressac._sound_doc(app) === nothing
     ed.cursor_col = length("@synth :sketch (freq=220, sustain=0.5) saw(:freq) |> rl")
     _swkey(app, 'X')
     sdoc = Ressac._sound_doc(app)
-    @test app.volet === :son && sdoc !== nothing && sdoc.mode === :explain
+    @test app.volet.which === :son && sdoc !== nothing && sdoc.mode === :explain
     @test Ressac._focused_role(app) === :synth                   # le clavier est resté dans le texte
     @test sdoc.genome !== nothing && sdoc.synced_name == "sketch"
     _swkey(app, 'Y'); @test sdoc.mode === :graph && Ressac._focused_role(app) === :synth
@@ -177,7 +177,7 @@ end
     ed.cursor_row = 3; ed.cursor_col = 0
     @test Ressac._focused_role(app) === :patterns
     _swkey(app, 'X')
-    @test app.volet === :fiche && Ressac._sound_doc(app) === nothing
+    @test app.volet.which === :fiche && Ressac._sound_doc(app) === nothing
 end
 
 @testset "volet du son — sauvé avec la disposition" begin

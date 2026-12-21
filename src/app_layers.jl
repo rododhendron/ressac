@@ -102,9 +102,9 @@ function _active_layers(m::RessacApp)
     if ed.mode === :normal
         # Le visuel : ses touches sur une pression ; une touche tenue
         # continue vers le moteur vim (la sélection suit le curseur).
-        m.visual_active && push!(L, Layer(:visual, m; engine = _visual_engine!, solo = true))
+        visual_sel(m) === nothing || push!(L, Layer(:visual, m; engine = _visual_engine!, solo = true))
         push!(L, Layer(:none, m; engine = _vim_record_engine!))
-        m.placeholder_active && push!(L, Layer(:placeholder, m))
+        placeholders(m) === nothing || push!(L, Layer(:placeholder, m))
         if m.mode isa FindPending
             push!(L, Layer(:none, m; engine = _pending_find_engine!, exclusive = true))
             return L
@@ -150,21 +150,21 @@ function _active_layers(m::RessacApp)
 end
 
 # La sélection visuelle et les trous d'un snippet appartiennent à un buffer
-# (`m.transient_ed`) et à des lignes précises. Un changement de pane, de
+# (`m.overlay`, son champ `ed`) et à des lignes précises. Un changement de pane, de
 # workspace ou d'onglet, ou une ligne supprimée entre-temps, les annule —
 # sans quoi ils se réveillaient dans un autre texte, ou sur une ligne qui
 # n'existe plus (BoundsError à chaque Tab).
 function _validate_transients!(m::RessacApp)
-    (m.visual_active || m.placeholder_active) || return
+    o = m.overlay
+    o === nothing && return
     ed = _active_editor(m)
     # Dans l'explorateur il n'y a pas de texte en jeu : rien ne survit.
-    if ed === nothing || ed !== m.transient_ed || _workspace_mode(m) === :explore
-        m.visual_active = false; m.placeholder_active = false
+    if ed === nothing || ed !== o.ed || _workspace_mode(m) === :explore
+        m.overlay = nothing
         return
     end
-    n = length(ed.lines)
-    m.visual_active && !(1 <= m.visual_anchor_row <= n) && (m.visual_active = false)
-    m.placeholder_active && !(1 <= m.placeholder_row <= n) && (m.placeholder_active = false)
+    row = o isa VisualSel ? o.anchor_row : o.row
+    1 <= row <= length(ed.lines) || (m.overlay = nothing)
     return
 end
 

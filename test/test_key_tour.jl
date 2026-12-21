@@ -10,7 +10,7 @@ function _kt_app()
     app = Ressac.RessacApp(; scheduler = Ressac.Scheduler(MockOSCClient(); cps = 0.5))
     tb = Tachikoma.TestBackend(120, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 120, 40), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     ws = Ressac.current_workspace(app.workspaces)
     for leaf in Ressac._all_leaves(ws.tree)          # repli sur la pane patterns seule
         if any(t -> t isa Ressac.EditorPane, leaf.tabs)
@@ -98,7 +98,7 @@ const _KT_PANES = [
     _kt_sandbox() do
         app, tb, frame = _kt_app()
         Ressac.cmd_vsplit!(app.workspaces, String(kind), Dict{String,Any}())
-        Tachikoma.view(app, frame)
+        _frame!(app, frame)
         p = Ressac._focused_pane_impl(app)
         @test p !== nothing && Ressac.pane_scope(p) === scope
         p === nothing && return
@@ -111,7 +111,7 @@ const _KT_PANES = [
                 tried += 1
                 ok = try
                     foreach(e -> Tachikoma.update!(app, e), evs)
-                    Tachikoma.view(app, frame)
+                    _frame!(app, frame)
                     true
                 catch err
                     @error "touche « $chord » de $(scope) ($(b.label))" exception = (err, catch_backtrace())
@@ -124,7 +124,7 @@ const _KT_PANES = [
                 # la pane a été fermée ou remplacée ? on la rouvre
                 if Ressac._focused_pane_impl(app) !== p
                     Ressac.cmd_vsplit!(app.workspaces, String(kind), Dict{String,Any}())
-                    Tachikoma.view(app, frame)
+                    _frame!(app, frame)
                     p = Ressac._focused_pane_impl(app)
                     p === nothing && break
                 end
@@ -137,18 +137,18 @@ end
 @testset "pane sans touches (scope) — tout va au scope global" begin
     app, tb, frame = _kt_app()
     Ressac.cmd_vsplit!(app.workspaces, "scope", Dict{String,Any}())
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test Ressac._focused_pane_impl(app) isa Ressac.ScopePane
     _kt_key(app, 'j')                                  # ignorée, sans exception
     _kt_key(app, '?'); @test Ressac.modal_kind(app) === :help       # le global répond
     _kt_key(app, :escape); @test Ressac.modal_kind(app) === :none
-    @test (Tachikoma.view(app, frame); true)
+    @test (_frame!(app, frame); true)
 end
 
 @testset "priorités depuis une pane latérale" begin
     app, tb, frame = _kt_app()
     Ressac.cmd_vsplit!(app.workspaces, "wiki", Dict{String,Any}())
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     wp = Ressac._focused_pane_impl(app)
     @test wp isa Ressac.WikiPane
     # la pane reçoit ses touches, y compris depuis le pavé numérique

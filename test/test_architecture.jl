@@ -21,7 +21,9 @@ const _BASELINE_PATH = joinpath(@__DIR__, "architecture", "baseline.toml")
 # Les champs de RessacApp qui encodent un mode ou un état transitoire de
 # saisie (docs/journal/20261218_mode_unique_decision.md). Cible : un seul
 # champ `mode`.
-const _MODE_FIELD_RX = r"^(pending_|.*_active$|paused$|tap_recording$|piano_rec$|modul$|loop$|modal$|help_return$|visual_kind$|vim_in_insert$)"
+# `mode` et `overlay` sont la cible (décision du mode unique) ; tout autre
+# champ qui ressemble à un drapeau de mode fait échouer le cliquet.
+const _MODE_FIELD_RX = r"^(mode$|overlay$|pending_|.*_active$|paused$|tap_recording$|piano_rec$|modul$|loop$|modal$|help_return$|visual_kind$|vim_in_insert$)"
 
 function _measure_all()
     m = ArchFitness.measure()
@@ -123,6 +125,25 @@ end
         end
         @testset "FF-MAIN — pas de nouvelle évaluation dans Main" begin
             _ratchet_set("FF-MAIN", m["main_eval_sites"], base["main_eval_sites"])
+        end
+        @testset "FF-SOUS-MODULES — Ressac voit chaque nom de ses sous-modules (A10)" begin
+            # `Ressac.Patterns` (core), `Ressac.Transport` (io), `Ressac.Synth`,
+            # `Ressac.Plugins` et `Ressac.Live` sont importés nom par nom dans
+            # Ressac.jl : un nom nouveau oublié dans la liste ne se verrait
+            # qu'à l'exécution, en UndefVarError.
+            forgotten = String[]
+            for P in (Ressac.Patterns, Ressac.Transport, Ressac.Synth, Ressac.Plugins,
+                      Ressac.Live), n in names(P; all = true)
+                (startswith(string(n), '#') || n in (:eval, :include, nameof(P))) && continue
+                Base.which(P, n) === P || continue          # repris d'un module plus bas
+                isdefined(Ressac, n) && getglobal(Ressac, n) === getglobal(P, n) && continue
+                push!(forgotten, "$(nameof(P)).$n")
+            end
+            isempty(forgotten) || @error "noms de sous-modules absents de l'import de Ressac.jl" forgotten
+            @test isempty(forgotten)
+        end
+        @testset "FF-SYNTHDSL — pas de nouvelle évaluation dans SynthDSL" begin
+            _ratchet_set("FF-SYNTHDSL", m["synthdsl_eval_sites"], base["synthdsl_eval_sites"])
         end
         @testset "FF-PLUGIN-NOMMÉ — le cœur ne nomme pas de plugin" begin
             _ratchet_set("FF-PLUGIN-NOMMÉ", m["plugin_name_refs"], base["plugin_name_refs"])

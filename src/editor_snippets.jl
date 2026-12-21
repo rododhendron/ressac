@@ -6,9 +6,8 @@
 # and falls back to standard insert→normal on the second press.
 #
 # Extracted from app.jl. The leader waiting for its key is
-# `LeaderPending` in `m.mode` (app_input_mode.jl); the placeholder fields
-# (placeholder_active, placeholder_row, placeholder_cols, placeholder_idx)
-# stay on RessacApp.
+# `LeaderPending` in `m.mode`, the holes being filled are `Placeholders`
+# in `m.overlay` (both in app_input_mode.jl).
 
 """
 Une entrée du menu Espace : la touche, ce qu'elle écrit (`\$N` = arrêts de
@@ -171,12 +170,9 @@ function _expand_snippet!(m::RessacApp, ed::TK.CodeEditor, template::AbstractStr
         return
     end
     # Absolute placeholder columns = insert column + relative offset.
-    m.placeholder_row    = row
-    m.placeholder_cols   = [col + off for off in ph_offsets]
-    m.placeholder_idx    = 1
-    m.placeholder_active = true
-    m.transient_ed       = ed
-    ed.cursor_col = m.placeholder_cols[1]
+    ph = Placeholders(ed, row, [col + off for off in ph_offsets], 1)
+    m.overlay = ph
+    ed.cursor_col = ph.cols[1]
     # On reste en mode NORMAL : Tab / Maj-Tab sautent entre les trous, `i`
     # remplit, `u` annule tout de suite si le snippet ne convient pas.
     ed.mode = :normal
@@ -232,20 +228,21 @@ Going past the last placeholder exits placeholder mode (stays in
 insert so the user can keep typing).
 """
 function _placeholder_jump!(m::RessacApp, ed::TK.CodeEditor, dir::Int)
-    m.placeholder_active || return false
+    ph = placeholders(m)
+    ph === nothing && return false
     # La ligne des trous a pu disparaître (un `dd` entre deux Tab).
-    if !(1 <= m.placeholder_row <= length(ed.lines))
-        m.placeholder_active = false
+    if !(1 <= ph.row <= length(ed.lines))
+        _drop_overlay!(m, Placeholders)
         return true
     end
-    new_idx = m.placeholder_idx + dir
-    if new_idx < 1 || new_idx > length(m.placeholder_cols)
-        m.placeholder_active = false
+    new_idx = ph.idx + dir
+    if new_idx < 1 || new_idx > length(ph.cols)
+        _drop_overlay!(m, Placeholders)
         return true
     end
-    m.placeholder_idx = new_idx
-    ed.cursor_row = m.placeholder_row
-    ed.cursor_col = clamp(m.placeholder_cols[new_idx], 0, length(ed.lines[m.placeholder_row]))
+    ph.idx = new_idx
+    ed.cursor_row = ph.row
+    ed.cursor_col = clamp(ph.cols[new_idx], 0, length(ed.lines[ph.row]))
     return true
 end
 
@@ -253,18 +250,19 @@ end
     _placeholder_track_change!(m, ed, pre_len)
 
 Called after a buffer-modifying key in insert mode while
-`placeholder_active`. Adjusts all placeholder columns after the
+the snippet holes are open (`placeholders(m)`). Adjusts all placeholder columns after the
 cursor by the delta `(post_len - pre_len)` so they stay aligned as
 the user fills in text. Also deactivates if the user moved to a
 different row.
 """
 function _placeholder_track_change!(m::RessacApp, ed::TK.CodeEditor, pre_len::Int)
-    m.placeholder_active || return
-    if ed.cursor_row != m.placeholder_row
-        m.placeholder_active = false; return
+    ph = placeholders(m)
+    ph === nothing && return
+    if ed.cursor_row != ph.row
+        _drop_overlay!(m, Placeholders); return
     end
     row = ed.cursor_row
-    1 <= row <= length(ed.lines) || (m.placeholder_active = false; return)
+    1 <= row <= length(ed.lines) || (_drop_overlay!(m, Placeholders); return)
     post_len = length(ed.lines[row])
     delta = post_len - pre_len
     delta == 0 && return
@@ -272,10 +270,10 @@ function _placeholder_track_change!(m::RessacApp, ed::TK.CodeEditor, pre_len::In
     # Shift placeholders that sit at or after the cursor by delta.
     # Don't move the placeholder the user is currently filling — only
     # the ones AHEAD so they don't slide under typed text.
-    for i in eachindex(m.placeholder_cols)
-        i == m.placeholder_idx && continue
-        if m.placeholder_cols[i] >= cur
-            m.placeholder_cols[i] += delta
+    for i in eachindex(ph.cols)
+        i == ph.idx && continue
+        if ph.cols[i] >= cur
+            ph.cols[i] += delta
         end
     end
 end

@@ -83,7 +83,7 @@ function _midi_note!(m::RessacApp, num::Int)
         # qui tombe sur cette note, il l'enregistre comme les siennes.
         _piano_play!(m, num - m.piano.octave * 12)
     elseif _current_sound(m) !== nothing
-        m.test_note = num
+        m.audition.note = num
         _test_current_synth!(m)
     elseif !_MIDI_HINTED[]
         _MIDI_HINTED[] = true

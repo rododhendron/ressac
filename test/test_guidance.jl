@@ -19,7 +19,7 @@ function _gd_app()
     tb = Tachikoma.TestBackend(160, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 160, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     _only_patterns!(app)
     Ressac._active_editor(app).mode = :normal
     return app, tb, frame
@@ -28,7 +28,7 @@ _gdkey(app, c::Char) = Tachikoma.update!(app, Tachikoma.KeyEvent(c))
 _gdkey(app, s::Symbol) = Tachikoma.update!(app, Tachikoma.KeyEvent(s))
 _gdex(app, cmd) = (_gdkey(app, ':'); foreach(c -> _gdkey(app, c), cmd); _gdkey(app, :enter))
 function _gdscreen(app, tb, frame)
-    Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame)
+    Tachikoma.reset!(tb.buf); _frame!(app, frame)
     join((Tachikoma.row_text(tb, y) for y in 1:40), "\n")
 end
 _gdpanes(app, T) = [t for leaf in Ressac._all_leaves(Ressac.current_workspace(app.workspaces).tree) for t in leaf.tabs if t isa T]
@@ -104,7 +104,7 @@ end
     _gdkey(app, ' '); _gdkey(app, 'l')
     lines = split(Tachikoma.text(ed), '\n')
     @test lines[2] == "  |> gain(0.8) |> lpf()"                     # fin du bloc (ligne |> suivante)
-    @test ed.cursor_row == 2 && app.placeholder_active
+    @test ed.cursor_row == 2 && Ressac.placeholders(app) !== nothing
     @test ed.cursor_col == length("  |> gain(0.8) |> lpf(")
     _gdkey(app, :escape)
     # ligne complète @dN : sous le bloc, slot libre = 2
@@ -113,7 +113,7 @@ end
     _gdkey(app, ' '); _gdkey(app, 'd')
     lines = split(Tachikoma.text(ed), '\n')
     @test lines[3] == "@d2 p\"\"" && ed.cursor_row == 3
-    @test ed.cursor_col == length("@d2 p\"") && app.placeholder_idx == 1
+    @test ed.cursor_col == length("@d2 p\"") && Ressac.placeholders(app).idx == 1
     _gdkey(app, :escape)
     # ligne vide : sur place ; commentée compte comme occupée
     Tachikoma.set_text!(ed, "# @d1 p\"bd\"\n")
@@ -130,7 +130,7 @@ end
     Tachikoma.set_text!(ed, ""); ed.cursor_row = 1; ed.cursor_col = 0
     _gdkey(app, ' '); _gdkey(app, 'J')
     @test Tachikoma.text(ed) == "@d1 p\"bd(3,8)\" |> gain()"
-    @test length(app.placeholder_cols) == 1 && ed.cursor_col == length("@d1 p\"bd(3,8)\" |> gain(")
+    @test length(Ressac.placeholders(app).cols) == 1 && ed.cursor_col == length("@d1 p\"bd(3,8)\" |> gain(")
     @test Ressac._prefill_slot("|> gain(\$1)", ed) == "|> gain(\$1)"
     @test Ressac._snippet_kind("|> x") === :chain && Ressac._snippet_kind("@d\$1") === :block &&
           Ressac._snippet_kind("rev") === :inline
@@ -181,31 +181,31 @@ end
     Ressac.register_sample!(Ressac.SampleEntry(:gdjazz, "test", "", String[], Dict{String,Any}()))
     try
         _gdex(app, "browse")
-        @test Ressac.modal_kind(app) === :browse && !app.browser_search.focused
+        @test Ressac.modal_kind(app) === :browse && !app.browser.search.focused
         scr = _gdscreen(app, tb, frame)
         @test occursin("/ pour chercher", scr) && occursin("sons", scr)
         n = length(Ressac._browser_entries(app))
         @test n >= 13
-        @test app.browser_cols >= 1                       # la grille a été mesurée au rendu
+        @test app.browser.cols >= 1                       # la grille a été mesurée au rendu
         # navigation 2D : l/h d'une case, j/k d'une ligne
-        app.browser_cursor = 1
-        _gdkey(app, 'l'); @test app.browser_cursor == 2
-        _gdkey(app, 'h'); @test app.browser_cursor == 1
-        _gdkey(app, 'j'); @test app.browser_cursor == 1 + app.browser_cols
-        _gdkey(app, 'k'); @test app.browser_cursor == 1
-        _gdkey(app, 'k'); @test app.browser_cursor == 1    # borné en haut
-        _gdkey(app, 'G'); @test app.browser_cursor == n
-        _gdkey(app, 'l'); @test app.browser_cursor == n    # borné en bas
-        _gdkey(app, 'g'); @test app.browser_cursor == 1
+        app.browser.cursor = 1
+        _gdkey(app, 'l'); @test app.browser.cursor == 2
+        _gdkey(app, 'h'); @test app.browser.cursor == 1
+        _gdkey(app, 'j'); @test app.browser.cursor == 1 + app.browser.cols
+        _gdkey(app, 'k'); @test app.browser.cursor == 1
+        _gdkey(app, 'k'); @test app.browser.cursor == 1    # borné en haut
+        _gdkey(app, 'G'); @test app.browser.cursor == n
+        _gdkey(app, 'l'); @test app.browser.cursor == n    # borné en bas
+        _gdkey(app, 'g'); @test app.browser.cursor == 1
         # recherche : « jazz » contient j et a, qui sont des raccourcis hors recherche
         _gdkey(app, '/')
-        @test app.browser_search.focused
+        @test app.browser.search.focused
         for c in "jazz"; _gdkey(app, c); end
         @test Ressac._browser_query(app) == "jazz"
         @test [String(e.name) for e in Ressac._browser_entries(app)] == ["gdjazz"]
         @test occursin("⌕ jazz", _gdscreen(app, tb, frame))
         _gdkey(app, :enter)                                # valide : filtre gardé, nav revient
-        @test !app.browser_search.focused && Ressac._browser_query(app) == "jazz"
+        @test !app.browser.search.focused && Ressac._browser_query(app) == "jazz"
         _gdkey(app, :escape)                               # 1er Esc efface le filtre
         @test isempty(Ressac._browser_query(app)) && Ressac.modal_kind(app) === :browse
         _gdkey(app, :escape)                               # 2e ferme
@@ -214,7 +214,7 @@ end
         _gdex(app, "browse"); _gdkey(app, '/'); _gdkey(app, 'k')
         @test Ressac._browser_query(app) == "k"
         _gdkey(app, :escape)
-        @test !app.browser_search.focused && isempty(Ressac._browser_query(app)) && Ressac.modal_kind(app) === :browse
+        @test !app.browser.search.focused && isempty(Ressac._browser_query(app)) && Ressac.modal_kind(app) === :browse
         _gdkey(app, :escape)
     finally
         for nm in names; delete!(Ressac._SAMPLE_REGISTRY, nm); end
@@ -239,14 +239,14 @@ end
         # Depuis Julia 1.12, les bindings suivent l'âge du monde : une variable
         # créée par Core.eval n'est pas visible du code déjà compilé (ce
         # testset), mais l'est des évaluations suivantes — comme dans la TUI.
-        @test Core.eval(Main, :(basse isa Ressac.Pattern))
-        @test Core.eval(Main, :(motif == [0, 3, 7]))
+        @test Core.eval(Ressac.Session, :(basse isa Ressac.Pattern))
+        @test Core.eval(Ressac.Session, :(motif == [0, 3, 7]))
         @test haskey(app.scheduler.patterns, :d1) && haskey(app.scheduler.patterns, :d2)
         @test any(l -> occursin("définition", l), app.logs)
         # une ligne commentée reste ignorée
         Tachikoma.set_text!(ed, "# zzz_pas_defini = 1\n@d1 p\"bd\"")
         _gdkey(app, 'E')
-        @test !Core.eval(Main, :(isdefined(Main, :zzz_pas_defini)))
+        @test !Core.eval(Ressac.Session, :(isdefined(Ressac.Session, :zzz_pas_defini)))
         # une erreur dans une définition est signalée et n'empêche pas les slots
         Tachikoma.set_text!(ed, "oups = (\n@d1 p\"bd\"")
         _gdkey(app, 'E')

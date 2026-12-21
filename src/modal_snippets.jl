@@ -32,10 +32,10 @@ _snip_category_of(s::SnippetEntry) =
 function _snippets_visible(m::RessacApp)
     ctx = _snip_context(m)
     base = _snippets_for_context(ctx)
-    if !isempty(m.snip_category)
-        base = [s for s in base if _snip_category_of(s) == m.snip_category]
+    if !isempty(m.snip.category)
+        base = [s for s in base if _snip_category_of(s) == m.snip.category]
     end
-    q = lowercase(_picker_query(m.snips))
+    q = lowercase(_picker_query(m.snip.pk))
     isempty(q) && return base
     return [s for s in base
             if occursin(q, lowercase(s.name)) ||
@@ -74,17 +74,17 @@ the first snippet of the category.
 function _snip_cycle_category!(m::RessacApp, dir::Int)
     cats = _snip_categories(m)
     isempty(cats) && return
-    cur = findfirst(==(m.snip_category), cats)
+    cur = findfirst(==(m.snip.category), cats)
     cur === nothing && (cur = 1)
     new = mod1(cur + dir, length(cats))
-    m.snip_category = cats[new]
-    m.snips.list.selected = 1; m.snips.list.offset = 0
+    m.snip.category = cats[new]
+    m.snip.pk.list.selected = 1; m.snip.pk.list.offset = 0
 end
 
 function _open_snippets!(m::RessacApp)
     _open_modal!(m, :snippets)
-    _picker_reset!(m.snips); _picker_search!(m.snips, false)
-    m.snip_category = ""
+    _picker_reset!(m.snip.pk); _picker_search!(m.snip.pk, false)
+    m.snip.category = ""
 end
 
 # Pose les snippets visibles dans le picker, formatés pour `width` colonnes.
@@ -92,14 +92,14 @@ function _snippets_sync!(m::RessacApp, width::Int = 80)
     snips = _snippets_visible(m)
     rows = [TK.ListItem(first("$(rpad(s.name, 18)) [$(rpad(_snip_category_of(s), 9))]  $(s.description)", width))
             for s in snips]
-    _picker_set!(m.snips, rows, snips)
+    _picker_set!(m.snip.pk, rows, snips)
     return snips
 end
 
-_snip_cur(m::RessacApp) = (_snippets_sync!(m); _picker_selected(m.snips))
+_snip_cur(m::RessacApp) = (_snippets_sync!(m); _picker_selected(m.snip.pk))
 
 function _handle_snippets_key!(m::RessacApp, evt::TK.KeyEvent)
-    pk = m.snips
+    pk = m.snip.pk
     if pk.searching
         (evt.key === :escape || evt.key === :enter) && (_picker_search!(pk, false); return)
         _picker_type!(pk, evt) && return
@@ -109,8 +109,8 @@ function _handle_snippets_key!(m::RessacApp, evt::TK.KeyEvent)
     if evt.key === :escape || evt.char == 'q'
         if !isempty(_picker_query(pk))
             _picker_clear!(pk)
-        elseif !isempty(m.snip_category)
-            m.snip_category = ""; pk.list.selected = 1; pk.list.offset = 0
+        elseif !isempty(m.snip.category)
+            m.snip.category = ""; pk.list.selected = 1; pk.list.offset = 0
         else
             _close_modal!(m)
         end
@@ -185,9 +185,9 @@ function _render_snippets_modal!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     # ── Row 1: category tab strip ─────────────────────────────────
     cats = _snip_categories(m)
     _render_tabs!(buf, TK.Rect(inner.x, inner.y, inner.width, 1), String[cat == "" ? "all" : cat for cat in cats],
-                  something(findfirst(==(m.snip_category), cats), 1))
+                  something(findfirst(==(m.snip.category), cats), 1))
     # ── Row 2: search bar ─────────────────────────────────────────
-    _picker_render_input!(m.snips, TK.Rect(inner.x, inner.y + 1, inner.width, 1), buf;
+    _picker_render_input!(m.snip.pk, TK.Rect(inner.x, inner.y + 1, inner.width, 1), buf;
                           hint = "/ pour chercher · Tab change de catégorie · Entrée insère")
     # ── Body: rows 3..(end-1), footer on last row ────────────────
     body_y0 = inner.y + 2
@@ -195,15 +195,15 @@ function _render_snippets_modal!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     _snippets_sync!(m, inner.width - 3)
     n = length(snips)
     if n == 0
-        q = _picker_query(m.snips)
+        q = _picker_query(m.snip.pk)
         msg = isempty(q) ?
-            "(aucun snippet dans la catégorie « $(m.snip_category) »)" :
+            "(aucun snippet dans la catégorie « $(m.snip.category) »)" :
             "(rien pour « $q »)"
         TK.set_string!(buf, inner.x + 1, body_y0, msg, TK.tstyle(:text_dim))
     else
-        _picker_render_list!(m.snips, TK.Rect(inner.x, body_y0, inner.width, body_h), buf)
+        _picker_render_list!(m.snip.pk, TK.Rect(inner.x, body_y0, inner.width, body_h), buf)
     end
-    cat_label = isempty(m.snip_category) ? "all" : m.snip_category
+    cat_label = isempty(m.snip.category) ? "all" : m.snip.category
     foot = "$(n) shown · ctx = $ctx_label · cat = $cat_label"
     TK.set_string!(buf, inner.x, inner.y + inner.height - 1,
                    first(rpad(foot, inner.width), inner.width),
@@ -220,7 +220,7 @@ bind!(:modal_snippets, ["l", "→"], "catégorie suivante"; group = :nav,
       action = m -> _snip_cycle_category!(m, +1))
 bind!(:modal_snippets, ["h", "←"], "catégorie précédente"; group = :nav, hint = false,
       action = m -> _snip_cycle_category!(m, -1))
-bind!(:modal_snippets, "/", "rechercher"; group = :edit, action = m -> _picker_search!(m.snips, true))
-mixin_list_nav!(:modal_snippets, (m, key) -> _picker_nav!(m.snips, key); before = _snippets_sync!)
+bind!(:modal_snippets, "/", "rechercher"; group = :edit, action = m -> _picker_search!(m.snip.pk, true))
+mixin_list_nav!(:modal_snippets, (m, key) -> _picker_nav!(m.snip.pk, key); before = _snippets_sync!)
 bind!(:modal_snippets, "Esc / q", "effacer la recherche → la catégorie → fermer"; group = :nav, hint = false)
 _bind_modal_common!(:modal_snippets; nav = false)

@@ -39,7 +39,7 @@ function _build_volet(m::RessacApp, kind::Symbol)
     return _new_leaf!(wm, _pane_new(:doc, Dict{String,Any}("follow" => true)))
 end
 
-_volet_node(m::RessacApp, kind::Symbol) = get!(() -> _build_volet(m, kind), m.volets, kind)
+_volet_node(m::RessacApp, kind::Symbol) = get!(() -> _build_volet(m, kind), m.volet.nodes, kind)
 
 """
     _drain_wiki_pose!(m) -> Bool
@@ -73,7 +73,7 @@ function _patterns_leaf(ws::Workspace)
     return nothing
 end
 
-_screen_is_wide(m::RessacApp) = m._last_ws_area !== nothing && m._last_ws_area.w >= _VOLET_WIDE_COLS
+_screen_is_wide(m::RessacApp) = m.screen.ws_area !== nothing && m.screen.ws_area.w >= _VOLET_WIDE_COLS
 
 # Remplace `old` par `new` dans l'arbre ; rend la nouvelle racine, ou
 # `nothing` si `old` n'y est pas.
@@ -109,7 +109,7 @@ function _open_volet!(m::RessacApp, kind::Symbol; focus::Bool = true)
         shown = Container(:h, LayoutNode[node, _volet_node(m, :fiche)], [0.58, 0.42])
         share = 0.64
     end
-    swapped = m.volet_shown === nothing ? nothing : _swap_node(ws.tree, m.volet_shown, shown)
+    swapped = m.volet.shown === nothing ? nothing : _swap_node(ws.tree, m.volet.shown, shown)
     if swapped === nothing
         ws.tree = Container(:h, LayoutNode[pl, shown], [1 - share, share])
     else
@@ -118,8 +118,8 @@ function _open_volet!(m::RessacApp, kind::Symbol; focus::Bool = true)
         (root isa Container && length(root.children) == 2 && root.children[2] === shown) &&
             (root.ratios = [1 - share, share])
     end
-    m.volet = kind
-    m.volet_shown = shown
+    m.volet.which = kind
+    m.volet.shown = shown
     main = _first_leaf_id(node)
     m.zoom_leaf = kind === :explorer ? main : 0
     ws.focused_pane = (focus && kind !== :fiche) ? main : pl.id
@@ -147,8 +147,8 @@ end
 # Le focus est-il dans le volet (et pas dans les patterns) ?
 function _focus_in_volet(m::RessacApp)
     ws = current_workspace(m.workspaces)
-    (ws === nothing || m.volet_shown === nothing) && return false
-    return any(l -> l.id == ws.focused_pane, _all_leaves(m.volet_shown))
+    (ws === nothing || m.volet.shown === nothing) && return false
+    return any(l -> l.id == ws.focused_pane, _all_leaves(m.volet.shown))
 end
 
 # La fiche n'a pas besoin d'un tiers de l'écran : elle prend la largeur d'une
@@ -158,14 +158,14 @@ const _FICHE_COLS = 62
 const _FICHE_AUTO = Ref(0.0)
 
 function _fiche_fit_width!(m::RessacApp)
-    (m.volet === :fiche && m._last_ws_area !== nothing) || return
+    (m.volet.which === :fiche && m.screen.ws_area !== nothing) || return
     ws = current_workspace(m.workspaces)
     ws === nothing && return
     root = ws.tree
-    (root isa Container && length(root.children) == 2 && root.children[2] === m.volet_shown) || return
+    (root isa Container && length(root.children) == 2 && root.children[2] === m.volet.shown) || return
     cur = root.ratios[2]
     (isapprox(cur, _VOLET_SHARE[:fiche]; atol = 1e-6) || isapprox(cur, _FICHE_AUTO[]; atol = 1e-6)) || return
-    want = clamp(_FICHE_COLS / max(m._last_ws_area.w, 1), 0.2, _VOLET_SHARE[:fiche])
+    want = clamp(_FICHE_COLS / max(m.screen.ws_area.w, 1), 0.2, _VOLET_SHARE[:fiche])
     root.ratios = [1 - want, want]
     _FICHE_AUTO[] = want
     return
@@ -173,8 +173,8 @@ end
 
 # Quand la fenêtre passe la largeur seuil, le son gagne ou perd sa colonne.
 function _volet_follow_width!(m::RessacApp)
-    m.volet === :son || return
-    wide_now = m.volet_shown !== get(m.volets, :son, nothing)
+    m.volet.which === :son || return
+    wide_now = m.volet.shown !== get(m.volet.nodes, :son, nothing)
     wide_now == _screen_is_wide(m) && return
     ws = current_workspace(m.workspaces)
     keep = ws === nothing ? 0 : ws.focused_pane
@@ -203,8 +203,8 @@ function _build_screen!(m::RessacApp; patterns::AbstractString = _STARTER_BUFFER
     leaf.current_tab = 1
     ws.focused_pane = leaf.id
     empty!(ws.floats)
-    empty!(m.volets)
-    m.volet_shown = nothing
+    empty!(m.volet.nodes)
+    m.volet.shown = nothing
     m.zoom_leaf = 0
     _open_volet!(m, :fiche; focus = false)
     _session_mark_saved!(m)          # un écran neuf n'a rien à sauver
@@ -224,7 +224,7 @@ function _ensure_default_workspace!(m::RessacApp)
     wm = m.workspaces
     ws = current_workspace(wm)
     if ws !== nothing && length(wm.workspaces) == 1 && _patterns_leaf(ws) !== nothing && !_has_legacy_sound_pane(ws)
-        m.volet_shown === nothing && _adopt_volet!(m, ws)
+        m.volet.shown === nothing && _adopt_volet!(m, ws)
         return
     end
     # Rien encore, ou une forme qu'on ne reconnaît pas : on rebâtit, en
@@ -254,9 +254,9 @@ function _adopt_volet!(m::RessacApp, ws::Workspace)
         node = root.children[2]
         kind = _volet_kind_of(node)
         if kind !== nothing
-            m.volets[kind] = node
-            m.volet = kind
-            m.volet_shown = node
+            m.volet.nodes[kind] = node
+            m.volet.which = kind
+            m.volet.shown = node
             return
         end
     end
@@ -310,7 +310,7 @@ function _close_focused_pane!(m::RessacApp)
         return false
     end
     if _focus_in_volet(m)
-        m.volet === :fiche ? _focus_patterns!(m) : _close_volet!(m)
+        m.volet.which === :fiche ? _focus_patterns!(m) : _close_volet!(m)
         return true
     end
     cmd_close!(m.workspaces)

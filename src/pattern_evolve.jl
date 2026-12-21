@@ -190,7 +190,7 @@ function valid_pattern_code(code::AbstractString)
     isempty(src) && return false
     try
         ex = Meta.parse(replace(src, r"^\s*@d\d+\s+" => ""))
-        p = Core.eval(Main, ex)
+        p = Core.eval(player_module(), ex)
         p isa Pattern || return false
         Base.invokelatest(p, Rational{Int64}(0), Rational{Int64}(1))
         return true

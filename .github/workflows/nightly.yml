@@ -1,0 +1,48 @@
+name: Nightly
+
+# Les mesures en temps réel (FF-GIGUE) et le budget de rendu (FF-RENDU),
+# trop sensibles à la machine pour bloquer une PR (plan A11,
+# docs/journal/20261218_plan_architecture.md).
+#
+# Doc GitHub (« Events that trigger workflows », § schedule) : un workflow
+# planifié ne tourne que sur la branche par défaut, au dernier commit ; il
+# peut être retardé, voire sauté, aux heures chargées (« High load times
+# include the start of every hour »), d'où la minute 37 ; dans un dépôt
+# public, il est désactivé après 60 jours sans activité. `workflow_dispatch`
+# permet de le lancer à la main.
+on:
+  schedule:
+    - cron: '37 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+# Même règle que CI.yml : jeton en lecture seule, actions épinglées par SHA.
+permissions:
+  contents: read
+
+jobs:
+  perf:
+    name: FF-GIGUE et FF-RENDU
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
+        with:
+          version: '1'
+      - uses: julia-actions/cache@9353db09a0f2bbbdec6f41791918c75d37391b36 # v3.5.0
+        with:
+          delete-old-caches: 'false'
+      - uses: julia-actions/julia-buildpkg@e3eb439fad4f9aba7da2667e7510e4a46ebc46e1 # v1.7.0
+      # 20 000 ticks de 25 ms : un peu plus de 8 minutes de jeu réel.
+      - name: FF-GIGUE
+        run: julia --project=. --startup-file=no test/perf/gigue.jl 20000
+      # 8 ms : la moitié d'une frame à 60 Hz ; la médiane locale est
+      # d'environ 0,5 ms, le budget attrape un ordre de grandeur.
+      - name: FF-RENDU
+        run: julia --project=. --startup-file=no test/perf/rendu.jl 8

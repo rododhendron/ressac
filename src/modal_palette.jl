@@ -49,7 +49,7 @@ function _palette_items(m::RessacApp)
                         (_SYNTH_REGISTRY, "synth"))
         for (k, info) in reg
             nm = String(k)
-            mine = what == "synth" && hasproperty(info, :plugin) && String(info.plugin) == "user-synths"
+            mine = what == "synth" && hasproperty(info, :plugin) && String(info.plugin) == USER_SYNTHS_PLUGIN
             push!(out, _PaletteItem(mine ? :mine : :sound, nm, mine ? "ton son" : what, mm -> _palette_insert!(mm, nm)))
         end
     end

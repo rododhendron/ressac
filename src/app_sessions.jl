@@ -40,13 +40,13 @@ ouverture ?
 function _session_dirty(m::RessacApp)
     ed = _patterns_editor(m)
     ed === nothing && return false
-    return hash(ed.lines) != m.session_saved
+    return hash(ed.lines) != m.session.saved
 end
 
 # Note le texte courant comme « sauvé ».
 function _session_mark_saved!(m::RessacApp)
     ed = _patterns_editor(m)
-    m.session_saved = ed === nothing ? UInt64(0) : hash(ed.lines)
+    m.session.saved = ed === nothing ? UInt64(0) : hash(ed.lines)
     return
 end
 
@@ -59,7 +59,7 @@ d'écrire dans un fichier qu'on ne retrouvera pas.
 function _session_write!(m::RessacApp, name::AbstractString = "")
     ed = _patterns_editor(m)
     ed === nothing && (_push_app_log!(m, "[ERROR] :w — pas de texte de patterns à l'écran"); return false)
-    name = isempty(name) ? m.session_name : String(name)
+    name = isempty(name) ? m.session.name : String(name)
     if isempty(name)
         _push_app_log!(m, "[INFO] cette session n'a pas de nom — :w <nom> la range")
         return false
@@ -75,7 +75,7 @@ function _session_write!(m::RessacApp, name::AbstractString = "")
         _push_app_log!(m, "[ERROR] :w — $(sprint(showerror, err))")
         return false
     end
-    m.session_name = name
+    m.session.name = name
     _session_mark_saved!(m)
     _push_app_log!(m, "[INFO] session « $name » sauvée")
     return true
@@ -87,8 +87,8 @@ function _session_swap!(m::RessacApp, name::AbstractString, text::AbstractString
     ed === nothing && return false
     _load_text!(ed, text)
     ed.cursor_row = 1; ed.cursor_col = 0; ed.mode = :normal
-    name == m.session_name || (m.session_prev = m.session_name)
-    m.session_name = String(name)
+    name == m.session.name || (m.session.prev = m.session.name)
+    m.session.name = String(name)
     _session_mark_saved!(m)
     _focus_patterns!(m)
     return true
@@ -109,8 +109,8 @@ end
 function _session_open!(m::RessacApp, name::AbstractString; force::Bool = false)
     name = String(name)
     if name == "#"
-        isempty(m.session_prev) && (_push_app_log!(m, "[INFO] :e # — pas de session précédente"); return false)
-        name = m.session_prev
+        isempty(m.session.prev) && (_push_app_log!(m, "[INFO] :e # — pas de session précédente"); return false)
+        name = m.session.prev
     end
     path = _session_path(name)
     if !_valid_session_name(name) || !isfile(path)
@@ -135,8 +135,8 @@ end
 `:e` / `:e!` sans nom : relit la session courante depuis le disque.
 """
 function _session_reload!(m::RessacApp; force::Bool = false)
-    isempty(m.session_name) && (_push_app_log!(m, "[WARN] :e — cette session n'a pas de nom, donc rien à relire du disque : :w <nom> l'écrit, :e <nom> en ouvre une (:sessions)"); return false)
-    return _session_open!(m, m.session_name; force)
+    isempty(m.session.name) && (_push_app_log!(m, "[WARN] :e — cette session n'a pas de nom, donc rien à relire du disque : :w <nom> l'écrit, :e <nom> en ouvre une (:sessions)"); return false)
+    return _session_open!(m, m.session.name; force)
 end
 
 """
@@ -155,9 +155,9 @@ function _session_delete!(m::RessacApp, name::AbstractString)
     path = _session_path(name)
     isfile(path) || return false
     rm(path; force = true)
-    name == m.session_prev && (m.session_prev = "")
+    name == m.session.prev && (m.session.prev = "")
     _push_app_log!(m, "[INFO] session « $name » supprimée" *
-                      (name == m.session_name ? " (son texte est toujours à l'écran)" : ""))
+                      (name == m.session.name ? " (son texte est toujours à l'écran)" : ""))
     return true
 end
 
@@ -172,7 +172,7 @@ function _session_state_save!(m::RessacApp)
     try
         mkpath(_config_dir())
         open(_session_state_path(), "w") do io
-            TOML.print(io, Dict{String,Any}("name" => m.session_name, "previous" => m.session_prev,
+            TOML.print(io, Dict{String,Any}("name" => m.session.name, "previous" => m.session.prev,
                                             "saved" => !_session_dirty(m)))
         end
         ed = _patterns_editor(m)
@@ -195,8 +195,8 @@ function _session_state_restore!(m::RessacApp)
         return
     end
     name = String(get(d, "name", ""))
-    m.session_name = (_valid_session_name(name) && isfile(_session_path(name))) ? name : ""
-    m.session_prev = String(get(d, "previous", ""))
+    m.session.name = (_valid_session_name(name) && isfile(_session_path(name))) ? name : ""
+    m.session.prev = String(get(d, "previous", ""))
     # Le texte restauré était-il sauvé ? Sinon le `+` de la status line le dit.
     get(d, "saved", false) == true && _session_mark_saved!(m)
     return
@@ -204,6 +204,6 @@ end
 
 # Ce que la status line dit de la session : son nom, et `+` si elle a changé.
 function _session_label(m::RessacApp)
-    name = isempty(m.session_name) ? "sans nom" : m.session_name
+    name = isempty(m.session.name) ? "sans nom" : m.session.name
     return _session_dirty(m) ? name * " +" : name
 end

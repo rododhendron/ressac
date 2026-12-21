@@ -3,44 +3,17 @@
 # Ne s'édite pas à la main sauf pour retirer une entrée corrigée.
 # Voir docs/architecture.md § 4.
 
-app_field_count = 123
+app_field_count = 45
 
 app_mode_fields = [
-    "placeholder_active",
-    "vim_in_insert",
-    "visual_active",
-    "visual_kind",
+    "mode",
+    "overlay",
 ]
 
 layer_violations = [
-    "live_boot.jl → RessacApp (app_model.jl)",
-    "live_boot.jl → _apply_theme! (session_themes.jl)",
-    "live_boot.jl → _capture_output! (app_view.jl)",
-    "live_boot.jl → _default_layout_path (workspace_persistence.jl)",
-    "live_boot.jl → _ensure_default_workspace! (app_volet.jl)",
-    "live_boot.jl → _install_syntax_theme! (session_themes.jl)",
-    "live_boot.jl → _leader_user_load! (app_keymap.jl)",
-    "live_boot.jl → _load_ressac_config! (session_config.jl)",
-    "live_boot.jl → _push_app_log! (app_view.jl)",
-    "live_boot.jl → _release_mouse_motion (app_hover.jl)",
-    "live_boot.jl → _request_mouse_motion (app_hover.jl)",
-    "live_boot.jl → _session_state_restore! (app_sessions.jl)",
-    "live_boot.jl → _session_state_save! (app_sessions.jl)",
-    "live_boot.jl → _setup_keyboard! (session_keyboard.jl)",
-    "live_boot.jl → load_layout! (workspace_persistence.jl)",
-    "live_boot.jl → save_layout (workspace_persistence.jl)",
 ]
 
 main_eval_sites = [
-    "app_offgrid.jl ×1",
-    "app_patterns.jl ×3",
-    "app_slots.jl ×1",
-    "live_api.jl ×1",
-    "live_boot.jl ×1",
-    "modal_evolve.jl ×1",
-    "modal_reserve.jl ×1",
-    "pattern_evolve.jl ×1",
-    "plugin_handlers.jl ×1",
 ]
 
 multi_layer_defs = [
@@ -185,6 +158,10 @@ mutable_globals = [
     "pixel_layer.jl :: _PIXELS_FORCE",
     "pixel_layer.jl :: _PIXEL_BUFFER",
     "pixel_layer.jl :: _PIXEL_HOLES",
+    "plugin_capabilities.jl :: _EXPOSED_NAMES",
+    "plugin_capabilities.jl :: _PLUGIN_COMMANDS",
+    "plugin_capabilities.jl :: _PLUGIN_MODULES",
+    "plugin_capabilities.jl :: _SCOPE_ADAPTERS",
     "plugin_registry.jl :: _INSTRUMENT_REGISTRY",
     "plugin_registry.jl :: _SAMPLE_REGISTRY",
     "plugin_registry.jl :: _SECTION_HANDLERS",
@@ -234,19 +211,6 @@ mutable_globals = [
 ]
 
 plugin_name_refs = [
-    "app_commands.jl → Main.ScDiscoverer",
-    "app_commands.jl → littéral de plugin ×3",
-    "app_explore_slot.jl → littéral de plugin ×1",
-    "app_patterns.jl → littéral de plugin ×1",
-    "app_scope.jl → Main.Reservoir",
-    "app_sound.jl → littéral de plugin ×1",
-    "app_synth.jl → littéral de plugin ×1",
-    "genome_archetypes.jl → littéral de plugin ×1",
-    "modal_palette.jl → littéral de plugin ×1",
-    "modal_sccode.jl → littéral de plugin ×2",
-    "modal_synth_library.jl → littéral de plugin ×3",
-    "pane_synth_explorer.jl → littéral de plugin ×1",
-    "plugin_routing.jl → littéral de plugin ×1",
 ]
 
 private_test_names = [
@@ -390,6 +354,7 @@ private_test_names = [
     "_cache_dir",
     "_calc_nodes",
     "_calc_plan",
+    "_capability_registries",
     "_capture_output!",
     "_cc_path",
     "_chain_at",
@@ -434,7 +399,10 @@ private_test_names = [
     "_drop_chars",
     "_dsl_doc",
     "_dsl_params_from_text",
+    "_dsl_parse_all",
+    "_dsl_preprocess",
     "_dsl_signature",
+    "_dsl_synth_expr",
     "_edit_line!",
     "_edit_text!",
     "_editor_drone",
@@ -498,6 +466,7 @@ private_test_names = [
     "_help_lines",
     "_help_scopes",
     "_help_spans",
+    "_hold_envelopes",
     "_init_custom_themes!",
     "_inject_orbit!",
     "_input_slot",
@@ -714,6 +683,18 @@ private_test_names = [
     "_workspace_rects",
     "_workspace_scroll_to_pane!",
     "_wrap_text",
+]
+
+synthdsl_eval_sites = [
+    "app_drone.jl ×1",
+    "app_explore_slot.jl ×1",
+    "app_sound.jl ×1",
+    "app_synth.jl ×1",
+    "atelier.jl ×1",
+    "modal_synth_library.jl ×1",
+    "plugin_handlers.jl ×1",
+    "synth_explainer.jl ×1",
+    "synth_library.jl ×1",
 ]
 
 task_spawn_sites = [

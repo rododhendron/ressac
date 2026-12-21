@@ -161,7 +161,7 @@ end
 
 function _lane_for(m::RessacApp, slot::Symbol, pat, cyc::Int, width::Int)
     key = (cyc, objectid(pat), width)
-    c = get(m.lane_cache, slot, nothing)
+    c = get(m.screen.lane_cache, slot, nothing)
     (c !== nothing && c[1] == key) && return c[2]
     cells = try
         evs = preview_query(pat, cyc, cyc + 1)
@@ -169,7 +169,7 @@ function _lane_for(m::RessacApp, slot::Symbol, pat, cyc::Int, width::Int)
     catch
         fill(' ', width)
     end
-    m.lane_cache[slot] = (key, cells)
+    m.screen.lane_cache[slot] = (key, cells)
     return cells
 end
 
@@ -241,14 +241,14 @@ function _render_slot_marks!(m::RessacApp, pane::EditorPane, rect::TK.Rect, buf:
     gw = ed.show_line_numbers ? ndigits(max(length(ed.lines), 1)) + 1 : 0
     right = body.x + body.width - 1
     bottom = body.y + body.height - 1
-    calm = m.calm || ressac_config().calm
+    calm = m.show.calm || ressac_config().calm
     pixon = _pixels_on(m)
 
     # ── Les rangées ouvertes sous les slots qui jouent ───────────────
     # Une pour leurs réglages, quelques-unes pour le visuel qu'ils demandent.
     gaps = Dict{Int,Int}()
     under = Dict{Symbol,Tuple{Vector{BlockKnob},Union{Nothing,Symbol}}}()
-    if m.inline
+    if m.show.inline
         for l in lines
             (l.state === :playing || l.state === :modified) || continue
             knobs = _block_knobs(ed, l.row, l.last_row)
@@ -262,7 +262,7 @@ function _render_slot_marks!(m::RessacApp, pane::EditorPane, rect::TK.Rect, buf:
     # …et sous les drones tenus et les liens : leurs réglettes (app_modul.jl).
     mods = Tuple{ModGroup,Int}[]
     modx = body.x + gw + 2
-    if m.inline
+    if m.show.inline
         for g in _modul_groups(m, ed)
             n = _modul_rows(m, g, right - modx + 1)
             n > 0 || continue
@@ -280,7 +280,7 @@ function _render_slot_marks!(m::RessacApp, pane::EditorPane, rect::TK.Rect, buf:
     cursor_y = (ed.focused && modal_kind(m) === :none) ? rowy(ed.cursor_row) : 0
     text_end(row) = body.x + gw + max(length(ed.lines[row]) - ed.h_scroll, 0)   # première colonne libre après le texte
 
-    zone = m.lanes ? _grid_zone(body; under_text = _pixels_on(m)) : nothing
+    zone = m.show.lanes ? _grid_zone(body; under_text = _pixels_on(m)) : nothing
     x0, w = zone === nothing ? (right + 1, 0) : zone
     xr = x0 - _GRID_LABEL - 1                          # le filet de la grille
     beat = max(w ÷ 4, 1)
@@ -292,9 +292,9 @@ function _render_slot_marks!(m::RessacApp, pane::EditorPane, rect::TK.Rect, buf:
     pix = zone !== nothing && pixon
     scene = pixon ? PixelScene(x0, body.y, w, body.height, PixelLane[], PixelPanel[], Tuple{PixelPanel,TK.Rect}[],
                                sched.t_start > 0 ? phase : -1.0,
-                               (ed.mode === :normal && !m.visual_active) ? cursor_y : 0,
+                               (ed.mode === :normal && visual_sel(m) === nothing) ? cursor_y : 0,
                                modal_kind(m) !== :none) : nothing
-    pixon && (m.pixel_scene = scene)
+    pixon && (m.screen.pixel_scene = scene)
     pix && push!(_PIXEL_HOLES, TK.Rect(x0, body.y, w, body.height))
     cursor_long = !pix && zone !== nothing && body.y <= cursor_y <= bottom &&
                   1 <= ed.cursor_row <= length(ed.lines) && text_end(ed.cursor_row) > xr - 1
@@ -325,7 +325,7 @@ function _render_slot_marks!(m::RessacApp, pane::EditorPane, rect::TK.Rect, buf:
     cursor_bg = _ui_tint(p.o, 0.15)
     # En mode visuel, la sélection tient lieu de ligne du curseur : deux fonds
     # de même valeur l'un sur l'autre ne se distinguent pas.
-    if body.y <= cursor_y <= bottom && ed.mode === :normal && !m.visual_active
+    if body.y <= cursor_y <= bottom && ed.mode === :normal && visual_sel(m) === nothing
         cx = _cursor_cell_x(ed, body)
         for x in signs_x:(pix ? x0 - 1 : right)                     # en pixels, l'image porte la suite du fond
             x == cx || _tint_cell!(buf, x, cursor_y, cursor_bg)     # la cellule du curseur garde son orange
@@ -418,7 +418,7 @@ function _render_slot_marks!(m::RessacApp, pane::EditorPane, rect::TK.Rect, buf:
             # rouleau du slot où est le curseur.
             # En grand, au bas de la grille : le rouleau du slot du curseur,
             # quand il n'a pas demandé son propre visuel (dessiné sous lui).
-            (on_cursor && !(m.inline && _slot_view(m, l.slot) !== nothing) && any(n -> n[3] !== nothing, notes)) &&
+            (on_cursor && !(m.show.inline && _slot_view(m, l.slot) !== nothing) && any(n -> n[3] !== nothing, notes)) &&
                 push!(scene.panels, PixelPanel(:pianoroll, l.slot, notes, true))
             continue
         end
@@ -485,7 +485,7 @@ end
 function _render_cursor_line!(m::RessacApp, pane::EditorPane, rect::TK.Rect, buf::TK.Buffer)
     1 <= pane.current_tab <= length(pane.tabs) || return
     ed = pane.tabs[pane.current_tab].code_editor
-    (ed === _patterns_editor(m) || !ed.focused || ed.mode !== :normal || modal_kind(m) !== :none || m.visual_active) && return
+    (ed === _patterns_editor(m) || !ed.focused || ed.mode !== :normal || modal_kind(m) !== :none || visual_sel(m) !== nothing) && return
     body = _editor_text_rect(pane, rect)
     y = body.y + (ed.cursor_row - 1 - ed.scroll_offset) + _gap_before(ed, ed.cursor_row)
     body.y <= y < body.y + body.height || return

@@ -37,9 +37,8 @@ function _fr_kv(m::OSCMessage)
     return d
 end
 
-# Le joueur évalue son texte dans `Main` aujourd'hui (A9 le changera :
-# seul cet helper devra suivre).
-_fr_eval(code::AbstractString) = include_string(Main, code)
+# Le joueur évalue son texte dans son module, `Ressac.Session` (A9).
+_fr_eval(code::AbstractString) = include_string(player_module(), code)
 
 # Avance un scheduler jusqu'à la fin du cycle `n` (fenêtre de lookahead
 # comprise) : tous les événements des cycles [0, n) partent.
@@ -215,15 +214,15 @@ end
             ms = [_fr_manifest(n, _FR_FIXTURES) for n in ("withinst", "withscales", "chaos-fixture")]
             foreach(load_plugin, ms)
             before = _fr_registries()
-            chaos_before = Main.Chaos
+            chaos_before = Ressac.Session.Chaos
             # Le second chargement ne dit rien d'inquiétant…
             @test_logs min_level = Base.CoreLogging.Warn foreach(load_plugin, ms)
             # … et ne change rien de ce qu'on peut observer.
             @test _fr_registries() == before
             # L'alias `chaos` suit le module rechargé (`const` redéfinie,
             # permise depuis Julia 1.12).
-            @test Core.eval(Main, :(chaos === Chaos))
-            @test nameof(Main.Chaos) === nameof(chaos_before)
+            @test Core.eval(Ressac.Session, :(chaos === Chaos))
+            @test nameof(Ressac.Session.Chaos) === nameof(chaos_before)
         end
     end
 
@@ -246,14 +245,16 @@ end
                     @test !isempty(before.instruments) && !isempty(before.synths)
                     restart_live!(; client = MockOSCClient(), plugins = true)
                     @test _fr_registries() == before
-                    @test Core.eval(Main, :(chaos === Chaos))
-                    @test Core.eval(Main, :(reservoir === Reservoir))
-                    # Au second chargement, `using .Reservoir` laisse dans Main
-                    # deux modules qui exportent `adex` : le nom nu devient
-                    # ambigu (UndefVarError ; Julia ≥ 1.12 résout les `using`
-                    # par âge du monde). `reservoir.adex` marche toujours.
-                    # À corriger avec A8, chaque plugin dans son module.
-                    @test_broken Core.eval(Main, :(adex isa Function))
+                    @test Core.eval(Ressac.Session, :(chaos === Chaos))
+                    @test Core.eval(Ressac.Session, :(reservoir === Reservoir))
+                    # Le nom nu reste un nom : avant A8, le second chargement
+                    # laissait chez le joueur deux `using .Reservoir` qui exportent
+                    # `adex`, et le nom devenait ambigu (UndefVarError).
+                    @test Core.eval(Ressac.Session, :(adex isa Function))
+                    @test Core.eval(Ressac.Session, :(adex === reservoir.adex))
+                    # Chaque chargement donne un module neuf ; les noms du
+                    # joueur suivent le dernier.
+                    @test Core.eval(Ressac.Session, :(Reservoir)) === Base.invokelatest(getglobal, plugin_module("reservoir"), :Reservoir)
                 finally
                     stop_live!()
                 end
@@ -265,32 +266,39 @@ end
         # La charge de précompilation crée des sons ; elle ne doit pas les
         # laisser dans l'image (avant le 2026-12-18, `kick`, `pluck` et
         # `warm_synth` y restaient, en « user-dsl »).
-        code = "using Ressac; print(length(list_synths()), \" \", length(list_instruments()), \" \", length(list_samples()))"
+        # Le module du joueur arrive vide lui aussi (A9) : la charge de
+        # précompilation n'y évalue rien.
+        code = "using Ressac; print(length(list_synths()), \" \", length(list_instruments()), \" \", length(list_samples()), \" \", " *
+               "count(n -> !startswith(string(n), '#') && n ∉ (:Session, :eval, :include), names(Ressac.Session; all = true)))"
         # Le sous-processus reprend le chemin de chargement du parent : sous
         # Pkg.test, c'est l'environnement de test, où Ressac est installé.
         cmd = addenv(`$(Base.julia_cmd()) --startup-file=no -e $code`,
                      "JULIA_LOAD_PATH" => join(Base.load_path(), Sys.iswindows() ? ';' : ':'))
-        @test readchomp(cmd) == "0 0 0"
+        @test readchomp(cmd) == "0 0 0 0"
     end
 
-    # ── 6. Isolation des plugins [julia] (spécification de A8) ─────────
-    @testset "6 — deux plugins [julia] ne s'écrasent pas (A8, pas encore)" begin
+    # ── 6. Isolation des plugins [julia] (A8) ──────────────────────────
+    @testset "6 — deux plugins [julia] ne s'écrasent pas" begin
         with_clean_registries() do
             root = mktempdir()
             for (n, v) in (("frontiere-a", "a"), ("frontiere-b", "b"))
                 _fr_plugin(root, n, "[julia]\nfiles = [\"./code.jl\"]\n";
-                           files = Dict("code.jl" => "frontiere_qui() = \"$v\"\n"))
+                           files = Dict("code.jl" => "frontiere_qui() = \"$v\"\n_frontiere_privee = 1\n"))
             end
             load_plugin(_fr_manifest("frontiere-a", root))
-            a = Base.invokelatest(Core.eval, Main, :(frontiere_qui()))
-            load_plugin(_fr_manifest("frontiere-b", root))
-            a_after = Base.invokelatest(Core.eval, Main, :(frontiere_qui()))
-            @test a == "a"
-            # Aujourd'hui, les deux plugins écrivent dans `Main` : le second
-            # remplace la fonction du premier. A8 donne un module à chaque
-            # plugin ; ce test passera alors (et sera à réécrire en
-            # `@test`, avec l'accès au module du plugin).
-            @test_broken a_after == "a"
+            # Les deux montrent `frontiere_qui` au joueur : le second l'emporte, et le dit.
+            @test_logs (:warn, r"remplace celui du plugin 'frontiere-a'") load_plugin(_fr_manifest("frontiere-b", root))
+            ma, mb = plugin_module("frontiere-a"), plugin_module("frontiere-b")
+            @test ma isa Module && mb isa Module && ma !== mb
+            # Le code de chaque plugin vit dans son module : b n'a pas remplacé a.
+            @test Base.invokelatest(Base.invokelatest(getglobal, ma, :frontiere_qui)) == "a"
+            @test Base.invokelatest(Base.invokelatest(getglobal, mb, :frontiere_qui)) == "b"
+            # Ce qu'un plugin montre au joueur : ses noms publics, pas ses `_`.
+            @test plugin_exports(ma) == [:frontiere_qui]
+            # Recharger donne un module neuf, sans rien dire, et le joueur suit.
+            @test_logs min_level = Base.CoreLogging.Warn load_plugin(_fr_manifest("frontiere-b", root))
+            @test plugin_module("frontiere-b") !== mb
+            @test Base.invokelatest(Core.eval, Ressac.Session, :(frontiere_qui())) == "b"
         end
     end
 
@@ -309,7 +317,7 @@ end
             tb = Tachikoma.TestBackend(120, 40)
             f = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 120, 40),
                                 Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-            Tachikoma.view(app, f)
+            _frame!(app, f)
             screen = join((Tachikoma.row_text(tb, y) for y in 1:40), "\n")
             @test occursin("@d1 p\"bd sn\"", screen)
         end
@@ -328,6 +336,9 @@ end
             _fr_to_cycle!(app.scheduler, 1)
             gains = [_fr_kv(m)["gain"] for m in _fr_messages(app.scheduler.osc) if m.address == "/dirt/play"]
             @test !isempty(gains) && all(g -> g ≈ 0.25, gains)
+            # Le nom du joueur vit dans son module, pas dans Main (R10, A9).
+            @test Base.invokelatest(getglobal, player_module(), :frontiere_g) == 0.25
+            @test !isdefined(Main, :frontiere_g)
         end
     end
 

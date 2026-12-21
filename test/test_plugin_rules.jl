@@ -77,9 +77,13 @@ import Random
             @test !Ressac._looks_like_synth_source(file("h.txt", "@synth SynthDef("))
             @test !Ressac._looks_like_synth_source(joinpath(dir, "absent.jl"))
         end
-        # Le runner de découverte vit dans son module, pas à plat dans Main.
-        @test isdefined(Main, :ScDiscoverer) && Main.ScDiscoverer isa Module
-        @test !isdefined(Main, :_handle_sc_discover) && isdefined(Main.ScDiscoverer, :_handle_sc_discover)
+        # Le runner de découverte vit dans son module, pas à plat chez le joueur.
+        @test isdefined(Ressac.Session, :ScDiscoverer) && Ressac.Session.ScDiscoverer isa Module
+        @test !isdefined(Ressac.Session, :_handle_sc_discover) && isdefined(Ressac.Session.ScDiscoverer, :_handle_sc_discover)
+        # Ses commandes `:` sont les siennes : le cœur ne nomme pas le plugin (A8).
+        cmds = [c for c in list_plugin_commands() if c.plugin == "sc-discoverer"]
+        @test sort([c.name for c in cmds]) == ["sc-cache-info", "sc-rediscover"]
+        @test Ressac._command_doc("sc-rediscover") == only(c.doc for c in cmds if c.name == "sc-rediscover")
     end
 
     @testset "P2 — recharger les plugins ne s'empile pas sur l'état d'avant" begin

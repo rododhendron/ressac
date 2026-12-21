@@ -24,15 +24,15 @@ _es_sounds(app, slot) = Ressac._sounds_of(Ressac.pattern_get(app.scheduler, slot
             _key!(app, 'E')
             original = Ressac.pattern_get(app.scheduler, :d2)
             _type!(app, "gx")
-            @test app.volet === :explorer && app.explore_slot[1] === :d2
-            Tachikoma.view(app, frame)
+            @test app.volet.which === :explorer && app.explore.slot[1] === :d2
+            _frame!(app, frame)
             p = Ressac._find_pane(app, Ressac.SynthExplorerPane)
             @test _es_sounds(app, :d2) == [String(p.audition.slot_names[p.focus])]
             @test length(Ressac.pattern_get(app.scheduler, :d2)(0 // 1, 1 // 1)) == 3     # mêmes notes
             @test _es_sounds(app, :d1) == ["bd"]                                    # les autres slots ne bougent pas
             # Un autre candidat : c'est lui qui joue.
             p.focus = 3
-            Tachikoma.view(app, frame)
+            _frame!(app, frame)
             @test _es_sounds(app, :d2) == [String(p.audition.slot_names[3])]
             # Le titre dit pour quoi on cherche.
             buf = frame.buffer
@@ -40,8 +40,8 @@ _es_sounds(app, slot) = Ressac._sounds_of(Ressac.pattern_get(app.scheduler, slot
             @test occursin("un autre son pour d2", screen)
             # Sortir sans adopter rend le son d'origine.
             _exec_ex_command!(app, "back")
-            Tachikoma.view(app, frame)
-            @test app.explore_slot === nothing
+            _frame!(app, frame)
+            @test app.explore.slot === nothing
             @test Ressac.pattern_get(app.scheduler, :d2) === original
         end
     end
@@ -51,9 +51,9 @@ _es_sounds(app, slot) = Ressac._sounds_of(Ressac.pattern_get(app.scheduler, slot
             _set_buffer!(app, "@d1 p\"bd bd\"\n@d2 :wob |> n(\"0 3 7\")", row = 2)
             _key!(app, 'E')
             _type!(app, "gx")
-            Tachikoma.view(app, frame)
+            _frame!(app, frame)
             _key!(app, :enter)
-            @test app.volet === :fiche && app.explore_slot === nothing
+            @test app.volet.which === :fiche && app.explore.slot === nothing
             text = _buffer_text(app)
             @test occursin("@d2 :trouve |> n(\"0 3 7\")", text) && occursin("@d1 p\"bd bd\"", text)
             path = joinpath(pwd(), "plugins", "user-synths", "trouve.jl")
@@ -63,7 +63,7 @@ _es_sounds(app, slot) = Ressac._sounds_of(Ressac.pattern_get(app.scheduler, slot
             @test Ressac._slot_line(app, :d2).state === :playing
             # Une seconde adoption prend un autre nom.
             Ressac._patterns_editor(app).cursor_row = 2
-            _type!(app, "gx"); Tachikoma.view(app, frame); _key!(app, :enter)
+            _type!(app, "gx"); _frame!(app, frame); _key!(app, :enter)
             @test occursin("@d2 :trouve2 |>", _buffer_text(app))
         end
     end
@@ -72,11 +72,11 @@ _es_sounds(app, slot) = Ressac._sounds_of(Ressac.pattern_get(app.scheduler, slot
         _with_live_app() do app, frame
             _set_buffer!(app, "@d1 p\"bd bd\"")
             _type!(app, "gx")                                                     # rien n'a été évalué
-            @test app.volet === :explorer && app.explore_slot === nothing
-            Tachikoma.view(app, frame)
+            @test app.volet.which === :explorer && app.explore.slot === nothing
+            _frame!(app, frame)
             @test Ressac.pattern_get(app.scheduler, :d1) === nothing
             _key!(app, :enter)                                                    # Entrée n'adopte rien
-            @test app.volet === :explorer
+            @test app.volet.which === :explorer
         end
     end
 end

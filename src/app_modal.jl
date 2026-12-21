@@ -7,18 +7,18 @@
 _modal_picker(m::RessacApp) =
     modal_kind(m) === :palette       ? m.palette :
     modal_kind(m) === :patterns      ? m.pats :
-    modal_kind(m) === :sessions      ? m.sess :
-    modal_kind(m) === :outputs       ? m.outs :
+    modal_kind(m) === :sessions      ? m.reserve.pk :
+    modal_kind(m) === :outputs       ? m.audio.pk :
     modal_kind(m) === :atelier       ? m.at_pk :
     modal_kind(m) === :synth_library ? m.synthlib :
-    modal_kind(m) === :snippets      ? m.snips :
-    modal_kind(m) === :sccode        ? m.sccode : nothing
+    modal_kind(m) === :snippets      ? m.snip.pk :
+    modal_kind(m) === :sccode        ? m.sccode.pk : nothing
 
 # La liste (SelectableList ou DataTable) de la modale ouverte, pour la souris.
 function _modal_list(m::RessacApp)
     pk = _modal_picker(m)
     pk === nothing || return pk.list
-    modal_kind(m) === :evolve && return m.evolve_list
+    modal_kind(m) === :evolve && return m.evolve.list
     modal_kind(m) === :mixer  && return m.mixer_table
     return nothing
 end
@@ -35,7 +35,7 @@ function _modal_mouse!(m::RessacApp, evt::TK.MouseEvent)
         # Modale à texte (aide, guides, explication, liste) : molette et
         # barre vont à son ScrollPane ; le reste est avalé, la modale
         # possède la souris.
-        TK.handle_mouse!(m.modal_view, evt)
+        TK.handle_mouse!(m.modal_text.view, evt)
         return true
     end
     # Un clic sur la ligne déjà sélectionnée vaut Entrée ; sinon la liste
@@ -75,8 +75,8 @@ end
 _modal_lines(m::RessacApp) =
     modal_kind(m) === :synth_guide ? _SYNTH_GUIDE_LINES :
     modal_kind(m) === :dsl_guide   ? _DSL_GUIDE_LINES :
-    modal_kind(m) === :explain     ? m.explain_lines :
-    modal_kind(m) === :listing     ? m.listing_lines :
+    modal_kind(m) === :explain     ? m.modal_text.explain :
+    modal_kind(m) === :listing     ? m.modal_text.listing :
     String[]
 
 """
@@ -87,10 +87,10 @@ trois lignes de log ne montrent rien d'une centaine de noms. `q` ou Esc
 ferme, `j`/`k` et PgUp/PgDn défilent.
 """
 function _show_listing!(m::RessacApp, title::AbstractString, lines::AbstractVector{<:AbstractString})
-    m.listing_title = String(title)
-    m.listing_lines = collect(String, lines)
+    m.modal_text.listing_title = String(title)
+    m.modal_text.listing = collect(String, lines)
     m.mode = ModalMode(:listing, _below_modals(m.mode))
-    m.modal_scroll = 0
+    m.modal_text.scroll = 0
     return nothing
 end
 
@@ -298,15 +298,15 @@ function _bind_modal_common!(scope::Symbol; nav::Bool = true)
 end
 
 scope!(:modal_text, "Texte (guide, tutoriel, explication)"; layer = :modal)
-mixin_scroll_nav!(:modal_text, m -> m.modal_view; up_when = _always)
+mixin_scroll_nav!(:modal_text, m -> m.modal_text.view; up_when = _always)
 bind!(:modal_text, ["Esc", "q"], "fermer"; group = :nav,
-      action = m -> (_close_modal!(m); _scroll_top!(m.modal_view)))
+      action = m -> (_close_modal!(m); _scroll_top!(m.modal_text.view)))
 
 """
     _render_modal!(m, area, buf)
 
 Draw a centered modal box over the rendered scene. Pulls the line
-vector from `_modal_lines(m)` into the ScrollPane `m.modal_view`, which
+vector from `_modal_lines(m)` into the ScrollPane `m.modal_text.view`, which
 scrolls, clips and draws its bar.
 """
 function _render_modal!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
@@ -315,14 +315,14 @@ function _render_modal!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     title = modal_kind(m) === :synth_guide ? "SYNTH GUIDE" :
             modal_kind(m) === :dsl_guide   ? "DSL GUIDE" :
             modal_kind(m) === :explain     ? "EXPLAIN" :
-            modal_kind(m) === :listing     ? m.listing_title : "INFO"
+            modal_kind(m) === :listing     ? m.modal_text.listing_title : "INFO"
     inner = _render_modal_block!(buf, area;
         title = title,
         title_right = _modal_hint_text(m, :modal_text),
         w_max = 100,
         h_target = min(length(lines) + 2, area.height - 4))
-    TK.set_content!(m.modal_view, [_guide_spans(l) for l in lines])
-    TK.render(m.modal_view, inner, buf)
+    TK.set_content!(m.modal_text.view, [_guide_spans(l) for l in lines])
+    TK.render(m.modal_text.view, inner, buf)
 end
 
 """
@@ -400,8 +400,8 @@ liste, requête).
 """
 function _open_modal!(m::RessacApp, kind::Symbol)
     m.mode = ModalMode(kind, _below_modals(m.mode))
-    m.modal_scroll = 0
-    _scroll_top!(m.modal_view)
+    m.modal_text.scroll = 0
+    _scroll_top!(m.modal_text.view)
     return nothing
 end
 
@@ -421,7 +421,7 @@ _help_under(m::RessacApp) = (mode = m.mode; mode isa ModalMode && mode.kind === 
 Sections de l'aide pour le contexte courant (ou toutes si `help_expanded`).
 """
 function _help_scopes(m::RessacApp)
-    m.help_expanded && return scopes_for_mode(_workspace_mode(m))
+    m.help.expanded && return scopes_for_mode(_workspace_mode(m))
     under = _help_under(m)
     if under isa ModalMode                           # aide ouverte depuis un modal
         return Symbol[get(_MODAL_SCOPES, under.kind, :modal_text), :modal_help]
@@ -473,17 +473,17 @@ end
 
 function _open_help!(m::RessacApp)
     modal_kind(m) === :help && return
-    m.help_expanded = false
-    m.help_scopes = _help_scopes(m)       # le contexte d'avant l'aide
+    m.help.expanded = false
+    m.help.scopes = _help_scopes(m)       # le contexte d'avant l'aide
     m.mode = ModalMode(:help, m.mode)     # par-dessus une modale, MODUL, le normal…
-    _scroll_top!(m.modal_view)
+    _scroll_top!(m.modal_text.view)
     return
 end
 
 function _close_help!(m::RessacApp)
     mode = m.mode
     mode isa ModalMode && mode.kind === :help && (m.mode = mode.ret)
-    _scroll_top!(m.modal_view)
+    _scroll_top!(m.modal_text.view)
     return
 end
 
@@ -499,7 +499,7 @@ référence statique (_GUIDE_REFERENCE_LINES). Styles : :title, :group,
 # vides hors des lignes de raccourci.
 function _help_entries(m::RessacApp)
     out = Tuple{Symbol,String,String}[]
-    secs = help_sections(m.help_scopes; targets = _help_targets(m))
+    secs = help_sections(m.help.scopes; targets = _help_targets(m))
     for sec in secs
         push!(out, (:title, "", "▸ " * sec.title))
         kw = 0
@@ -518,7 +518,7 @@ function _help_entries(m::RessacApp)
         end
         push!(out, (:row, "", ""))
     end
-    push!(out, (:title, "", m.help_expanded ? "▸ Référence — tout $(_mode_label(_workspace_mode(m)))" :
+    push!(out, (:title, "", m.help.expanded ? "▸ Référence — tout $(_mode_label(_workspace_mode(m)))" :
                                               "▸ Référence   (Tab : toutes les touches de $(_mode_label(_workspace_mode(m))))"))
     for l in _GUIDE_REFERENCE_LINES
         push!(out, (startswith(l, "▓") ? :group : :ref, "", l))
@@ -553,17 +553,17 @@ function _render_help_modal!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
         w_max = ncol > 1 ? 150 : 100,
         h_target = min(cld(length(entries), ncol) + 4, max_h + 2))
     lines = [_help_spans(kind, keys, label) for (kind, keys, label) in entries]
-    TK.set_content!(m.modal_view, lines)        # la liste reste la source du défilement
+    TK.set_content!(m.modal_text.view, lines)        # la liste reste la source du défilement
     if ncol == 1
-        TK.render(m.modal_view, inner, buf)
+        TK.render(m.modal_text.view, inner, buf)
         return
     end
     # La liste est rendue d'abord : c'est elle qui tient la molette et la
     # barre de défilement (sa dernière colonne). Les colonnes la recouvrent.
-    TK.render(m.modal_view, inner, buf)
+    TK.render(m.modal_text.view, inner, buf)
     _clear_rect!(buf, TK.Rect(inner.x, inner.y, inner.width - 1, inner.height))
     n = length(entries)
-    start = clamp(m.modal_view.offset + 1, 1, max(1, n))
+    start = clamp(m.modal_text.view.offset + 1, 1, max(1, n))
     colw = (inner.width - 1) ÷ ncol
     col = 1; y = 0; last_shown = start - 1
     for i in start:n
@@ -594,11 +594,11 @@ _help_style(kind::Symbol) =
     kind === :note  ? TK.tstyle(:text_dim) :
                       TK.tstyle(:text)
 
-_help_last(m::RessacApp) = _scroll_last(m.modal_view)
+_help_last(m::RessacApp) = _scroll_last(m.modal_text.view)
 scope!(:modal_help, "Aide"; layer = :modal)
-mixin_scroll_nav!(:modal_help, m -> m.modal_view; up_when = _always)
+mixin_scroll_nav!(:modal_help, m -> m.modal_text.view; up_when = _always)
 bind!(:modal_help, "Tab", "toutes les sections ⟷ contexte"; short = "tout", group = :help,
-      action = m -> (m.help_expanded = !m.help_expanded; m.help_scopes = _help_scopes(m); _scroll_top!(m.modal_view)))
+      action = m -> (m.help.expanded = !m.help.expanded; m.help.scopes = _help_scopes(m); _scroll_top!(m.modal_text.view)))
 bind!(:modal_help, ["?", "Esc", "q"], "fermer l'aide"; short = "fermer", group = :help, action = _close_help!)
 
 # ── Wiki des touches (docs/wiki/04-keys.md), généré ──────────────

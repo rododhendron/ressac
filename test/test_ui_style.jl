@@ -2,7 +2,7 @@ include(joinpath(@__DIR__, "helpers.jl"))
 # Le langage visuel (ui_style.jl) : les fonds, la dernière passe, les
 # fenêtres qui recouvrent et éteignent, la grille du cycle.
 
-_ui_draw(app, frame) = (Tachikoma.reset!(frame.buffer); Tachikoma.view(app, frame); frame.buffer)
+_ui_draw(app, frame) = (Tachikoma.reset!(frame.buffer); _frame!(app, frame); frame.buffer)
 _ui_cellat(buf, x, y) = buf.content[Tachikoma.buf_index(buf, x, y)]
 _ui_rows(buf) = [join(_ui_cellat(buf, x, y).char for x in 1:buf.area.width) for y in 1:buf.area.height]
 function _ui_find(buf, needle)
@@ -109,14 +109,14 @@ end
         (app, _) = _new_app()
         draw(w) = (tb = Tachikoma.TestBackend(w, 44);
                    f = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, w, 44), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[]);
-                   Tachikoma.view(app, f); join((Tachikoma.row_text(tb, y) for y in 1:44), "\n"))
+                   _frame!(app, f); join((Tachikoma.row_text(tb, y) for y in 1:44), "\n"))
         draw(140)
         _exec_ex_command!(app, "synth essai")
         Ressac._sound_write!(Ressac._current_sound(app),
                              "@synth :essai (freq=220, sustain=0.5) saw(:freq) |> rlpf(800, 0.3) |> tanh_drive(2)")
         _exec_ex_command!(app, "son")
         sdoc = Ressac._sound_doc(app)
-        node = app.volets[:son]
+        node = app.volet.nodes[:son]
         scr = (draw(140); draw(140))
         # Le volet ne porte que la DOC : le texte du son est à gauche, parmi les patterns.
         @test node isa Ressac.PaneLeaf && only(node.tabs) === sdoc
@@ -193,7 +193,7 @@ end
         p = Ressac._ui()
         Tachikoma.update!(app, Tachikoma.KeyEvent(key))
         Tachikoma.update!(app, Tachikoma.KeyEvent('j'))
-        @test app.visual_active
+        @test Ressac.visual_sel(app) !== nothing
         buf = _ui_draw(app, frame)
         (x, y) = _ui_find(buf, "second")
         sel = _ui_cellat(buf, x + 1, y); cur = _ui_cellat(buf, x + 3, y)

@@ -67,25 +67,35 @@ end
     _handle_julia(plugin_dir, section_data, plugin_name)
 
 Process `[julia]`: `files = ["./hook.jl", ...]`. Each file is resolved
-relative to `plugin_dir` and `Base.include`d into `Main`. Missing or
-errored files are logged at `@error` level; the next file still runs.
+relative to `plugin_dir` and included into the plugin's own module, made
+fresh at each load (`plugin_module(plugin_name)`, plugin_capabilities.jl) :
+two plugins never overwrite each other's code, and reloading replaces the
+old module instead of stacking on it (règle R9, étape A8). What the module
+shows the player (`plugin_exports`) is then bound in the player's module
+(`player_module()`, plugin_session.jl). Missing or errored
+files are logged at `@error` level; the next file still runs.
 """
 function _handle_julia(plugin_dir, data, plugin_name)
     files = get(data, "files", String[])
     files isa AbstractVector ||
         throw(ArgumentError("plugin '$plugin_name' [julia] files must be an array"))
-    for f in files
-        path = isabspath(f) ? f : joinpath(plugin_dir, f)
-        if !isfile(path)
-            @error "plugin '$plugin_name' [julia]: no such file '$path'"
-            continue
-        end
-        try
-            Base.include(Main, path)
-        catch err
-            @error "plugin '$plugin_name' [julia] include('$path') raised: $(sprint(showerror, err))"
+    mod = _new_plugin_module(plugin_name)
+    Base.ScopedValues.with(_LOADING_PLUGIN => String(plugin_name)) do
+        for f in files
+            path = isabspath(f) ? f : joinpath(plugin_dir, f)
+            if !isfile(path)
+                @error "plugin '$plugin_name' [julia]: no such file '$path'"
+                continue
+            end
+            try
+                Base.include(mod, path)
+            catch err
+                @error "plugin '$plugin_name' [julia] include('$path') raised: $(sprint(showerror, err))"
+            end
         end
     end
+    # Les noms du plugin chez le joueur (Ressac.Session, étape A9).
+    Base.invokelatest(_expose_plugin!, player_module(), plugin_name, mod)
     return nothing
 end
 

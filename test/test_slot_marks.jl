@@ -4,7 +4,7 @@ include(joinpath(@__DIR__, "helpers.jl"))
 # La ligne d'écran qui porte le texte `needle`, et la cellule de son signe.
 function _sm_draw(app, frame)
     Tachikoma.reset!(frame.buffer)
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     return frame.buffer
 end
 _sm_rows(buf) = [join(buf.content[Tachikoma.buf_index(buf, x, y)].char for x in 1:buf.area.width) for y in 1:buf.area.height]

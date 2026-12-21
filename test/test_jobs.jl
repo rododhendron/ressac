@@ -15,12 +15,12 @@ include(joinpath(@__DIR__, "helpers.jl"))
                 got[] = (result, err); done_on[] = current_task()
             end
             # Tant que le travail n'a pas fini, rien n'est appliqué — et l'appel n'a pas bloqué.
-            Tachikoma.view(app, frame)
+            _frame!(app, frame)
             @test got[] === :rien && Ressac._jobs_busy()
             put!(gate, nothing)
             @test timedwait(() -> Ressac._JOBS_PENDING[] == 0, 10.0) === :ok
             @test got[] === :rien                                # fini, mais pas encore appliqué
-            Tachikoma.view(app, frame)                            # la vue vide la file
+            _frame!(app, frame)                            # la vue vide la file
             @test got[] == (42, nothing) && done_on[] === ui_task
             @test !Ressac._jobs_busy()
             # Une erreur du travail arrive à `done`, pas dans la boucle de l'app.
@@ -28,12 +28,12 @@ include(joinpath(@__DIR__, "helpers.jl"))
                 got[] = (result, err)
             end
             @test timedwait(() -> Ressac._JOBS_PENDING[] == 0, 10.0) === :ok
-            Tachikoma.view(app, frame)
+            _frame!(app, frame)
             @test got[][1] === nothing && got[][2] isa ErrorException
             # Une suite qui lève se lit dans le journal ; l'app continue.
             Ressac._background!((r, e) -> error("suite cassée"), () -> 1)
             @test timedwait(() -> Ressac._JOBS_PENDING[] == 0, 10.0) === :ok
-            Tachikoma.view(app, frame)
+            _frame!(app, frame)
             @test any(l -> occursin("[ERROR] tâche de fond — ", l) && occursin("suite cassée", l), app.logs)
         finally
             Ressac._JOBS_INLINE[] = true
@@ -52,19 +52,19 @@ include(joinpath(@__DIR__, "helpers.jl"))
         try
             _exec_ex_command!(app, "sccode")
             # Pas de gel : la modale est là, en chargement, et l'app répond aux touches.
-            @test Ressac.modal_kind(app) === :sccode && app.sccode_loading && isempty(app.sccode_entries)
-            Tachikoma.view(app, frame)
+            @test Ressac.modal_kind(app) === :sccode && app.sccode.loading && isempty(app.sccode.entries)
+            _frame!(app, frame)
             put!(gate, nothing)
             @test timedwait(() -> Ressac._JOBS_PENDING[] == 0, 10.0) === :ok
-            Tachikoma.view(app, frame)
-            @test !app.sccode_loading && [e.id for e in app.sccode_entries] == ["1-AbC", "1-DeF"]
+            _frame!(app, frame)
+            @test !app.sccode.loading && [e.id for e in app.sccode.entries] == ["1-AbC", "1-DeF"]
             # Une réponse en retard pour une demande dépassée est ignorée.
             Ressac._sccode_load_page!(app, 2)
             Ressac._sccode_load_page!(app, 3)
             put!(gate, nothing); put!(gate, nothing)
             @test timedwait(() -> Ressac._JOBS_PENDING[] == 0, 10.0) === :ok
-            Tachikoma.view(app, frame)
-            @test app.sccode_page == 3 && !app.sccode_loading
+            _frame!(app, frame)
+            @test app.sccode.page == 3 && !app.sccode.loading
         finally
             Ressac._JOBS_INLINE[] = true
             Ressac._SCCODE_GET[] = old
@@ -124,7 +124,7 @@ include(joinpath(@__DIR__, "helpers.jl"))
         Ressac._JOBS_INLINE[] = false
         try
             _exec_ex_command!(app, "synth fondprune")
-            Tachikoma.view(app, frame)
+            _frame!(app, frame)
             snd = Ressac._current_sound(app)
             @test snd !== nothing && snd.name == "fondprune"
             ed = snd.code_editor
@@ -138,7 +138,7 @@ include(joinpath(@__DIR__, "helpers.jl"))
             @test occursin("low_pass(1200)", Ressac._sound_text(Ressac._current_sound(app)))
             put!(gate, nothing)
             @test timedwait(() -> Ressac._JOBS_PENDING[] == 0, 10.0) === :ok
-            Tachikoma.view(app, frame)
+            _frame!(app, frame)
             @test Tachikoma.text(ed) == edited
             @test any(l -> occursin("le texte a changé pendant la mesure", l), app.logs)
         finally

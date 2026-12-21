@@ -84,7 +84,7 @@ end
 Drive a single T press, throttled by `config.t_hold_initial_ms` /
 `t_hold_min_ms` / `t_hold_accel`. On a fresh press (`held=false`) we
 reset the interval to its initial value and fire immediately. On
-key_repeat we only fire if at least `t_hold_interval_ms` ms have
+key_repeat we only fire if at least `m.audition.hold_ms` ms have
 elapsed since the last fire — and on each successful fire the
 interval shrinks toward the floor.
 """
@@ -93,20 +93,20 @@ function _fire_t_with_accel!(m::RessacApp; held::Bool=false)
     now = time() * 1000   # ms
     if !held
         # Fresh press → fire, reset interval clock.
-        m.t_hold_interval_ms = Float64(cfg.t_hold_initial_ms)
-        m.last_t_fire = now
+        m.audition.hold_ms = Float64(cfg.t_hold_initial_ms)
+        m.audition.last_fire = now
         _test_current_synth!(m)
         return
     end
     # Un drone vivant : T l'a réévalué, la rafale n'a pas de sens.
     _editor_drone(m) === nothing || return
     # key_repeat path: gate by interval.
-    if now - m.last_t_fire < m.t_hold_interval_ms
+    if now - m.audition.last_fire < m.audition.hold_ms
         return
     end
-    m.t_hold_interval_ms = max(Float64(cfg.t_hold_min_ms),
-                               m.t_hold_interval_ms * cfg.t_hold_accel)
-    m.last_t_fire = now
+    m.audition.hold_ms = max(Float64(cfg.t_hold_min_ms),
+                               m.audition.hold_ms * cfg.t_hold_accel)
+    m.audition.last_fire = now
     _test_current_synth!(m)
 end
 
@@ -200,10 +200,10 @@ _note_name(n::Int) = _NOTE_NAMES[mod(n, 12) + 1] * string(5 + fld(n, 12))
 
 # Paires clé/valeur pour jouer le synth du buffer à la note d'audition.
 function _audition_args(m::RessacApp, tab::Sound, src::AbstractString)
-    m.test_note === nothing && return Any[]
+    m.audition.note === nothing && return Any[]
     info = _synth_pitch_info(tab)
     info.pitch === nothing && return Any[]
-    note = m.test_note
+    note = m.audition.note
     midi = note + 60
     val = info.pitch === :midinote ? Float64(midi) :
           info.pitch === :note     ? Float64(note) :
@@ -212,9 +212,9 @@ function _audition_args(m::RessacApp, tab::Sound, src::AbstractString)
 end
 
 function _audition_note_suffix(m::RessacApp, extra::Vector{Any})
-    m.test_note === nothing && return ""
-    isempty(extra) && return " — sans hauteur connue, note $(_note_name(m.test_note)) ignorée"
-    return " — note $(_note_name(m.test_note)) ($(extra[1]) = $(round(extra[2]; digits = 2)))"
+    m.audition.note === nothing && return ""
+    isempty(extra) && return " — sans hauteur connue, note $(_note_name(m.audition.note)) ignorée"
+    return " — note $(_note_name(m.audition.note)) ($(extra[1]) = $(round(extra[2]; digits = 2)))"
 end
 
 """
@@ -226,13 +226,13 @@ end
 function _set_test_note!(m::RessacApp, arg::AbstractString)
     a = strip(arg)
     if isempty(a)
-        _push_app_log!(m, m.test_note === nothing ?
+        _push_app_log!(m, m.audition.note === nothing ?
             "[INFO] T joue les défauts du SynthDef — :note c4 / :note 7 pour fixer une note" :
-            "[INFO] note d'audition : $(_note_name(m.test_note)) ($(m.test_note)) — :note off pour revenir aux défauts")
+            "[INFO] note d'audition : $(_note_name(m.audition.note)) ($(m.audition.note)) — :note off pour revenir aux défauts")
         return
     end
     if a in ("off", "none", "défaut", "default")
-        m.test_note = nothing
+        m.audition.note = nothing
         _push_app_log!(m, "[INFO] T joue à nouveau les défauts du SynthDef")
         return
     end
@@ -242,8 +242,8 @@ function _set_test_note!(m::RessacApp, arg::AbstractString)
         _push_app_log!(m, "[ERROR] :note — attendu un nombre de demi-tons (0 = do 5) ou un nom (c4, fs5, a3)")
         return
     end
-    m.test_note = Int(v)
-    _push_app_log!(m, "[INFO] note d'audition : $(_note_name(m.test_note)) ($(m.test_note)) — T la joue")
+    m.audition.note = Int(v)
+    _push_app_log!(m, "[INFO] note d'audition : $(_note_name(m.audition.note)) ($(m.audition.note)) — T la joue")
     return
 end
 
@@ -321,7 +321,7 @@ _sound_has_dsl(name::AbstractString) =
 # Enregistré par un plugin qui ne l'écrit pas en DSL (SuperDirt, un `.scd`).
 function _synth_without_text(name::AbstractString)
     e = synth_info(Symbol(name))
-    return e !== nothing && !(e.plugin in ("user-dsl", "user-synths"))
+    return e !== nothing && !(e.plugin in (_LIVE_OWNER, USER_SYNTHS_PLUGIN))
 end
 
 _is_known_synth(name::AbstractString) =

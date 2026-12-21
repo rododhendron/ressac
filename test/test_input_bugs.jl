@@ -57,7 +57,7 @@ function _ib_app()
     tb = Tachikoma.TestBackend(120, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 120, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     Ressac._active_editor(app).mode = :normal
     return app
 end
@@ -81,9 +81,9 @@ end
         _ib_key(app, :escape)
         @test Tachikoma.text(ed) == "330.5"
         # `:calme` validé par l'Entrée du pavé.
-        was = app.calm
+        was = app.show.calm
         _ib_key(app, ':'); foreach(c -> _ib_key(app, c), "calme"); _ib_key(app, :kp_enter)
-        @test app.calm != was
+        @test app.show.calm != was
     end
 end
 

@@ -42,7 +42,7 @@ using Ressac
         # Look for a call to _route_to_slot! with :d1 as the first arg.
         @test ex isa Expr && ex.head === :call
         @test ex.args[1] === :(Ressac._route_to_slot!) || ex.args[1] === :_route_to_slot! ||
-              ex.args[1] == GlobalRef(Ressac, :_route_to_slot!)
+              ex.args[1] == GlobalRef(Ressac.Live, :_route_to_slot!)
         @test ex.args[2] === :(:d1) || ex.args[2] === QuoteNode(:d1)
     end
 

@@ -39,8 +39,8 @@ tutoriel, journal, explication) ou dans l'éditeur focalisé.
 """
 function _hover_term_at(m::RessacApp, x::Int, y::Int)
     ws = current_workspace(m.workspaces)
-    (ws === nothing || m._last_ws_area === nothing) && return nothing
-    rects = _workspace_rects(m, ws, m._last_ws_area)
+    (ws === nothing || m.screen.ws_area === nothing) && return nothing
+    rects = _workspace_rects(m, ws, m.screen.ws_area)
     for (leaf_id, r) in rects
         _in_rect_xywh(r.x, r.y, r.w, r.h, x, y) || continue
         leaf = _find_leaf_by_id(ws.tree, leaf_id)
@@ -79,7 +79,7 @@ function _hover_box_term_at(b::HoverBox, x::Int, y::Int)
 end
 
 function _hover_make_box(m::RessacApp, term::AbstractString, x::Int, y::Int)
-    area = m._last_ws_area
+    area = m.screen.ws_area
     W = area === nothing ? 120 : area.x + area.w
     H = area === nothing ? 40 : area.y + area.h
     w = _hover_box_w((width = W, height = H))

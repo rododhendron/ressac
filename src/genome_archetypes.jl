@@ -90,7 +90,7 @@ archetype_names() = sort!(collect(keys(_ARCHETYPES)))
 archetype(name::Symbol) = _ARCHETYPES[name]()
 
 # ── Persistance disque ─────────────────────────────────────────────
-seed_dir() = joinpath(_project_dir(), "plugins", "synth-seeds")
+seed_dir() = joinpath(_project_dir(), "plugins", SYNTH_SEEDS_PLUGIN)
 
 function save_seed(name::AbstractString, g::Genome; dir = seed_dir())
     isdir(dir) || mkpath(dir)

@@ -18,14 +18,14 @@ function _pr_app()
     tb = Tachikoma.TestBackend(140, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 140, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     return app, tb, frame
 end
 _prkey(app, c::Char) = Tachikoma.update!(app, Tachikoma.KeyEvent(c))
 _prkey(app, s::Symbol) = Tachikoma.update!(app, Tachikoma.KeyEvent(s))
 _prex(app, cmd) = (_prkey(app, ':'); foreach(c -> _prkey(app, c), cmd); _prkey(app, :enter))
 function _prscreen(app, tb, frame)
-    Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame)
+    Tachikoma.reset!(tb.buf); _frame!(app, frame)
     join((Tachikoma.row_text(tb, y) for y in 1:40), "\n")
 end
 _prmouse(app, x, y, btn, act) = Tachikoma.update!(app, Tachikoma.MouseEvent(x, y, btn, act, false, false, false))
@@ -103,12 +103,12 @@ end
         _prscreen(app, tb, frame)
         ws = Ressac.current_workspace(app.workspaces)
         root = ws.tree
-        bs = Ressac._boundaries(root, app._last_ws_area)
+        bs = Ressac._boundaries(root, app.screen.ws_area)
         @test length(bs) == 2
         b = only(x for x in bs if x.cont === root)
-        @test b.dir === :h && b.i == 1 && b.size == app._last_ws_area.w
+        @test b.dir === :h && b.i == 1 && b.size == app.screen.ws_area.w
         # la bordure est la dernière colonne de la pane de gauche
-        rects = Ressac._workspace_rects(app, ws, app._last_ws_area)
+        rects = Ressac._workspace_rects(app, ws, app.screen.ws_area)
         left = rects[Ressac._all_leaves(root.children[1])[1].id]
         @test b.pos == left.x + left.w - 1
         y = b.lo + 3
@@ -128,7 +128,7 @@ end
         @test collect(Tachikoma.row_text(tb, y))[b.pos] != '┃'
         # la frontière entre la DOC du son et le journal
         # (relue : la colonne de droite vient de bouger)
-        bv = only(x for x in Ressac._boundaries(root, app._last_ws_area) if x.dir === :v)
+        bv = only(x for x in Ressac._boundaries(root, app.screen.ws_area) if x.dir === :v)
         x = bv.lo + 3
         side = root.children[2]
         @test side.ratios ≈ [0.5, 0.5]

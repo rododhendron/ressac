@@ -323,6 +323,12 @@ Comme `every(n, f)` mais sur les cycles où `cycle mod n == décalage`
 """
 every(n::Int, o::Int, f, p::Pattern) = _when_cycle(c -> mod(c, n) == mod(o, n), f, p)
 every(n::Int, o::Int, f) = p -> every(n, o, f, _as_pattern(p))
+# `every(4, 1, p)` : ni `every(n, f, p)` (1 n'est pas une transformation)
+# ni `every(n, o, f)` (p n'en est pas une non plus). Sans cette méthode,
+# l'appel est ambigu entre les deux (Aqua) ; avec, l'erreur dit quoi écrire.
+every(n::Int, o::Int, p::Pattern) =
+    throw(ArgumentError("every($n, $o, pattern) : il manque la transformation — " *
+                        "every(n, f, p) ou every(n, décalage, f, p)"))
 
 """
     when(test, f, p)

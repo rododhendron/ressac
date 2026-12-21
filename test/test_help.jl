@@ -17,7 +17,7 @@ function _help_app()
     tb = Tachikoma.TestBackend(120, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 120, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     Ressac._active_editor(app).mode = :normal
     return app, tb, frame
 end
@@ -25,7 +25,7 @@ _hkey(app, c::Char) = Tachikoma.update!(app, Tachikoma.KeyEvent(c))
 _hkey(app, s::Symbol) = Tachikoma.update!(app, Tachikoma.KeyEvent(s))
 _hex(app, cmd) = (_hkey(app, ':'); foreach(c -> _hkey(app, c), cmd); _hkey(app, :enter))
 function _screen(app, tb, frame)
-    Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame)
+    Tachikoma.reset!(tb.buf); _frame!(app, frame)
     join((Tachikoma.row_text(tb, y) for y in 1:40), "\n")
 end
 
@@ -33,8 +33,8 @@ end
     app, tb, frame = _help_app()
     _hkey(app, '?')
     @test Ressac.modal_kind(app) === :help
-    @test app.help_scopes[1] === :patterns
-    @test :leader in app.help_scopes && :global in app.help_scopes
+    @test app.help.scopes[1] === :patterns
+    @test :leader in app.help.scopes && :global in app.help.scopes
     scr = _screen(app, tb, frame)
     @test occursin("AIDE", scr)
     @test occursin("Pane patterns", scr)
@@ -61,7 +61,7 @@ end
     @test Ressac._focused_role(app) === :synth
     _hkey(app, '?')
     @test Ressac.modal_kind(app) === :help
-    @test app.help_scopes[1] === :synth
+    @test app.help.scopes[1] === :synth
     @test occursin("entendre le son", _screen(app, tb, frame))
 end
 
@@ -71,16 +71,16 @@ end
     @test Ressac._focused_role(app) === :other
     _hkey(app, '?')
     @test Ressac.modal_kind(app) === :help
-    @test app.help_scopes[1] === :log
+    @test app.help.scopes[1] === :log
     _hkey(app, :escape)
     app2, tb2, frame2 = _help_app()
     _hex(app2, "vsplit explorer")
     _hkey(app2, '?')
     @test Ressac.modal_kind(app2) === :help
-    @test app2.help_scopes[1] === :explorer
+    @test app2.help.scopes[1] === :explorer
     scr = _screen(app2, tb2, frame2)
     @test occursin("Explorateur", scr)
-    @test occursin("Lecture d'une carte", scr) || app2.modal_scroll == 0   # note de scope présente dans les lignes
+    @test occursin("Lecture d'une carte", scr) || app2.modal_text.scroll == 0   # note de scope présente dans les lignes
     @test any(occursin("Lecture d'une carte", l) for (l, _) in Ressac._help_lines(app2))
 end
 
@@ -90,7 +90,7 @@ end
     @test Ressac.modal_kind(app) === :synth_library
     _hkey(app, '?')
     @test Ressac.modal_kind(app) === :help
-    @test app.help_scopes[1] === :modal_lib
+    @test app.help.scopes[1] === :modal_lib
     @test occursin("Librairie de synths", _screen(app, tb, frame))
     _hkey(app, :escape)
     @test Ressac.modal_kind(app) === :synth_library                # restauré
@@ -107,18 +107,18 @@ end
 @testset "help — Tab montre toutes les sections, défilement borné" begin
     app, tb, frame = _help_app()
     _hkey(app, '?')
-    n_ctx = length(app.help_scopes)
+    n_ctx = length(app.help.scopes)
     _hkey(app, :tab)
-    @test app.help_expanded
-    @test length(app.help_scopes) > n_ctx
-    @test :modal_mixer in app.help_scopes && !(:explorer in app.help_scopes)   # tout… du mode PLAY
+    @test app.help.expanded
+    @test length(app.help.scopes) > n_ctx
+    @test :modal_mixer in app.help.scopes && !(:explorer in app.help.scopes)   # tout… du mode PLAY
     _screen(app, tb, frame)                                  # l'aide rendue : son ScrollPane a son contenu
     last = Ressac._help_last(app)
     @test last > 0
-    _hkey(app, 'G'); @test app.modal_view.offset == last
-    _hkey(app, 'j'); @test app.modal_view.offset == last
-    _hkey(app, 'g'); @test app.modal_view.offset == 0
-    _hkey(app, 'k'); @test app.modal_view.offset == 0
+    _hkey(app, 'G'); @test app.modal_text.view.offset == last
+    _hkey(app, 'j'); @test app.modal_text.view.offset == last
+    _hkey(app, 'g'); @test app.modal_text.view.offset == 0
+    _hkey(app, 'k'); @test app.modal_text.view.offset == 0
     # la référence statique est en queue
     @test any(occursin("MINI-NOTATION", l) for (l, _) in Ressac._help_lines(app))
 end
@@ -210,11 +210,11 @@ end
     scr = _screen(app, tb, frame)
     @test occursin("ESPACE", scr)
     @test occursin("slot @dN", scr) && occursin("▸ wiki", scr)
-    @test app.prefix_kind === :leader
+    @test app.prefix.kind === :leader
     _hkey(app, :escape)
     scr = _screen(app, tb, frame)
     @test !occursin("ESPACE", scr)
-    @test app.prefix_kind === :none
+    @test app.prefix.kind === :none
 end
 
 @testset "whichkey — g et Ctrl-w : après le délai seulement" begin
@@ -224,18 +224,18 @@ end
     @test Ressac._active_editor(app).pending_key == 'g'
     scr = _screen(app, tb, frame)
     @test !occursin("g + …", scr)                               # trop tôt
-    app.prefix_since = time() - 1.0
+    app.prefix.since = time() - 1.0
     scr = _screen(app, tb, frame)
     @test occursin("g + …", scr)
     @test occursin("w  ouvrir le wiki, à droite", scr) && occursin("x  ouvrir l'explorateur", scr)
     @test occursin("début / fin du buffer", scr)
     _hkey(app, 'w')                                             # g w : consomme le préfixe
     @test Ressac._patterns_editor(app).pending_key === nothing
-    @test app.volet === :wiki
+    @test app.volet.which === :wiki
     @test !occursin("g + …", _screen(app, tb, frame))
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w'))
     @test !occursin("Ctrl-w + …", _screen(app, tb, frame))
-    app.prefix_since = time() - 1.0
+    app.prefix.since = time() - 1.0
     scr = _screen(app, tb, frame)
     @test occursin("Ctrl-w + …", scr) && occursin("split vertical", scr)
     _hkey(app, :escape)
@@ -447,21 +447,21 @@ end
     Tachikoma.set_text!(ed, ""); ed.cursor_row = 1; ed.cursor_col = 0
     _hkey(app, ' '); _hkey(app, 'd')
     @test ed.mode === :normal
-    @test app.placeholder_active && app.placeholder_idx == 1
+    @test Ressac.placeholders(app) !== nothing && Ressac.placeholders(app).idx == 1
     @test occursin("@d1 p\"\"", Tachikoma.text(ed))            # slot pré-rempli, curseur dans le pattern
     _hkey(app, 'i')                                    # remplir
     @test ed.mode === :insert
     _hkey(app, 'b'); _hkey(app, 'd')
     @test occursin("@d1 p\"bd\"", Tachikoma.text(ed))
     _hkey(app, :escape)
-    @test ed.mode === :normal && app.placeholder_active
+    @test ed.mode === :normal && Ressac.placeholders(app) !== nothing
     _hkey(app, :escape)                                # sort des trous
-    @test !app.placeholder_active
+    @test Ressac.placeholders(app) === nothing
     _hkey(app, ' '); _hkey(app, 'e')                   # every : deux trous, Tab / Maj-Tab
-    @test app.placeholder_active && app.placeholder_idx == 1
+    @test Ressac.placeholders(app) !== nothing && Ressac.placeholders(app).idx == 1
     c1 = ed.cursor_col
     _hkey(app, :tab)
-    @test app.placeholder_idx == 2 && ed.cursor_col > c1 && ed.mode === :normal
+    @test Ressac.placeholders(app).idx == 2 && ed.cursor_col > c1 && ed.mode === :normal
     _hkey(app, :backtab)
-    @test app.placeholder_idx == 1
+    @test Ressac.placeholders(app).idx == 1
 end

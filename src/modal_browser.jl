@@ -61,13 +61,13 @@ end
 
 function _open_browser!(m::RessacApp)
     _open_modal!(m, :browse)
-    m.browser_cursor = 1
-    TK.set_text!(m.browser_search, ""); m.browser_search.focused = false
-    m.browser_filter = :all
+    m.browser.cursor = 1
+    TK.set_text!(m.browser.search, ""); m.browser.search.focused = false
+    m.browser.filter = :all
 end
 
-_browser_query(m::RessacApp) = TK.text(m.browser_search)
-_browser_clear_query!(m::RessacApp) = (TK.set_text!(m.browser_search, ""); m.browser_cursor = 1; nothing)
+_browser_query(m::RessacApp) = TK.text(m.browser.search)
+_browser_clear_query!(m::RessacApp) = (TK.set_text!(m.browser.search, ""); m.browser.cursor = 1; nothing)
 
 # Largeur d'une case de la grille : assez pour un nom de son + la marge.
 const _BROWSER_CELL_W = 22
@@ -82,23 +82,23 @@ Déplace le curseur de `d` cases dans la grille (±1 = voisin,
 function _browser_move!(m::RessacApp, d::Int)
     n = length(_browser_entries(m))
     n == 0 && return true
-    m.browser_cursor = clamp(m.browser_cursor + d, 1, n)
+    m.browser.cursor = clamp(m.browser.cursor + d, 1, n)
     return true
 end
 
 function _browser_entries(m::RessacApp)
     out = _BrowserEntry[]
-    if m.browser_filter === :all || m.browser_filter === :instruments
+    if m.browser.filter === :all || m.browser.filter === :instruments
         for e in values(_INSTRUMENT_REGISTRY)
             push!(out, _BrowserEntry(:instrument, e.name, e.plugin, _instrument_summary(e)))
         end
     end
-    if m.browser_filter === :all || m.browser_filter === :samples
+    if m.browser.filter === :all || m.browser.filter === :samples
         for e in values(_SAMPLE_REGISTRY)
             push!(out, _BrowserEntry(:sample, e.name, e.plugin, _sample_summary(e)))
         end
     end
-    if m.browser_filter === :all || m.browser_filter === :synths
+    if m.browser.filter === :all || m.browser.filter === :synths
         for e in values(_SYNTH_REGISTRY)
             push!(out, _BrowserEntry(:synth, e.name, e.plugin, _synth_summary(e)))
         end
@@ -112,18 +112,18 @@ end
 function _handle_browser_key!(m::RessacApp, evt::TK.KeyEvent)
     # ── Mode recherche (`/`) : toute la frappe va dans la requête, pour
     # pouvoir chercher « jazz » sans que j et a soient des raccourcis.
-    if m.browser_search.focused
+    if m.browser.search.focused
         if evt.key === :escape
-            m.browser_search.focused = false
+            m.browser.search.focused = false
             _browser_clear_query!(m)
             return
         elseif evt.key === :enter
-            m.browser_search.focused = false
+            m.browser.search.focused = false
             return
         end
         before = _browser_query(m)
-        if _search_type!(m.browser_search, evt)
-            _browser_query(m) == before || (m.browser_cursor = 1)
+        if _search_type!(m.browser.search, evt)
+            _browser_query(m) == before || (m.browser.cursor = 1)
             return
         end
         # flèches, Tab… passent à la navigation normale
@@ -141,8 +141,8 @@ function _browser_preview!(m::RessacApp, entry::_BrowserEntry)
     sched = live_scheduler()
     sched === nothing && return
     now = time()
-    now - m.browser_last_preview < 0.05 && return
-    m.browser_last_preview = now
+    now - m.browser.last_preview < 0.05 && return
+    m.browser.last_preview = now
     args = Any[]
     if entry.kind === :instrument
         instr = instrument_info(entry.name)
@@ -220,24 +220,24 @@ function _render_browser_modal!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     # ── Row 1: category tab strip ─────────────────────────────────
     filters = (:all, :instruments, :samples, :synths)
     _render_tabs!(buf, TK.Rect(inner.x, inner.y, inner.width, 1), String[String(f) for f in filters],
-                  something(findfirst(==(m.browser_filter), filters), 1))
+                  something(findfirst(==(m.browser.filter), filters), 1))
     # ── Row 2: search bar ─────────────────────────────────────────
     count_txt = "$(n) son$(n == 1 ? "" : "s")" *
-                (n == 0 ? "" : "  ·  $(m.browser_cursor)/$n")
-    _search_render!(m.browser_search, TK.Rect(inner.x, inner.y + 1, inner.width, 1), buf;
+                (n == 0 ? "" : "  ·  $(m.browser.cursor)/$n")
+    _search_render!(m.browser.search, TK.Rect(inner.x, inner.y + 1, inner.width, 1), buf;
                     right_text = count_txt, hint = "/ pour chercher")
     # ── Grille : les noms en colonnes, le détail de la sélection en bas ──
     body_y = inner.y + 2
     body_h = max(1, inner.height - 3)            # -1 pour la ligne de détail
     ncols = _browser_cols(inner.width)
     cell_w = inner.width ÷ ncols
-    m.browser_cols = ncols
-    m.browser_rows = body_h
+    m.browser.cols = ncols
+    m.browser.rows = body_h
     nrows_total = cld(max(n, 1), ncols)
-    cur_row = cld(max(m.browser_cursor, 1), ncols)
-    m.modal_scroll = _scroll_to_show(cur_row, nrows_total, body_h, m.modal_scroll)
+    cur_row = cld(max(m.browser.cursor, 1), ncols)
+    m.modal_text.scroll = _scroll_to_show(cur_row, nrows_total, body_h, m.modal_text.scroll)
     for r in 1:body_h
-        row = m.modal_scroll + r
+        row = m.modal_text.scroll + r
         row > nrows_total && break
         for c in 1:ncols
             idx = (row - 1) * ncols + c
@@ -245,7 +245,7 @@ function _render_browser_modal!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
             e = entries[idx]
             kind_letter = e.kind === :instrument ? "I" :
                           e.kind === :sample     ? "S" : "Y"
-            sel = idx == m.browser_cursor
+            sel = idx == m.browser.cursor
             label = "$(sel ? "▶" : " ")$kind_letter $(String(e.name))"
             style = sel ? TK.tstyle(:accent, bold = true) :
                     e.kind === :sample ? TK.tstyle(:text) : TK.tstyle(:text_bright)
@@ -254,8 +254,8 @@ function _render_browser_modal!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
         end
     end
     # Détail de la sélection (le résumé ne tient pas dans une case).
-    if 1 <= m.browser_cursor <= n
-        e = entries[m.browser_cursor]
+    if 1 <= m.browser.cursor <= n
+        e = entries[m.browser.cursor]
         detail = "$(e.kind) $(e.name)  ·  $(e.plugin)" * (isempty(e.summary) ? "" : "  ·  $(e.summary)") *
                  (_browser_has_dsl(m, e) ? "  ·  o écrit son @synth" : "")
         TK.set_string!(buf, inner.x, inner.y + inner.height - 1,
@@ -265,7 +265,7 @@ end
 
 # ── Registre de touches (déclaré en fin de fichier : les actions nommées
 #    doivent exister au moment du bind!) ──
-_browser_cur(m::RessacApp) = (e = _browser_entries(m); 1 <= m.browser_cursor <= length(e) ? e[m.browser_cursor] : nothing)
+_browser_cur(m::RessacApp) = (e = _browser_entries(m); 1 <= m.browser.cursor <= length(e) ? e[m.browser.cursor] : nothing)
 scope!(:modal_browse, "Sons (samples, instruments, synths)"; layer = :modal, modes = (:play, :design))
 bind!(:modal_browse, "Enter", "insérer son nom dans le pattern"; short = "nom", group = :edit,
       action = m -> (e = _browser_cur(m); e === nothing || _browser_insert!(m, e); _close_modal!(m)))
@@ -275,24 +275,24 @@ bind!(:modal_browse, ["K", "Space"], "écouter"; group = :audio,
       action = m -> (e = _browser_cur(m); e === nothing || _browser_preview!(m, e)))
 bind!(:modal_browse, "Tab", "catégorie suivante"; group = :nav,
       action = m -> (filters = (:all, :instruments, :samples, :synths);
-                     i = findfirst(==(m.browser_filter), filters);
-                     m.browser_filter = filters[(i % length(filters)) + 1];
-                     m.browser_cursor = 1))
+                     i = findfirst(==(m.browser.filter), filters);
+                     m.browser.filter = filters[(i % length(filters)) + 1];
+                     m.browser.cursor = 1))
 bind!(:modal_browse, "/", "chercher"; short = "chercher", group = :nav,
-      action = m -> (m.browser_search.focused = true))
+      action = m -> (m.browser.search.focused = true))
 bind!(:modal_browse, ["h", "←"], "précédent"; group = :nav, hint = false, repeat = true,
       action = m -> _browser_move!(m, -1))
 bind!(:modal_browse, ["l", "→"], "suivant"; group = :nav, hint = false, repeat = true,
       action = m -> _browser_move!(m, 1))
 # Une grille : une ligne = `browser_cols` entrées, un écran = rows × cols.
 mixin_list_nav!(:modal_browse, (m, key) ->
-    key === :down     ? _browser_move!(m, m.browser_cols) :
-    key === :up       ? _browser_move!(m, -m.browser_cols) :
-    key === :pagedown ? _browser_move!(m, m.browser_cols * m.browser_rows) :
-    key === :pageup   ? _browser_move!(m, -m.browser_cols * m.browser_rows) :
-    key === :home     ? (m.browser_cursor = 1) :
-                        (m.browser_cursor = max(1, length(_browser_entries(m)))))
+    key === :down     ? _browser_move!(m, m.browser.cols) :
+    key === :up       ? _browser_move!(m, -m.browser.cols) :
+    key === :pagedown ? _browser_move!(m, m.browser.cols * m.browser.rows) :
+    key === :pageup   ? _browser_move!(m, -m.browser.cols * m.browser.rows) :
+    key === :home     ? (m.browser.cursor = 1) :
+                        (m.browser.cursor = max(1, length(_browser_entries(m)))))
 bind!(:modal_browse, "Bksp", "effacer le filtre"; group = :edit, hint = false,
       when = m -> !isempty(_browser_query(m)),
-      action = m -> (TK.handle_key!(m.browser_search, TK.KeyEvent(:backspace)); m.browser_cursor = 1))
+      action = m -> (TK.handle_key!(m.browser.search, TK.KeyEvent(:backspace)); m.browser.cursor = 1))
 _bind_modal_common!(:modal_browse)

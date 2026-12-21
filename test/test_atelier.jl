@@ -90,7 +90,7 @@ _at_last_sc(app) = (ms = [m for m in _at_sent(app) if m.address == "/ressac/eval
             # À sa place dans la chaîne : il enveloppe le filtre, et la saturation l'enveloppe.
             @test occursin(r"FreeVerb\.ar\(RLPF\.ar\(", sc) && occursin(r"\)\s*\*\s*2\)\.tanh|\.tanh", sc)
             @test Tachikoma.text(ed) == _AT_SRC                                  # toujours rien d'écrit
-            @test (Tachikoma.view(app, frame); true)
+            @test (_frame!(app, frame); true)
             _key!(app, :enter)
             @test Ressac.modal_kind(app) === :none && app.atelier === nothing
             lines = split(Tachikoma.text(ed), '\n')
@@ -245,13 +245,13 @@ end
         _at_app(; row = 3, col = 16) do app, ed, frame                        # 0.3 : la résonance de rlpf
             k = Ressac._knob_at(app, ed)
             @test k[1] == "rq" && k[4] == 0.3 && k[2] < k[3]
-            Tachikoma.reset!(frame.buffer); Tachikoma.view(app, frame)
+            Tachikoma.reset!(frame.buffer); _frame!(app, frame)
             buf = frame.buffer
             rows = [join(buf.content[Tachikoma.buf_index(buf, x, y)].char for x in 1:buf.area.width) for y in 1:buf.area.height]
             row = rows[findfirst(r -> occursin("rlpf(900, 0.3)", r), rows)]
             @test occursin("rq  ", row) && occursin('●', row)
             ed.cursor_col = 2                                                  # plus sur un nombre : plus de réglette
-            Tachikoma.reset!(frame.buffer); Tachikoma.view(app, frame)
+            Tachikoma.reset!(frame.buffer); _frame!(app, frame)
             rows = [join(buf.content[Tachikoma.buf_index(buf, x, y)].char for x in 1:buf.area.width) for y in 1:buf.area.height]
             @test !occursin('●', rows[findfirst(r -> occursin("rlpf(900, 0.3)", r), rows)])
         end
@@ -288,7 +288,7 @@ end
             @test occursin("rlpf(902, 0.3)", Tachikoma.text(ed))
             @test app.redefine !== nothing && isempty(_at_sent(app))           # la main bouge encore : rien n'est parti
             app.redefine = (app.redefine[1], time() - 1.0)                     # …elle s'arrête
-            Tachikoma.view(app, frame)
+            _frame!(app, frame)
             sent = _at_sent(app)
             @test app.redefine === nothing
             @test !isempty(sent) && all(m -> m.address == "/dirt/evalSC", sent)   # défini, pas joué

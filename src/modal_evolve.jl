@@ -11,10 +11,10 @@ function _open_evolve_modal!(m::RessacApp)
         _push_app_log!(m, "[WARN] :vary — pose le curseur sur un bloc @dN à faire varier")
         return
     end
-    m.evolve_seed = strip(String(seed))
-    m.evolve_locked = String[]
-    m.evolve_gen = 1
-    m.evolve_list.selected = 1; m.evolve_list.offset = 0
+    m.evolve.seed = strip(String(seed))
+    m.evolve.locked = String[]
+    m.evolve.gen = 1
+    m.evolve.list.selected = 1; m.evolve.list.offset = 0
     _evolve_breed!(m)
     _open_modal!(m, :evolve)
     _push_app_log!(m, "[INFO] variations — Espace écoute · l verrouille · r relance · Entrée remplace le bloc · K range")
@@ -27,44 +27,44 @@ Remplit la liste de candidats depuis les graines : les verrouillés s'ils
 existent, sinon le bloc de départ.
 """
 function _evolve_breed!(m::RessacApp)
-    seeds = isempty(m.evolve_locked) ? String[m.evolve_seed] :
-            vcat(m.evolve_locked, m.evolve_seed)
-    kept = copy(m.evolve_locked)
-    fresh = evolve_patterns(seeds, max(1, m.evolve_count - length(kept)); rng = m.evolve_rng)
-    m.evolve_items = vcat(kept, fresh)
+    seeds = isempty(m.evolve.locked) ? String[m.evolve.seed] :
+            vcat(m.evolve.locked, m.evolve.seed)
+    kept = copy(m.evolve.locked)
+    fresh = evolve_patterns(seeds, max(1, m.evolve.count - length(kept)); rng = m.evolve.rng)
+    m.evolve.items = vcat(kept, fresh)
     _evolve_sync!(m)
-    if isempty(m.evolve_items)
+    if isempty(m.evolve.items)
         # Aucune variante n'a survécu à la validation : c'est presque
         # toujours que le bloc de départ lui-même ne s'évalue pas.
-        why = valid_pattern_code(m.evolve_seed) ? "aucune variante valide n'est sortie" :
+        why = valid_pattern_code(m.evolve.seed) ? "aucune variante valide n'est sortie" :
               "le bloc de départ ne s'évalue pas — corrige-le puis relance"
         _push_app_log!(m, "[WARN] variations : $why")
     end
-    return m.evolve_items
+    return m.evolve.items
 end
 
-_evolve_is_locked(m::RessacApp, code::AbstractString) = code in m.evolve_locked
+_evolve_is_locked(m::RessacApp, code::AbstractString) = code in m.evolve.locked
 
 # Pose les candidats dans la liste : cadenas et vert pour les verrouillés.
 function _evolve_sync!(m::RessacApp)
-    lst = m.evolve_list
+    lst = m.evolve.list
     lst.items = [TK.ListItem((_evolve_is_locked(m, c) ? "🔒 " : "   ") * c,
                              _evolve_is_locked(m, c) ? TK.tstyle(:success) : TK.tstyle(:text))
-                 for c in m.evolve_items]
-    lst.selected = clamp(lst.selected, 1, max(1, length(m.evolve_items)))
+                 for c in m.evolve.items]
+    lst.selected = clamp(lst.selected, 1, max(1, length(m.evolve.items)))
     return
 end
 
 _evolve_cur(m::RessacApp) =
-    (i = m.evolve_list.selected; 1 <= i <= length(m.evolve_items) ? m.evolve_items[i] : nothing)
+    (i = m.evolve.list.selected; 1 <= i <= length(m.evolve.items) ? m.evolve.items[i] : nothing)
 
 function _evolve_toggle_lock!(m::RessacApp)
     code = _evolve_cur(m)
     code === nothing && return
-    if code in m.evolve_locked
-        filter!(!=(code), m.evolve_locked)
+    if code in m.evolve.locked
+        filter!(!=(code), m.evolve.locked)
     else
-        push!(m.evolve_locked, code)
+        push!(m.evolve.locked, code)
     end
     _evolve_sync!(m)
 end
@@ -77,7 +77,7 @@ function _evolve_preview!(m::RessacApp)
     sched === nothing && return
     try
         ex = Meta.parse(retarget_pattern(code, _EVOLVE_SLOT))
-        Core.eval(Main, ex)
+        Core.eval(player_module(), ex)
         _push_app_log!(m, "[INFO] variation sur d$(_EVOLVE_SLOT) — Espace pour la suivante, x coupe l'écoute")
     catch err
         _push_app_log!(m, "[ERROR] variation : $(sprint(showerror, err))")
@@ -97,7 +97,7 @@ function _evolve_accept!(m::RessacApp)
     ed = _active_editor(m)
     ed === nothing && return
     _evolve_stop_preview!(m)
-    slot = something(pattern_slot(m.evolve_seed), 1)
+    slot = something(pattern_slot(m.evolve.seed), 1)
     final = retarget_pattern(code, slot)
     lines = collect(String, split(TK.text(ed), '\n'; keepempty = true))
     head_rx = Regex("^\\s*@d$(slot)\\b")
@@ -141,23 +141,23 @@ function _handle_evolve_key!(m::RessacApp, evt::TK.KeyEvent)
 end
 
 function _render_evolve_modal!(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
-    items = m.evolve_items
+    items = m.evolve.items
     n = length(items)
     inner = _render_modal_block!(buf, area;
-        title = "VARIATIONS · génération $(m.evolve_gen)",
+        title = "VARIATIONS · génération $(m.evolve.gen)",
         title_right = _modal_hint_text(m, :modal_evolve),
         w_max = 120,
         h_target = max(14, min(area.height - 4, n + 8)))
     inner.width < 24 && return
-    lock_txt = "$(length(m.evolve_locked)) verrouillée$(length(m.evolve_locked) == 1 ? "" : "s")"
+    lock_txt = "$(length(m.evolve.locked)) verrouillée$(length(m.evolve.locked) == 1 ? "" : "s")"
     TK.set_string!(buf, inner.x, inner.y,
-                   first(rpad("départ : " * m.evolve_seed, max(0, inner.width - textwidth(lock_txt))),
+                   first(rpad("départ : " * m.evolve.seed, max(0, inner.width - textwidth(lock_txt))),
                          max(0, inner.width - textwidth(lock_txt))),
                    TK.tstyle(:text_dim))
     TK.set_string!(buf, inner.x + inner.width - textwidth(lock_txt), inner.y,
                    lock_txt, TK.tstyle(:text_dim))
     _evolve_sync!(m)
-    TK.render(m.evolve_list, TK.Rect(inner.x, inner.y + 2, inner.width, inner.height - 2), buf)
+    TK.render(m.evolve.list, TK.Rect(inner.x, inner.y + 2, inner.width, inner.height - 2), buf)
 end
 
 # ── Registre de touches ────────────────────────────────────────────
@@ -167,12 +167,12 @@ bind!(:modal_evolve, ["Space", "K"], "écouter"; short = "écouter", group = :au
 bind!(:modal_evolve, "l", "verrouiller / relâcher"; short = "verrouiller", group = :edit,
       action = m -> _evolve_toggle_lock!(m))
 bind!(:modal_evolve, "r", "relancer depuis les verrouillées"; short = "relancer", group = :edit,
-      action = m -> (m.evolve_gen += 1; _evolve_breed!(m)))
+      action = m -> (m.evolve.gen += 1; _evolve_breed!(m)))
 bind!(:modal_evolve, "Enter", "remplacer le bloc"; short = "remplacer", group = :edit,
       action = m -> _evolve_accept!(m))
 bind!(:modal_evolve, "s", "ranger dans la bibliothèque"; short = "ranger", group = :file,
       action = m -> _evolve_keep!(m))
 bind!(:modal_evolve, "x", "couper l'écoute"; group = :audio, hint = false,
       action = m -> _evolve_stop_preview!(m))
-mixin_list_nav!(:modal_evolve, (m, key) -> _list_nav!(m.evolve_list, key))
+mixin_list_nav!(:modal_evolve, (m, key) -> _list_nav!(m.evolve.list, key))
 _bind_modal_common!(:modal_evolve; nav = false)

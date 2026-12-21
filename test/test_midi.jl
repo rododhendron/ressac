@@ -52,7 +52,7 @@ end
         Ressac._midi_drain!()
         Ressac._handle_midi!(Any["on", 48, 100, 0])
         Ressac._midi_tick!(app)
-        @test app.test_note == 48
+        @test app.audition.note == 48
     finally
         cd(old)
     end

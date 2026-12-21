@@ -71,7 +71,7 @@ end
     @testset "la vue verse les notices dans le journal" begin
         app, frame = _new_app()
         Ressac._handle_synth_error!(Any["zz", "boom"])
-        Tachikoma.view(app, frame)
+        _frame!(app, frame)
         @test any(l -> occursin("[SC ERROR] synth zz: boom", l), app.logs)
     end
 end

@@ -161,3 +161,64 @@ l'entrée par `_tap_start!`. `kind` vaut `:pattern`, `:loop` ou `:tempo`
     bars::Int                = 1        # le même rythme joué N mesures → moyenne
     kind::Symbol             = :pattern
 end
+
+# ── La superposition : ce qui tient à un texte ──────────────────────────
+# La sélection visuelle et les trous d'un snippet ne sont pas des modes de
+# l'app : ils vivent dans UN buffer, en mode normal ou en insertion, et
+# tombent dès que le focus le quitte (`_validate_transients!`). Ils sont
+# dans `m.overlay`, un seul à la fois : ouvrir l'un ferme l'autre.
+
+"""
+    VisualSel
+
+La sélection visuelle (`V` : `kind = :line`, `v` : `:char`) dans `ed`,
+de l'ancre (`anchor_row`, `anchor_col`) au curseur de `ed`.
+"""
+struct VisualSel
+    ed::TK.CodeEditor
+    kind::Symbol
+    anchor_row::Int
+    anchor_col::Int
+end
+
+"""
+    Placeholders
+
+Les trous (`\$1`, `\$2`…) d'un snippet en cours de remplissage, tous sur
+la ligne `row` de `ed` : `cols` leurs colonnes, `idx` celui où l'on est.
+"""
+mutable struct Placeholders
+    ed::TK.CodeEditor
+    row::Int
+    cols::Vector{Int}
+    idx::Int
+end
+
+"La sélection visuelle, ou `nothing`."
+visual_sel(m) = (o = m.overlay; o isa VisualSel ? o : nothing)
+
+"Les trous du snippet en cours, ou `nothing`."
+placeholders(m) = (o = m.overlay; o isa Placeholders ? o : nothing)
+
+# Ferme la superposition si elle est de type `T` (sans toucher à l'autre).
+_drop_overlay!(m, ::Type{T}) where {T} = (m.overlay isa T && (m.overlay = nothing); nothing)
+
+"""
+    VimRepeat
+
+Ce qu'il faut pour `.` : le texte tapé pendant la dernière insertion
+(`in_insert` tant qu'elle dure, `insert_buf` en cours, `last_insert`),
+et les touches du dernier changement en mode normal (`pending_normal`
+s'accumule jusqu'à ce que le texte change, puis devient `last_normal`).
+`last_kind` (`:insert`, `:normal` ou `:none`) dit lequel `.` rejoue.
+Ce n'est pas un mode : l'insertion elle-même est `ed.mode`, dans le
+`CodeEditor` de Tachikoma.
+"""
+@kwdef mutable struct VimRepeat
+    in_insert::Bool                      = false
+    insert_buf::String                   = ""
+    last_insert::String                  = ""
+    pending_normal::Vector{TK.KeyEvent}  = TK.KeyEvent[]
+    last_normal::Vector{TK.KeyEvent}     = TK.KeyEvent[]
+    last_kind::Symbol                    = :none
+end

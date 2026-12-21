@@ -14,7 +14,7 @@ _tf_ex(app, cmd) = (_tf_key(app, ':'); foreach(c -> _tf_key(app, c), cmd); _tf_k
 function tb_bg_free(app, sc)
     tb = Tachikoma.TestBackend(180, 46)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 180, 46), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     cell = tb.buf.content[Tachikoma.buf_index(tb.buf, sc.x + sc.w - 1, sc.y + sc.h - 1)]
     outside = tb.buf.content[Tachikoma.buf_index(tb.buf, sc.x - 8, sc.y + sc.h - 1)]
     return cell.style.bg isa Tachikoma.NoColor && !(outside.style.bg isa Tachikoma.NoColor) && length(frame.gfx_regions) == 1
@@ -24,7 +24,7 @@ end
 function tb_hole_open_cells(app)
     tb = Tachikoma.TestBackend(180, 46)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 180, 46), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     isempty(Ressac._PIXEL_HOLES) && return -1
     hole = Ressac._PIXEL_HOLES[1]
     return count(tb.buf.content[Tachikoma.buf_index(tb.buf, x, y)].style.bg isa Tachikoma.NoColor
@@ -35,7 +35,7 @@ function _tf_app(w = 180, h = 46)
     (app, _) = _new_app()
     tb = Tachikoma.TestBackend(w, h)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, w, h), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    draw() = (Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame);
+    draw() = (Tachikoma.reset!(tb.buf); _frame!(app, frame);
               join((rstrip(Tachikoma.row_text(tb, y)) for y in 1:h), "\n"))
     draw()
     return (app, draw)
@@ -290,10 +290,10 @@ end
         ed.cursor_row = 2
         Ressac._PIXELS_FORCE[] = false
         draw()
-        @test app.pixel_scene === nothing && isempty(Ressac._PIXEL_HOLES)    # sans protocole graphique : les caractères
+        @test app.screen.pixel_scene === nothing && isempty(Ressac._PIXEL_HOLES)    # sans protocole graphique : les caractères
         Ressac._PIXELS_FORCE[] = true
         scr = draw()
-        sc = app.pixel_scene
+        sc = app.screen.pixel_scene
         @test sc !== nothing && length(sc.lanes) == 2 && 0 <= sc.phase < 1
         @test Ressac._PIXEL_HOLES[1] == Tachikoma.Rect(sc.x, sc.y, sc.w, sc.h)
         l2 = sc.lanes[2]
@@ -323,7 +323,7 @@ end
         before = Ressac.pattern_get(sched, :d2)(0 // 1, 1 // 1)
         Tachikoma.set_text!(ed, "@d1 p\"bd sn\"\n@d2 n(\"0 7\") |> s(\"superpiano\") |> pitchwheel()")
         _tf_key(app, 'E'); ed.cursor_row = 1; draw()
-        sc = app.pixel_scene
+        sc = app.screen.pixel_scene
         @test isempty(sc.panels)                                   # plus de rouleau du curseur : d1 n'a pas de hauteurs
         @test [(pn.kind, pn.slot) for (pn, _) in sc.inline] == [(:pitchwheel, :d2)]
         r = sc.inline[1][2]
@@ -348,7 +348,7 @@ end
         _tf_key(app, :escape)
         # :pixels coupe
         _tf_ex(app, "pixels"); draw()
-        @test app.pixel_scene === nothing
+        @test app.screen.pixel_scene === nothing
     finally
         Ressac._PIXELS_FORCE[] = old
         empty!(Ressac._PIXEL_HOLES)
@@ -393,16 +393,16 @@ end
             "@d2 p\"hh\" |> fast(cg_autre)",
             "@d3 p\"cp\" |> fast(cg_k)",
             "cg_seul = cg_seul_avant + cg_a"], "\n"))
-        Core.eval(Main, :(cg_seul_avant = 0; cg_seul = 0))
+        Core.eval(Ressac.Session, :(cg_seul_avant = 0; cg_seul = 0))
         _tf_key(app, 'E')
-        @test Core.eval(Main, :cg_c) == 22 && Core.eval(Main, :cg_k) == 3
+        @test Core.eval(Ressac.Session, :cg_c) == 22 && Core.eval(Ressac.Session, :cg_k) == 3
         d1 = Ressac.pattern_get(app.scheduler, :d1); d2 = Ressac.pattern_get(app.scheduler, :d2)
         set_a(v) = (Tachikoma.set_text!(ed, replace(Tachikoma.text(ed), r"cg_a = \d+" => "cg_a = $v"; count = 1));
                     ed.cursor_row = 1; empty!(app.logs); _tf_key(app, 'e'))
         set_a(3)
-        @test Core.eval(Main, :cg_b) == 30                      # b = a * 10, repris
-        @test Core.eval(Main, :cg_c) == 33                      # par b, et par la fonction qui lit a
-        @test Core.eval(Main, :cg_k) == 4                       # k = k + a repart de k = 1 : 1 + 3, pas 3 + 3
+        @test Core.eval(Ressac.Session, :cg_b) == 30                      # b = a * 10, repris
+        @test Core.eval(Ressac.Session, :cg_c) == 33                      # par b, et par la fonction qui lit a
+        @test Core.eval(Ressac.Session, :cg_k) == 4                       # k = k + a repart de k = 1 : 1 + 3, pas 3 + 3
         @test Ressac.pattern_get(app.scheduler, :d1) !== d1     # le slot qui lit c repart
         @test Ressac.pattern_get(app.scheduler, :d2) === d2     # celui qui n'en dépend pas ne bouge pas
         @test length(Ressac.pattern_get(app.scheduler, :d1)(0 // 1, 1 // 1)) == 33
@@ -410,32 +410,32 @@ end
         @test any(l -> occursin("cascade :", l) && occursin("cg_f", l) && occursin("3 slot", l) == false && occursin("2 slots", l), app.logs)
         # pur : la même évaluation, autant de fois qu'on veut, donne le même résultat
         _tf_key(app, 'e'); _tf_key(app, 'e')
-        @test Core.eval(Main, :cg_k) == 4
+        @test Core.eval(Ressac.Session, :cg_k) == 4
         # e sur la ligne qui se relit : elle aussi repart de sa première valeur
         ed.cursor_row = 6; _tf_key(app, 'e'); _tf_key(app, 'e')
-        @test Core.eval(Main, :cg_k) == 4
+        @test Core.eval(Ressac.Session, :cg_k) == 4
         # l'ordre du résultat ne dépend pas de l'ordre où l'on a évalué
         set_a(5)
-        @test Core.eval(Main, :cg_k) == 6 && Core.eval(Main, :cg_c) == 55
+        @test Core.eval(Ressac.Session, :cg_k) == 6 && Core.eval(Ressac.Session, :cg_c) == 55
     end
     # un bloc qui se lit lui-même sans définition au-dessus n'a pas de graphe : il ne s'évalue pas
     _with_live_app() do app, frame
         ed = Ressac._patterns_editor(app)
-        Core.eval(Main, :(cg_z = 10))
+        Core.eval(Ressac.Session, :(cg_z = 10))
         Tachikoma.set_text!(ed, "cg_y = 1\ncg_z = cg_z + cg_y\n@d1 p\"bd\" |> fast(cg_y)")
         refused(logs) = any(l -> occursin("[ERROR]", l) && occursin("cg_z se lit lui-même", l) && occursin("écris d'abord `cg_z = …`", l), logs)
         ed.cursor_row = 2; _tf_key(app, 'e')                      # e, directement dessus
-        @test Core.eval(Main, :cg_z) == 10 && refused(app.logs)
+        @test Core.eval(Ressac.Session, :cg_z) == 10 && refused(app.logs)
         empty!(app.logs); ed.cursor_row = 1; _tf_key(app, 'e')    # par la cascade
-        @test Core.eval(Main, :cg_z) == 10 && refused(app.logs)
+        @test Core.eval(Ressac.Session, :cg_z) == 10 && refused(app.logs)
         @test Ressac.pattern_get(app.scheduler, :d1) !== nothing  # le reste du graphe, lui, est repris
         empty!(app.logs); _tf_key(app, 'E')                       # E
-        @test Core.eval(Main, :cg_z) == 10 && refused(app.logs)
+        @test Core.eval(Ressac.Session, :cg_z) == 10 && refused(app.logs)
         # avec sa définition au-dessus, tout passe
         Tachikoma.set_text!(ed, "cg_y = 1\ncg_z = 5\ncg_z = cg_z + cg_y")
         empty!(app.logs); _tf_key(app, 'E')
-        @test Core.eval(Main, :cg_z) == 6 && !refused(app.logs)
-        ed.cursor_row = 3; _tf_key(app, 'e'); @test Core.eval(Main, :cg_z) == 6
+        @test Core.eval(Ressac.Session, :cg_z) == 6 && !refused(app.logs)
+        ed.cursor_row = 3; _tf_key(app, 'e'); @test Core.eval(Ressac.Session, :cg_z) == 6
     end
     # le plan, à nu : la chaîne d'un nom est rejouée en entier, dans l'ordre
     (nodes, _) = Ressac._calc_nodes(["n = 0", "a = 1", "n = n + a", "m = n * 2", "n = 7", "q = n"], 2, 2)
@@ -447,7 +447,7 @@ end
     _with_live_app() do app, frame
         tb = Tachikoma.TestBackend(140, 30)
         fr = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 140, 30), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-        draw() = (Tachikoma.reset!(tb.buf); Tachikoma.view(app, fr); [rstrip(Tachikoma.row_text(tb, y)) for y in 1:30])
+        draw() = (Tachikoma.reset!(tb.buf); _frame!(app, fr); [rstrip(Tachikoma.row_text(tb, y)) for y in 1:30])
         ed = Ressac._patterns_editor(app)
         Tachikoma.set_text!(ed, "@d1 p\"bd sn\" |> gain(0.9) |> lpf(900)\n@d2 n(\"0 7\") |> s(\"superpiano\")\nx = 1")
         ed.cursor_row = 1; ed.cursor_col = 0

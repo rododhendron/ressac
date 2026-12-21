@@ -33,13 +33,13 @@ coupées.
 | A2 | Le chemin chaud ne remonte plus | FF-COUCHES : 0 entrée depuis `io_*.jl` ; cycle scheduler ↔ drones coupé | fait (2026-12-18), voir le bilan plus bas |
 | A3 | L'état du scope et les fils | FF-TÂCHES sans `app_transport.jl` ni `pane_synthdoc.jl`, `Timer` justifiés ; plus aucune écriture sans verrou depuis le listener | fait (2026-12-19), voir le bilan plus bas |
 | A4 | `SynthDSL` sans paramètres cachés | FF-COUCHES : 0 entrée depuis `synth_*.jl` ; `_AUDITION_ARGS`, `_DRONE_CAPTURE`, `_INSTALLING_SYNTH` sortent de FF-GLOBAUX | fait (2026-12-19), voir le bilan plus bas |
-| A5 | Un seul mode | FF-MODES : `mode` + l'overlay | grande ; en cours, cinq lots faits (2026-12-21), voir les bilans plus bas |
-| A6 | `RessacApp` en parties | FF-APP : objectif ≤ 60 champs | grande |
-| A7 | `tick!` puis `view` | FF-VUE écrite et verte | moyenne |
-| A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | moyenne |
-| A9 | Le joueur dans un bac à sable | FF-MAIN vide | moyenne |
-| A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | grande |
-| A11 | Fitness functions dynamiques | FF-ALLOC en CI, FF-GIGUE et FF-RENDU en nightly | moyenne |
+| A5 | Un seul mode | FF-MODES : `mode` + l'overlay | fait (2026-12-21, six lots), voir les bilans plus bas |
+| A6 | `RessacApp` en parties | FF-APP : objectif ≤ 60 champs | fait (2026-12-21) : 45 champs, voir le bilan plus bas |
+| A7 | `tick!` puis `view` | FF-VUE écrite et verte | fait (2026-12-21), voir le bilan plus bas |
+| A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | fait (2026-12-21), voir le bilan plus bas |
+| A9 | Le joueur dans un bac à sable | FF-MAIN vide | fait (2026-12-21), voir le bilan plus bas |
+| A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | fait (2026-12-21) : FF-COUCHES vide, `Ressac.Patterns` (core), `Ressac.Transport` (io), `Ressac.Synth`, `Ressac.Plugins`, `Ressac.Live` ; ui laissée dans la racine ; Aqua et ExplicitImports dans `test/test_qualite.jl`, voir le bilan plus bas |
+| A11 | Fitness functions dynamiques | FF-ALLOC en CI, FF-GIGUE et FF-RENDU en nightly | fait (2026-12-21), avec FF-JET ; écarts au bilan plus bas |
 
 A2, A3 et A4 sont indépendantes entre elles une fois A1 faite. A5 et A6
 se font ensemble, mode par mode. A10 demande A2, A4, A8 et A9.
@@ -356,7 +356,58 @@ tests lisent `Ressac.modal_kind(app)`, un nom public).
   `vim_in_insert`, que la décision ne range nulle part. *À trancher* : la
   superposition est le dernier lot d'A5.
 
-- Prochain lot : la superposition (visuel, placeholders) et `vim_in_insert`.
+**Bilan du sixième lot, au 2026-12-21 : A5 est faite.** FF-MODES atteint
+sa cible : `app_mode_fields` = `mode` et `overlay` (la regex de
+`test_architecture.jl` les compte désormais, pour qu'un retour en arrière
+se voie). FF-APP passe de 123 à 110 ; FF-GLOBAUX et FF-TESTS-PRIVÉS ne
+bougent pas (les tests lisent `Ressac.visual_sel(app)` et
+`Ressac.placeholders(app)`, des noms publics).
+
+- `overlay::Union{Nothing,VisualSel,Placeholders}`, comme dans la
+  décision. Chaque valeur porte son buffer (`ed`) : `transient_ed`
+  disparaît. `VisualSel` est immuable (on en ouvre une autre),
+  `Placeholders` mutable (le trou courant avance, les colonnes suivent la
+  frappe). Neuf champs deviennent un.
+- `vim_in_insert`, que la décision ne rangeait nulle part. *Analyse :* ce
+  n'est pas un mode de l'app mais l'état de la répétition `.` (« une
+  insertion est en cours d'enregistrement ») ; l'insertion elle-même est
+  `ed.mode`, que la décision laisse au `CodeEditor`. Il part avec les cinq
+  autres champs du `.` dans `vim::VimRepeat`, une partie au sens de R7.
+- Changement de comportement voulu : un seul overlay. Avant, `V` sur des
+  trous de snippet ouverts empilait les deux couches ; désormais la
+  sélection ferme les trous. Test : « U9 » (`test_editor_edit.jl`).
+
+- Prochaine étape : A6 (`RessacApp` en parties, ≤ 60 champs), à commencer
+  par l'état des modales.
+
+**Bilan d'A6, au 2026-12-21.** FF-APP passe de 110 à 45 champs
+(objectif ≤ 60). Dix-neuf parties, dans `src/app_parts.jl` (nouveau
+fichier, inclus juste avant `app_model.jl`) :
+
+- une par modale qui a plus qu'un picker : `ModalText` (la vue et le
+  défilement des modales texte, `:explain`, la liste longue), `HelpState`,
+  `SnipState`, `ReserveState`, `SccodeState`, `BrowserState`,
+  `EvolveState`, `AudioOut` (`:sorties`) ; les modales à un seul picker
+  gardent leur champ (`synthlib`, `pats`, `palette`, `at_pk`) ;
+- `ScreenCache` : ce que le dernier rendu laisse (caches du playhead, des
+  pixels et des pistes, lignes flashées, zones cliquables, rectangles
+  mémorisés). *Analyse :* les regrouper prépare A7, qui doit séparer ce
+  que `view` écrit de l'état de la session ;
+- `Completion` (les candidats et la suggestion fantôme), `PrefixState`
+  (which-key), `SlotState`, `SessionInfo`, `ExploreState`, `ShowFlags`
+  (pistes, pixels, rangées, calme), `VoletState`, `ScopeView`,
+  `AuditionT` (la note de T et T tenu ; `AuditionState` existe déjà dans
+  `synth_audition.jl`), `RecordingState`.
+
+`RessacApp` range ses 45 champs par thème (mode de saisie, modes à
+état, modales, session et slots, écran) au lieu de l'ordre d'arrivée.
+Les accès changent de forme (`m.sccode_page` → `m.sccode.page`,
+`m.ghost` → `m.completion.ghost`, `m.volet` → `m.volet.which`) ; la
+réécriture est mécanique (une regex limitée aux receveurs `m`, `app`,
+`app2`, `app3`, qui laisse `cl.completion_*` de `CommandLine` et
+`p.explain_lines` d'une pane), sur 60 fichiers dont les tests. Aucun
+comportement ne change. FF-GLOBAUX, FF-MODES et FF-TESTS-PRIVÉS ne
+bougent pas.
 
 ## A7 — `tick!` puis `view`
 
@@ -364,6 +415,209 @@ Déplacer de `TK.view` vers `tick!` : le vidage des files, `m.tick += 1`,
 les `*_tick!`, `_sc_ping!`, `_patterns_preview_stop!`. Les zones
 cliquables deviennent une valeur rendue par le rendu. Écrire FF-VUE :
 rendre une frame ne change pas l'app (hors caches listés).
+
+**Bilan d'A7, au 2026-12-21.** `tick!(m, now)` (nouveau
+`src/app_tick.jl`) reprend ce que `TK.view` faisait avant de dessiner :
+relayer les notices des threads, `_drain_jobs!`, `_midi_tick!`, puis hors
+pause `m.tick += 1`, l'horloge des éditeurs, l'onglet de la réserve,
+`_patterns_preview_stop!`, le dézoom au changement de focus, les sept
+`*_tick!` et `_sc_ping!`. Tachikoma 2.1 appelle `pre_render!(model)` juste
+avant `view` à chaque frame (`src/app.jl` de Tachikoma, boucle de
+`app`) : `TK.pre_render!(m::RessacApp) = tick!(m)`. Les tests rendent par
+`_frame!(app, frame)` (`test/helpers.jl`), qui joue cette même séquence ;
+166 appels à `Tachikoma.view` y sont passés.
+
+FF-VUE (`test/test_view_pure.jl`) : après une frame complète, une empreinte
+de l'état (chaque feuille de chaque champ, en descendant dans les
+structures) avant et après un rendu seul doit être identique, dans cinq
+situations (départ, aide, visuel, insertion, piano) ; un sixième test
+vérifie que `m.tick` n'avance qu'au tick. J'ai vérifié que la mesure
+mord : en injectant `m.tick += 1` et une bascule de `m.help.expanded` dans
+`view`, 7 des 9 assertions échouent.
+
+- **Écart au plan** : les zones cliquables ne deviennent pas une valeur
+  rendue. Tachikoma appelle `view(model, frame)` sans rien en attendre et
+  la souris passe par `update!` ; elles restent dans `m.screen`
+  (`ScreenCache`, A6), la seule partie que le rendu écrit et que FF-VUE
+  exclut.
+- *Limite* : la mesure part d'une frame posée ; elle voit un rendu qui
+  écrit à chaque frame, pas une écriture faite une seule fois au premier
+  rendu. La largeur des volets se règle ainsi au rendu (la taille de
+  l'écran n'est connue que là), et c'est voulu.
+
+## Bilan d'A8 (2026-12-21)
+
+**Le code `[julia]` d'un plugin vit dans son module.** `_handle_julia`
+(`src/plugin_handlers.jl`) crée un module neuf à chaque chargement et y
+inclut les fichiers ; `plugin_module(nom)` le rend
+(`src/plugin_capabilities.jl`). Ce que le joueur voit
+(`plugin_exports`) : les noms publics du module (`Chaos`, `chaos`,
+`Reservoir`, `reservoir`, `ScDiscoverer`) et ce qu'il fait entrer par
+`using .Sous` (`adex`, `spike_burst`… du plugin reservoir). Ces noms sont
+liés chez le joueur en `const`, remplacées à chaque rechargement, au lieu
+d'empiler des `using` : c'est ce qui rendait `adex` ambigu au second
+chargement (test 5b, maintenant `@test`). Les noms d'un joueur restent ceux
+d'avant : `Chaos.lorenz()`, `reservoir.adex(…)`, `adex(…)` nu.
+
+**Le cœur demande des capacités.** Le scope passe par
+`scope_attach`/`scope_graph`, que le plugin reservoir remplit
+(`register_scope_adapter!`) ; `:sc-rediscover` et `:sc-cache-info` sont
+des commandes du plugin sc-discoverer (`register_plugin_command!`), que le
+dispatch `:`, la complétion et la palette trouvent comme les autres ; le
+dossier des sons du joueur est `user_synths_dir()`. FF-PLUGIN-NOMMÉ : 13 →
+0. Tests ajoutés : test 6 (deux plugins ne s'écrasent pas ; un nom repris
+par un autre plugin est signalé), l'adaptateur de scope
+(`test_reservoir.jl`), les commandes du plugin (`test_plugin_rules.jl`,
+`test_command_docs.jl`).
+
+**Écarts avec la décision.**
+
+- Le module n'est pas lié en `Ressac.Plugins.<Nom>` : il est anonyme et
+  rangé dans un registre (`plugin_module`). *Analyse :* lier un nom dans le
+  module du paquet au moment de l'exécution est possible, mais un registre
+  se vide avec les autres (`_reset_registries!`) et ne laisse rien derrière
+  un plugin retiré.
+- Les noms sont encore liés dans `Main` (`_expose_plugin!(Main, …)`) : le
+  module de session est A9. FF-MAIN compte cet appel (le détecteur le
+  reconnaît désormais, directement ou par `invokelatest`). Conséquence
+  jusqu'à A9 : un plugin retiré laisse ses anciens noms dans `Main`.
+- FF-PLUGIN-NOMMÉ ignore la déclaration d'un nom de plugin en `const`
+  (`USER_SYNTHS_PLUGIN = "user-synths"`) : c'est le réglage, pas une
+  répétition.
+- FF-GLOBAUX passe de 179 à 183 (les quatre registres de
+  `plugin_capabilities.jl`) et FF-TESTS-PRIVÉS de 464 à 465
+  (`_capability_registries`, pour que la suite remette ces registres entre
+  deux fichiers). Ces registres sont ceux que demande la décision ; ils
+  suivent la règle d'enregistrement commune (`_register!`).
+
+## Bilan d'A9 (2026-12-21)
+
+**Le code du joueur s'évalue dans `Ressac.Session`.** Un module défini
+dans `src/plugin_session.jl` (`using Ressac`, `using Ressac.SynthDSL`),
+rendu par `player_module()`. Les 9 fichiers qui faisaient `Core.eval(Main,
+…)` (blocs `@dN`, cascade, variations, réserve, `:eval` hors grille,
+aperçu d'une ligne) y évaluent ; le loader y lie les noms des plugins ;
+`:scope reservoir <var>` y cherche la variable ; `live()` ne fait plus
+`using Ressac.SynthDSL` dans `Main`. FF-MAIN : 9 → 0. Tests : le nom
+d'un bloc évalué est dans `Ressac.Session` et pas dans `Main` (test 8) ;
+une image neuve livre `Ressac.Session` vide (test 5c).
+
+**Mesure ajoutée : FF-SYNTHDSL**, 9 fichiers gelés (le code `@synth` du
+joueur et des plugins, évalué dans `SynthDSL`). Les déplacer n'est pas
+fait : ce code est évalué dans `SynthDSL` pour que les noms du DSL s'y
+résolvent (commentaire de `src/modal_synth_library.jl:108`), y compris
+ceux qu'il n'exporte pas ; l'évaluer ailleurs demande de vérifier quels
+noms chaque son utilise. *Analyse :* à
+traiter avec les sous-modules (A10), où `SynthDSL` devient un module
+comme les autres.
+
+**Choix et écarts.**
+
+- Un seul module pour le processus, pas un neuf par session (la décision
+  laissait les deux) : un `restart_live!` garde les variables du joueur,
+  comme avant. *Conséquence :* les noms d'un plugin retiré restent jusqu'à
+  la fin du processus.
+- Le module est rangé dans la couche plugin (`plugin_session.jl`) : le
+  loader y lie les noms des plugins, et la couche plugin est sous live et
+  ui. Le ranger en live faisait dépendre le loader d'une couche plus haute
+  (FF-COUCHES l'a refusé).
+- À la REPL, `Main` ne voit plus les noms du joueur ni ceux des plugins
+  (`Chaos`, `adex`…) : `Ressac.Session.Chaos` ou `using Ressac.Session`
+  ne suffit pas (les noms liés n'y sont pas exportés). *Analyse :* l'usage
+  documenté passe par l'app (`live()`) ; la REPL garde l'API de Ressac
+  (`d!`, `set_pattern!`…), qui ne change pas.
+- `sessions/` n'existe pas dans le dépôt et le wiki n'écrit nulle part
+  `Main.` : rien à migrer côté joueur.
+
+## Bilan d'A10, lots 1 à 4 (2026-12-21)
+
+**Lot 1 : FF-COUCHES vide.** Les 16 dépendances vers le haut venaient
+toutes de `live()`, qui lance l'application, rangée dans `live_boot.jl`
+(couche live). `live()` et `_request_alternate_keys` passent dans
+`src/app_live.jl` (couche ui). Rien d'autre ne bouge.
+
+**Lot 2 : la couche core dans son module, `Ressac.Patterns`.** Les neuf
+fichiers `core_*.jl` et `mix_helpers.jl` sont inclus dans `module
+Patterns` (`src/Ressac.jl`) ; Ressac importe ses 439 noms un à un
+(`import .Patterns: …`, `import` parce que d'autres couches leur ajoutent
+des méthodes). Pour le reste de Ressac, pour les tests et pour le joueur,
+rien ne change. Ce qui change : un fichier core qui appellerait un nom d'une
+couche plus haute échoue maintenant au chargement (le nom n'existe pas
+dans `Patterns`), plus seulement dans FF-COUCHES. Garde-fou ajouté :
+FF-SOUS-MODULES (`test/test_architecture.jl`) échoue si un nom de
+`Patterns` manque à la liste d'import.
+
+**Écart de nom.** Le plan disait `Ressac.Core` ; `Core` est le module de
+Julia (`Core.eval` partout dans Ressac), un sous-module de ce nom le
+masquerait. Même chose pour `IO` (le type de Base) à la couche suivante.
+
+**Lot 3 : la couche io dans `Ressac.Transport`.** Les quatre `io_*.jl`
+(`io_scope.jl` remonte à côté des trois autres : il n'utilisait rien de ce
+qui était inclus entre eux). `Transport` importe les noms de `Patterns` ;
+Ressac importe les 112 que `Transport` définit lui-même. `_advance!`,
+défini en core et en io (FF-DOUBLONS), reste une seule fonction : io lui
+ajoute des méthodes par l'import, comme avant dans l'espace plat.
+FF-SOUS-MODULES couvre les deux modules.
+
+**Lot 4 : la couche synth dans `Ressac.Synth`.** Ses 20 fichiers sont
+regroupés ; trois étaient inclus parmi ceux de l'UI (`synth_audition.jl`,
+`genome_edit.jl`, `sc_synthdef.jl`) et remontent avec les autres. `Synth`
+importe `Patterns`, `Transport` et deux noms de la racine
+(`_project_dir`, `SYNTH_SEEDS_PLUGIN`) ; Ressac importe les 373 noms que
+`Synth` définit. `SynthDSL` devient `Ressac.Synth.SynthDSL`, toujours
+joignable en `Ressac.SynthDSL` (importé), et la racine garde son `using
+.SynthDSL` (fait avant par `synth_library.jl`, inclus à la racine) ;
+`SynthDSL` importe `live_scheduler` et `send_osc` de `Transport`.
+
+**Lot 5 : la couche plugin dans `Ressac.Plugins`.** Les cinq fichiers
+`plugin_*.jl` et `extension_registry.jl` étaient inclus en trois endroits
+de `Ressac.jl` (registre et capacités avant la couche synth, les
+extensions entre deux blocs d'UI, handlers, routage et session plus
+loin) ; ils sont regroupés juste après `Synth`. `Plugins` importe `Patterns`, `Transport`, `Synth`, fait `using
+..SynthDSL` et prend sept noms de la racine (les chemins de `paths.jl`) ;
+Ressac importe les 113 noms que `Plugins` définit. Le module du joueur
+devient `Ressac.Plugins.Session`, toujours joignable en `Ressac.Session`
+(importé) ; il fait `using ...Ressac` et `using ...Ressac.SynthDSL`.
+
+**Lot 6 : la couche live dans `Ressac.Live`.** `live_boot.jl` et
+`live_api.jl` (inclus avant la couche synth) et `mod_links.jl` (inclus
+après les plugins) sont regroupés dans `module Live`, après `Plugins`.
+`Live` importe les quatre couches du dessous, `SynthDSL`, `TOML` (pour
+`midi.toml`) et les chemins ; Ressac importe ses 129 noms, dont les
+macros `@d1`…`@d64`.
+
+**Écart : pas de `Ressac.UI`.** Le plan visait un module par couche,
+ui compris. *Analyse :* un sous-module sert à transformer une flèche
+vers le haut en erreur de chargement ; rien n'est au-dessus de l'ui, un
+module `UI` n'en attraperait aucune. Il coûterait une liste d'import de
+plus (96 fichiers inclus après `Live`) pour séparer l'ui de la racine de
+composition, qui n'a plus que `paths.jl`, les exports et la charge de
+précompilation. La décision des couches laisse ce choix (point 4,
+« ou reste dans la racine »). À reprendre si la racine grossit.
+
+**Lot 7 : Aqua.jl et ExplicitImports.jl** (`test/test_qualite.jl`,
+versions 0.8.19 et 1.15.0, les dernières du registre General au
+2026-12-18). Aqua a trouvé trois choses, corrigées : `every(4, 1, p)`
+était ambigu entre `every(n, f, p)` et `every(n, décalage, f)` (aucune des
+deux n'a de sens, la nouvelle méthode lève une `ArgumentError` qui dit
+quoi écrire) ; `cat(ps::Pattern{T}...)` laissait `T` non lié pour
+`cat()` (au moins un pattern exigé) ; `Test` n'avait pas de borne de
+compat. `Aqua.test_all` passe ensuite sans rien désactiver.
+
+ExplicitImports : quatre vérifications tiennent (imports et accès
+qualifiés via le module propriétaire, pas d'auto-qualification, imports
+explicites de noms publics). Les sous-modules n'ont plus d'import
+implicite (`using Random: Random`, `using Sockets: …` dans `io_osc.jl`).
+Deux mesures sont des cliquets gelés dans le test : les 19 imports
+implicites de la racine (les `using Tachikoma`, `Dates`, `HTTP`… de
+l'UI) et 33 accès qualifiés à des noms non publics (Tachikoma surtout,
+que `tk_patches.jl` corrige, et des internes de Base). Les imports
+« périmés » ne sont pas vérifiés : les listes `import .X: …` reprennent
+tous les noms d'une couche, la plupart inutilisés par la racine par
+construction. *Analyse :* les réduire à ce que la racine et les tests
+utilisent vraiment est un chantier à part, qui toucherait l'API vue
+par `Ressac.nom`. `Ressac.Plugins` reste inanalysable pour
+ExplicitImports (l'`include` dynamique des modules de plugin).
 
 ## A8 et A9 — Plugins et joueur hors de `Main`
 
@@ -394,6 +648,61 @@ chaque vérification désactivée) et ExplicitImports.jl
   nightly.
 - **FF-JET** : `@test_opt` sur le tick, sur le job `min` en exigeant
   `JET.JET_AVAILABLE` (voir `20261221_julia_113_decision.md`).
+
+### Bilan d'A11 (2026-12-21)
+
+**FF-ALLOC** (`test/test_alloc.jl`, en CI). Mesure : `@allocated
+step_to!` sur un scheduler qui envoie dans un puits, 200 ticks de 25 ms
+après 50 de chauffe. Un tick vide allouait 320 octets : `_advance!`
+prenait le verrou par `lock(s.lock) do … end`, dont la fermeture mettait
+ses variables en boîte (`Core.Box`), et créait deux vecteurs vides à
+chaque tick. Passé à `lock … try … finally` et sans vecteur quand il n'y
+a rien à installer : 0 octet, testé strictement. **Écart :** la cible
+« zéro allocation par tick » n'est pas tenue avec des patterns : de 431
+octets/tick (un slot `silence`) à 25 604 (`n + gain`). Ces budgets sont
+gelés (+25 % fait échouer, −25 % demande de les abaisser). La couverture
+et `--check-bounds=yes` ne changent pas ces nombres (mesuré). *Analyse :*
+le gros du coût vient de ce que chaque tick (25 ms) interroge un cycle
+entier de chaque pattern et jette ce qui tombe hors de sa fenêtre : à
+`cps = 0,5`, 80 requêtes du même cycle. Garder la requête d'un cycle
+d'un tick à l'autre serait le levier ; il faut d'abord savoir ce qui la
+rend impure (contexte de session, `slot(n)`, tempo). AllocCheck.jl
+attendra : `invokelatest` et les arguments OSC `Vector{Any}` le feraient
+tout rejeter.
+
+**FF-GIGUE** (`test/perf/gigue.jl`, job nightly). Le vrai scheduler
+tourne en temps réel sur quatre slots (32 événements par cycle) ; la
+sortie note l'heure d'envoi et l'horodatage de chaque bundle. Le retard
+est mesuré au-delà du pire cas sans gigue (`lookahead − période`), en
+fraction de la période du tick. Budget : p99 ≤ 0,5, max ≤ 1 (au-delà,
+l'événement part après son heure). En local (conteneur, 800 ticks, deux
+essais) : p99 0,07, max 0,08 et 0,76. Une chauffe à la main compile
+d'abord requêtes et encodage, sinon les premiers ticks mesurent le
+compilateur (p99 19 périodes sans elle). **Écart :** 2·10⁴ ticks (8
+minutes) au lieu de 10⁵ (42 minutes) par nuit.
+
+**FF-RENDU** (`test/perf/rendu.jl`). Une app neuve peint dans le tampon
+d'un `TestBackend` 120×40 (`pre_render!` puis `view`). Dans la suite,
+sur chaque PR : affiché seulement. En nightly : la médiane doit tenir
+sous 8 ms, la moitié d'une frame à 60 Hz ; en local elle est de 0,3 à
+0,6 ms. **Écart :** ni BenchmarkTools ni AirspeedVelocity, un `@elapsed`
+sur 200 frames suffit à attraper un ordre de grandeur ; le suivi fin
+d'une PR à l'autre reste à faire.
+
+**FF-JET** (`test/test_jet.jl`). `JET.report_opt(step_to!, …)` filtré
+sur Ressac : 10 rapports de dispatch dynamique (arguments OSC
+`Vector{Any}`, dictionnaire de `Pattern` abstraits, observateurs
+stockés, `task_local_storage` du contexte de session). Plafond gelé à
+10. Sous Julia 1.12–1.14, JET doit être disponible ; au-delà, le test se
+saute.
+
+**Le job nightly** (`.github/workflows/nightly.yml`) : chaque nuit à
+3 h 37 UTC et à la main, jeton en lecture seule, actions épinglées par
+SHA comme `CI.yml`. Selon la doc GitHub (« Events that trigger
+workflows », § `schedule`), il ne tourne que sur la branche par défaut,
+donc pas avant la fusion ; il peut être retardé aux heures chargées
+(d'où la minute 37) et, le dépôt étant public, il se désactive après
+60 jours sans activité.
 
 ## Ce que ce plan ne fait pas
 

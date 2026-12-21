@@ -24,7 +24,7 @@ function _dr_app()
     tb = Tachikoma.TestBackend(140, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 140, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     ws = Ressac.current_workspace(app.workspaces)
     for leaf in Ressac._all_leaves(ws.tree)
         if any(t -> t isa Ressac.EditorPane, leaf.tabs)
@@ -38,7 +38,7 @@ end
 _drkey(app, c::Char) = Tachikoma.update!(app, Tachikoma.KeyEvent(c))
 _drkey(app, s::Symbol) = Tachikoma.update!(app, Tachikoma.KeyEvent(s))
 function _drscreen(app, tb, frame)
-    Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame)
+    Tachikoma.reset!(tb.buf); _frame!(app, frame)
     join((Tachikoma.row_text(tb, y) for y in 1:40), "\n")
 end
 _drmsgs(mock) = [Ressac.decode_message(b) for b in mock.sent]
@@ -275,7 +275,7 @@ end
         @test Ressac._sound_write!(Ressac._current_sound(app), _DR_SRC)
         _drkey(app, 'X')                                     # la DOC du son, à droite ; le clavier reste dans le texte
         sdoc = Ressac._sound_doc(app)
-        @test app.volet === :son && sdoc !== nothing && Ressac._focused_role(app) === :synth
+        @test app.volet.which === :son && sdoc !== nothing && Ressac._focused_role(app) === :synth
         leaves() = collect(Ressac._all_leaves(Ressac.current_workspace(app.workspaces).tree))
         nleaves = length(leaves()); ntabs = sum(l -> length(l.tabs), leaves())
         _drkey(app, 'D')
@@ -303,13 +303,13 @@ end
         Tachikoma.set_text!(Ressac._patterns_editor(app), "@synth :mouse (freq=220, cutoff=800, release=0.1) saw(:freq)\n")
         d = Ressac.drone_start!(:mouse, :mouse, :mouse_drone, "", names, defs)
         _drscreen(app, tb, frame)
-        @test [h[4] for h in app.modul_hits] == ["mouse.freq", "mouse.cutoff", "mouse.release"]
-        (y, x1, x2, _) = app.modul_hits[2]
+        @test [h[4] for h in app.screen.modul_hits] == ["mouse.freq", "mouse.cutoff", "mouse.release"]
+        (y, x1, x2, _) = app.screen.modul_hits[2]
         wheel(x, y, b) = Tachikoma.update!(app, Tachikoma.MouseEvent(x, y, b, Tachikoma.mouse_press, false, false, false))
         wheel(x1 + 3, y, Tachikoma.mouse_scroll_up)
         @test isapprox(d.values[:cutoff], 800 * 2^(1 / 24); rtol = 1e-5)
         @test Ressac.modul_state(app) === nothing                                       # sans entrer dans le mode
-        (y, x1, x2, _) = app.modul_hits[1]
+        (y, x1, x2, _) = app.screen.modul_hits[1]
         wheel(x1, y, Tachikoma.mouse_scroll_down)
         @test isapprox(d.values[:freq], 220 * 2^(-1 / 24); rtol = 1e-5)
         @test d.values[:release] == 0.1

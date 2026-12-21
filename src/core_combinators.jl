@@ -336,7 +336,9 @@ function cat(ps::Vector{<:Pattern{T}}) where {T}
     end)
 end
 
-cat(ps::Vararg{Pattern{T}}) where {T} = cat(collect(ps))
+# Au moins un pattern : sans argument, `T` ne serait lié à rien (Aqua,
+# « unbound type parameters ») et `cat()` tomberait ici au lieu de Base.
+cat(p::Pattern{T}, ps::Vararg{Pattern{T}}) where {T} = cat(Pattern{T}[p, ps...])
 
 """
     gate(name::Symbol, p::Pattern{Symbol}) -> Pattern{Symbol}

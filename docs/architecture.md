@@ -58,6 +58,14 @@ chaque couche devient un sous-module Julia (`Ressac.Core`, `Ressac.IO`,
 ne peut faire `using ..X` que vers une couche plus basse ; une flèche vers
 le haut devient une erreur de chargement au lieu d'une ligne de baseline.
 
+*Noms.* `Core` et `IO` sont déjà pris par Julia (`Core.eval`, le type
+`IO`) : dans Ressac, un sous-module de ce nom les masquerait. La couche
+core est donc `Ressac.Patterns`, la couche io `Ressac.Transport` ; la
+couche synth est `Ressac.Synth`, la couche plugin `Ressac.Plugins`, la
+couche live `Ressac.Live` (faits, A10 lots 2 à 6). La couche ui reste
+dans la racine : aucune couche n'est au-dessus d'elle, un module de plus
+n'y attraperait aucune flèche (la décision le permet, point 4).
+
 ## 3. Les règles
 
 Chaque règle : l'énoncé, pourquoi, comment elle se mesure, où on en est.
@@ -79,9 +87,10 @@ demande donc de connaître toute l'app.
 qu'il appelle ou lit, et signale ceux qui sont définis dans une couche plus
 haute.
 
-*État :* 16 dépendances vers le haut, gelées (`layer_violations` dans la
-baseline) : `live_boot.jl` → 15 fonctions de l'UI et le type `RessacApp`.
-Les couches `core` et `io` n'en ont plus depuis l'étape A2 (2026-12-18,
+*État :* **aucune** dépendance vers le haut depuis l'étape A10
+(2026-12-21) : les 16 qui restaient venaient de `live()`, la racine de la
+TUI, rangée dans `live_boot.jl` ; elle est passée dans `app_live.jl`
+(couche ui). Les couches `core` et `io` n'en ont plus depuis l'étape A2 (2026-12-18,
 41 auparavant), la couche `synth` depuis l'étape A4 (2026-12-19, 6
 auparavant). Les hooks qui les remplacent :
 
@@ -131,7 +140,8 @@ partout ; un objet passé en argument dit qui y a accès.
 construits dans un `let`, instances d'une `mutable struct` de `src/`, et
 globaux non constants ; les verrous ne comptent pas). Limites au § 4.3.
 
-*État :* 179 entrées gelées (`mutable_globals`), dont une partie sont des
+*État :* 183 entrées gelées (`mutable_globals`, dont les 4 registres de
+plugins ajoutés par A8), dont une partie sont des
 tables constantes en pratique. Décision :
 [`20261218_etat_possede_decision.md`](journal/20261218_etat_possede_decision.md).
 
@@ -184,9 +194,10 @@ isole chaque slot (un slot qui lève est muté, les autres jouent), et
 n'appelle que des fonctions de sa couche ou des hooks. Elle ne fait aucune
 I/O autre que l'envoi UDP.
 
-*Mesure :* FF-COUCHES pour les appels ; à venir **FF-ALLOC** (zéro
-allocation par tick après chauffe) et **FF-GIGUE** (retard sur l'échéance,
-p99 et max), voir § 4.
+*Mesure :* FF-COUCHES pour les appels ; **FF-ALLOC** (un tick vide
+n'alloue rien, les autres ont un budget gelé : zéro reste la cible),
+**FF-GIGUE** (retard sur l'échéance, p99 et max, en nightly) et
+**FF-JET** (plafond de dispatch dynamique), voir § 4.
 
 ### R6 — Un seul mode à la fois
 
@@ -196,15 +207,18 @@ plus une éventuelle superposition liée à un buffer (visuel, placeholders).
 Une combinaison impossible ne doit pas être représentable.
 
 *Mesure :* **FF-MODES** (les champs de `RessacApp` qui encodent un mode).
-*État :* 4 champs gelés (`app_mode_fields`), cible 1. Décision :
+*État :* cible atteinte (A5, 2026-12-21) : `app_mode_fields` = `mode` et
+`overlay`, gelés. Décision :
 [`20261218_mode_unique_decision.md`](journal/20261218_mode_unique_decision.md).
 Le champ `mode` (`InputMode`, `src/app_input_mode.jl`) porte depuis A5 la
 pause, le piano, le tap, la boucle, MODUL, le mode pane (un global,
 `_PANE_MODE`, partagé par toutes les apps jusque-là) et les touches qui
 attendent la suivante (`PendingMode` : leader, `f`/`t`, `gc`, objet texte,
 atelier), et la modale ouverte (`ModalMode(kind, ret)`, qui rend en se
-fermant le mode qu'elle recouvre). Reste la superposition (visuel,
-placeholders) et `vim_in_insert`.
+fermant le mode qu'elle recouvre). La superposition est le champ `overlay`
+(`VisualSel` ou `Placeholders`, un seul à la fois, lié à son buffer). Le
+`.` de vim garde son état dans `vim::VimRepeat` : ce n'est pas un mode,
+l'insertion elle-même est `ed.mode` dans le `CodeEditor`.
 
 ### R7 — L'app est faite de parties
 
@@ -212,12 +226,18 @@ placeholders) et `vim_in_insert`.
 sous-structure qui a un nom et un responsable (l'état d'une modale, du
 piano, du tap, de l'atelier…).
 
-*Mesure :* **FF-APP** (`fieldcount(RessacApp)`). *État :* 123, gelé
+*Mesure :* **FF-APP** (`fieldcount(RessacApp)`). *État :* 45, gelé ;
+objectif ≤ 60 atteint à l'étape A6 (2026-12-21). Les parties sont dans
+`src/app_parts.jl` : une par modale qui a plus qu'un picker (`SccodeState`,
+`BrowserState`, `EvolveState`, `AudioOut`…), `Completion`, `SlotState`,
+`SessionInfo`, `ScreenCache` (ce que le dernier rendu laisse : caches et
+zones cliquables) et quelques autres ; `RessacApp` les range par thème
+(mode de saisie, modales, session et slots, écran). Avant A6 : 110
 (142 avant A5 : les 13 champs du piano, du tap et de la pause sont devenus
 `mode`, `piano::PianoState` et `tap::TapState` ; `loop`, `modul`, les
-cinq `pending_*`, `modal` et `help_return` sont entrés dans `mode`).
-L'état de chaque modale (environ 35 champs) devient une partie à
-l'étape A6.
+cinq `pending_*`, `modal` et `help_return` sont entrés dans `mode` ; les
+neuf champs du visuel et des trous de snippet sont `overlay`, les six du
+`.` de vim sont `vim::VimRepeat`).
 
 ### R8 — Dessiner ne change rien
 
@@ -227,9 +247,16 @@ dans un `tick!` appelé avant `view`. Les zones cliquables calculées au
 rendu sont rendues comme une valeur (une *HitMap*), pas écrites dans
 l'app.
 
-*Mesure :* à venir, **FF-VUE**. *État :* non respectée : `view` vide les
-files, incrémente `m.tick`, appelle les `*_tick!` et publie des caches
-(`src/app_view.jl`).
+*Mesure :* **FF-VUE** (`test/test_view_pure.jl`). *État :* respectée depuis
+A7 (2026-12-21), avec deux limites. `tick!(m, now)` (`src/app_tick.jl`)
+porte les effets d'une frame ; Tachikoma l'appelle par `pre_render!`, juste
+avant `view`. Le rendu écrit encore dans `m.screen` (`ScreenCache` : caches
+et zones cliquables), la seule partie exclue de la mesure : Tachikoma
+appelle `view(model, frame)` sans rien en attendre, et la souris passe par
+`update!`, donc la *HitMap* reste dans l'app, dans une partie désignée,
+plutôt qu'en valeur rendue. Et la largeur des volets (`_volet_follow_width!`,
+`_fiche_fit_width!`) se règle au rendu, seul moment où la taille de
+l'écran est connue ; elle ne bouge qu'au changement de taille.
 
 ### R9 — Le cœur ne connaît pas les plugins par leur nom
 
@@ -243,8 +270,14 @@ que le charger une fois.
 
 *Mesure :* **FF-PLUGIN-NOMMÉ** ; **FF-RELOAD** (charger deux fois le
 même plugin, ou `restart_live!`, donne les mêmes registres et les mêmes
-liaisons ; `test/test_frontieres.jl`, tests 5 à 5c). *État :* 13 entrées
-gelées (`plugin_name_refs`). Décision :
+liaisons ; `test/test_frontieres.jl`, tests 5 à 6). *État :* **vide**
+depuis A8 (`plugin_name_refs`) : chaque plugin a son module
+(`plugin_module`), le scope demande `scope_attach`/`scope_graph` aux
+adaptateurs que les plugins enregistrent, `:sc-rediscover` et
+`:sc-cache-info` sont des commandes du plugin sc-discoverer
+(`register_plugin_command!`), et les noms des deux plugins que remplit le
+joueur sont déclarés une fois, en constantes (`USER_SYNTHS_PLUGIN`,
+`SYNTH_SEEDS_PLUGIN`, `src/paths.jl`). Décision :
 [`20261218_plugins_bac_a_sable_decision.md`](journal/20261218_plugins_bac_a_sable_decision.md).
 
 ### R10 — Le code du joueur s'évalue dans un bac à sable
@@ -258,7 +291,11 @@ sort pas de son slot.
 `Main.eval`, `@eval Main`) ;
 **FF-SANDBOX** (un slot qui lève ne prive les autres d'aucune fenêtre ;
 `test/test_frontieres.jl`, test 9). Pas encore mesuré : une boucle longue
-du joueur, qui bloque tout le tick. *État :* 9 fichiers gelés (`main_eval_sites`).
+du joueur, qui bloque tout le tick. *État :* **vide** depuis A9
+(`main_eval_sites`) : le code du joueur s'évalue dans `Ressac.Session`
+(`player_module()`, `src/plugin_session.jl`), où le loader lie aussi les
+noms des plugins. Reste le code `@synth`, évalué dans `SynthDSL` : mesuré
+par **FF-SYNTHDSL** (9 fichiers gelés, `synthdsl_eval_sites`).
 
 ### R11 — Les tests parlent à l'API
 
@@ -329,31 +366,37 @@ qui note la variance d'un job à l'autre).
 | FF-INCLUDES | R2 | chaque fichier inclus une fois, pas d'include fantôme | parse de `Ressac.jl` | statique, atomique | CI | **en place** |
 | FF-RANGEMENT | R2 | chaque fichier a une couche | `layers.toml` | statique | CI | **en place** |
 | FF-COUCHES | R1 | noms utilisés venant d'une couche plus haute | parse des fichiers, propriétaire de chaque nom | statique, holiste | CI | **en place**, 16 gelées |
-| FF-GLOBAUX | R3 | conteneurs mutables et globaux non constants | parse | statique | CI | **en place**, 179 gelés |
+| FF-GLOBAUX | R3 | conteneurs mutables et globaux non constants | parse | statique | CI | **en place**, 183 gelés |
 | FF-TÂCHES | R4 | sites `@async` / `@spawn` / `Task` / `Timer(f, …)`, par fichier | parse | statique | CI | **en place**, 5 fichiers gelés |
-| FF-MODES | R6 | champs de mode de `RessacApp` | `fieldnames` | statique | CI | **en place**, 4 gelés |
-| FF-APP | R7 | nombre de champs de `RessacApp` | `fieldcount` | statique | CI | **en place**, 123 |
-| FF-PLUGIN-NOMMÉ | R9 | `Main.X` et noms de dossiers de plugins dans `src/` | parse | statique | CI | **en place**, 13 gelés |
-| FF-MAIN | R10 | `Core.eval(Main, …)`, `include(Main, …)`, `@eval Main`, par fichier | parse | statique | CI | **en place**, 9 fichiers gelés |
-| FF-TESTS-PRIVÉS | R11 | noms privés de Ressac atteints par `test/` | regex | statique | CI | **en place**, 464 gelés |
+| FF-MODES | R6 | champs de mode de `RessacApp` | `fieldnames` | statique | CI | **en place**, `mode` et `overlay` (cible) |
+| FF-APP | R7 | nombre de champs de `RessacApp` | `fieldcount` | statique | CI | **en place**, 45 (objectif ≤ 60 atteint) |
+| FF-PLUGIN-NOMMÉ | R9 | `Main.X` et noms de dossiers de plugins dans `src/` (hors leur déclaration en `const`) | parse | statique | CI | **en place**, vide (A8) |
+| FF-MAIN | R10 | `Core.eval(Main, …)`, `include(Main, …)`, `@eval Main`, `_expose_plugin!(Main, …)`, par fichier | parse | statique | CI | **en place**, vide (A9) |
+| FF-SYNTHDSL | R10 | `Core.eval(SynthDSL, …)`, `include_string(SynthDSL, …)`, direct ou par `invokelatest`, par fichier | parse | statique | CI | **en place** (A9), 9 fichiers gelés |
+| FF-TESTS-PRIVÉS | R11 | noms privés de Ressac atteints par `test/` | regex | statique | CI | **en place**, 465 gelés |
 | FF-DOUBLONS | R1 | noms définis dans deux couches (ils échappent à FF-COUCHES) | parse | statique | CI | **en place**, 5 gelés |
 | FF-CARTE | R12 | la carte du wiki nomme tout `src/`, rien de fantôme | regex | statique | CI | **en place** |
-| FF-RELOAD | R9 | charger un plugin deux fois, ou `restart_live!` = même état ; `using Ressac` part de registres vides | test de comportement | dynamique | CI | **en place** (`test_frontieres.jl`) |
+| FF-RELOAD | R9 | charger un plugin deux fois, ou `restart_live!` = même état ; `using Ressac` part de registres vides ; deux plugins `[julia]` ne s'écrasent pas | test de comportement | dynamique | CI | **en place** (`test_frontieres.jl`, tests 5 à 6, sans `@test_broken` depuis A8) |
 | FF-SANDBOX | R10 | une erreur du joueur ne fait perdre aucune fenêtre aux autres slots | injection d'erreur, `step_to!` | dynamique | CI | **en place** pour l'erreur ; la boucle longue reste à mesurer |
-| FF-VUE | R8 | `view` ne modifie pas l'app | comparaison avant/après un rendu sur `TestBackend` | dynamique | CI | à écrire (plan A7) |
-| FF-ALLOC | R5 | zéro allocation par tick après chauffe | `@allocated`, puis [AllocCheck.jl](https://julialang.github.io/AllocCheck.jl/dev) | dynamique + statique | CI | à écrire (plan A11) |
-| FF-GIGUE | R5, § 1 | retard des ticks sur l'échéance (p99, max, part en retard) | harnais sans terminal, 10⁵ ticks | dynamique | nightly | à écrire (plan A11) |
-| FF-RENDU | R8 | temps d'une frame 120×40 | BenchmarkTools, AirspeedVelocity | dynamique | PR informatif, nightly bloquant | à écrire (plan A11) |
-| FF-AQUA | hygiène | ambiguïtés, piraterie, dépendances obsolètes, compat, tâches persistantes | [Aqua.jl](https://juliatesting.github.io/Aqua.jl/dev) `test_all` | statique | CI | à brancher (plan A10) |
-| FF-IMPORTS | R1 | imports explicites et accès qualifiés publics entre sous-modules | [ExplicitImports.jl](https://juliatesting.github.io/ExplicitImports.jl/stable/api) | statique | CI | après les sous-modules (A10) |
-| FF-JET | R5 | dispatch dynamique sur le chemin chaud | [JET.jl](https://aviatesk.github.io/JET.jl/dev) `@test_opt` | statique | CI, job `min` (JET exigé) | à brancher (A11) |
+| FF-VUE | R8 | `view` ne modifie pas l'app (hors `m.screen`) | empreinte de l'état avant/après un rendu sur `TestBackend`, cinq situations | dynamique | CI | **en place** (A7) |
+| FF-ALLOC | R5 | zéro allocation par tick après chauffe | `@allocated` (`test/test_alloc.jl`) ; AllocCheck.jl pas encore | dynamique | CI | branché (A11) : tick vide = 0 octet, 5 scénarios à budget gelé (+25 %) |
+| FF-GIGUE | R5, § 1 | retard des ticks sur l'échéance (p99, max, part en retard) | `test/perf/gigue.jl`, 2·10⁴ ticks | dynamique | nightly | branché (A11) : p99 ≤ 0,5 période, max ≤ 1 |
+| FF-RENDU | R8 | temps d'une frame 120×40 | `test/perf/rendu.jl` (`@elapsed`, médiane de 200 frames) | dynamique | PR informatif, nightly bloquant | branché (A11) : budget 8 ms |
+| FF-AQUA | hygiène | ambiguïtés, piraterie, dépendances obsolètes, compat, tâches persistantes | [Aqua.jl](https://juliatesting.github.io/Aqua.jl/dev) `test_all` | statique | CI (`test/test_qualite.jl`) | branché (A10), rien de désactivé |
+| FF-IMPORTS | R1 | imports explicites et accès qualifiés publics entre sous-modules | [ExplicitImports.jl](https://juliatesting.github.io/ExplicitImports.jl/stable/api) | statique | CI (`test/test_qualite.jl`) | branché (A10) : 4 vérifications tenues, imports implicites de la racine et accès non publics en cliquet, imports périmés non vérifiés |
+| FF-JET | R5 | dispatch dynamique sur le chemin chaud | [JET.jl](https://aviatesk.github.io/JET.jl/dev) `@test_opt` | statique | CI, tout job où `JET.JET_AVAILABLE` (`test/test_jet.jl`) | branché (A11) : `report_opt` de `step_to!`, plafond 10 rapports |
 
 *Analyse :* pourquoi des tests maison plutôt qu'un outil. Julia n'a pas
 d'équivalent d'ArchUnit ou d'import-linter (pas trouvé dans la recherche
 du 2026-12-18). Tant que tout vit dans un seul module, ExplicitImports ne
 voit pas de frontière à vérifier : c'est le parse des fichiers qui en tient
-lieu. Une fois les sous-modules en place, FF-IMPORTS remplace FF-COUCHES
-pour les flèches entre modules.
+lieu. *Correction (A10, 2026-12-21) :* on avait écrit que FF-IMPORTS
+remplacerait FF-COUCHES une fois les sous-modules en place. Ce n'est pas
+le cas : ce sont les sous-modules eux-mêmes qui refusent une flèche vers
+le haut au chargement (le nom n'existe pas encore) ; ExplicitImports ne
+connaît pas l'ordre des couches. Un accès qualifié `Ressac.f` écrit dans
+une couche basse passerait les deux ; FF-COUCHES le voit encore, elle
+reste.
 
 ### 4.3 Les limites connues des mesures
 
@@ -374,17 +417,17 @@ pour les flèches entre modules.
   `DEFAULT_SCHEDULER_HOOKS` lui échappaient.
 - **FF-TÂCHES** et **FF-MAIN** comptent par fichier : un site déplacé d'une
   fonction à l'autre du même fichier ne se voit pas.
-- **FF-MAIN** ne voit pas l'évaluation dans `SynthDSL` : 9 sites
-  (`Core.eval(SynthDSL, …)`, `include_string(SynthDSL, …)`, et un
-  `invokelatest(Core.eval, SynthDSL, …)` dans `synth_explainer.jl`) y
-  posent le code `@synth` du joueur, ce qui va aussi contre R10. Ils sont listés par
-  le plan (étape A9), pas encore mesurés.
+- L'évaluation dans `SynthDSL` (9 sites, dont un
+  `invokelatest(Core.eval, SynthDSL, …)` dans `synth_explainer.jl`) pose
+  le code `@synth` du joueur dans le module du DSL, ce qui va aussi contre
+  R10. Depuis A9, **FF-SYNTHDSL** les compte et les gèle ; les déplacer
+  reste à faire.
 - **FF-TESTS-PRIVÉS** lit le texte : un nom cité en commentaire compte.
 - JET 0.13 couvre Julia 1.12 à 1.14 et charge des coquilles vides
   au-delà ([README de JET](https://github.com/aviatesk/JET.jl), « Julia
-  compatibility and versioning ») : FF-JET tourne sur le job `min` en
-  exigeant `JET.JET_AVAILABLE` (pas de faux vert), et le job `1` la saute
-  quand JET n'est pas disponible.
+  compatibility and versioning ») : FF-JET exige `JET.JET_AVAILABLE`
+  sous Julia 1.12 à 1.14 (pas de faux vert) et se saute au-delà ; tant
+  que `min` et `1` sont en 1.13, les deux jobs (et celui de nix) la font.
 
 ## 5. Les décisions en vigueur
 

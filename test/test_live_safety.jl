@@ -139,7 +139,7 @@ _count_sound(mock, name) = count(b -> occursin("\0$(name)\0", String(copy(b))), 
         _exec_ex_command!(app, "cps Inf")
         @test app.scheduler.cps == 0.5
         @test any(l -> occursin("[ERROR] cps", l), app.logs)
-        Tachikoma.view(app, frame)
+        _frame!(app, frame)
         @test !any(l -> occursin("[ERROR] affichage", l), app.logs)
     end
 
@@ -225,16 +225,16 @@ _count_sound(mock, name) = count(b -> occursin("\0$(name)\0", String(copy(b))), 
         leaf = Ressac._find_leaf_by_id(ws.tree, ws.focused_pane)
         leaf.tabs[leaf.current_tab] = _BoomPane()
         # Rendu : l'erreur se lit dans le journal, la pane voisine est dessinée.
-        Tachikoma.view(app, frame)
+        _frame!(app, frame)
         @test any(l -> occursin("affichage de la pane « boom »", l) && occursin("rendu cassé", l), app.logs)
         # Souris : idem.
-        rects = Ressac._workspace_rects(app, ws, app._last_ws_area)
+        rects = Ressac._workspace_rects(app, ws, app.screen.ws_area)
         r = rects[leaf.id]
         _mouse!(app, r.x + 2, r.y + 2)
         @test any(l -> occursin("[ERROR] souris", l) && occursin("souris cassée", l), app.logs)
         # L'app est toujours pilotable.
         @test app.quit == false
-        Tachikoma.view(app, frame)
+        _frame!(app, frame)
     end
 
     @testset "L11/S13 — une règle d'enregistrement, sous verrou" begin
@@ -311,7 +311,7 @@ _count_sound(mock, name) = count(b -> occursin("\0$(name)\0", String(copy(b))), 
         app, frame = _new_app()
         Ressac._active_editor(app).mode = :normal
         Ressac.cmd_split!(app.workspaces, "log", Dict{String,Any}())
-        Tachikoma.view(app, frame)
+        _frame!(app, frame)
         @test !(Ressac._focused_pane_impl(app) isa Ressac.EditorPane)
 
         _exec_ex_command!(app, "pause")

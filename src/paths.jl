@@ -20,3 +20,17 @@ end
 _config_dir()  = _env_dir("RESSAC_CONFIG_DIR", joinpath(homedir(), ".config", "ressac"))
 _cache_dir()   = _env_dir("RESSAC_CACHE_DIR",  joinpath(homedir(), ".cache",  "ressac"))
 _project_dir() = pwd()
+
+# Les deux plugins que le joueur remplit lui-même, dans le projet : ses sons
+# (`:save-synth`, `:import-sc`, l'explorateur) et les graines de
+# l'explorateur génétique. Leur nom se déclare ici, une fois : le reste de
+# src/ passe par ces constantes et ces fonctions (règle R9, étape A8).
+const USER_SYNTHS_PLUGIN = "user-synths"
+const SYNTH_SEEDS_PLUGIN = "synth-seeds"
+
+"""
+    user_synths_dir() -> String
+
+Le dossier des sons du joueur : `plugins/user-synths/` du projet courant.
+"""
+user_synths_dir() = joinpath(_project_dir(), "plugins", USER_SYNTHS_PLUGIN)

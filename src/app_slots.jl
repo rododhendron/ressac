@@ -13,9 +13,9 @@ function _slot_blocks(m::RessacApp)
     ed = _patterns_editor(m)
     ed === nothing && return SlotBlock[]
     h = hash(ed.lines)
-    m.slot_scan[1] == h && return m.slot_scan[2]
+    m.slots.scan[1] == h && return m.slots.scan[2]
     (blocks, _) = _scan_slot_blocks([String(l) for l in ed.lines])
-    m.slot_scan = (h, blocks)
+    m.slots.scan = (h, blocks)
     return blocks
 end
 
@@ -35,14 +35,14 @@ function _slot_lines(m::RessacApp)
     for b in blocks
         is_live = get(live, b.slot, nothing) === b
         pat = get(playing, b.slot, nothing)
-        err = get(m.slot_errors, b.slot, nothing)
+        err = get(m.slots.errors, b.slot, nothing)
         st = _slot_state(b, is_live; playing = pat !== nothing,
                          cut = haskey(_APP_MUTED_PATTERNS, b.slot),
-                         evaluated = get(m.slot_evaluated, b.slot, nothing), error = err)
+                         evaluated = get(m.slots.evaluated, b.slot, nothing), error = err)
         sounding = st === :playing || st === :modified
         push!(out, SlotLine(b.slot, b.row, b.last_row, st,
                             sounding && _slot_held(b.slot),
-                            sounding && haskey(m.slot_offgrid, b.slot),
+                            sounding && haskey(m.slots.offgrid, b.slot),
                             sounding ? _slot_onsets(m, b.slot, pat, cyc) : 0,
                             st === :error ? err : nothing))
     end
@@ -77,14 +77,14 @@ par slot et par cycle, pas par image.
 function _slot_onsets(m::RessacApp, slot::Symbol, pat, cyc::Int)
     pat === nothing && return 0
     key = objectid(pat)
-    c = get(m.slot_density, slot, nothing)
+    c = get(m.slots.density, slot, nothing)
     (c !== nothing && c[1] == cyc && c[2] == key) && return c[3]
     n = try
         length(preview_query(pat, cyc, cyc + 1))
     catch
         0
     end
-    m.slot_density[slot] = (cyc, key, n)
+    m.slots.density[slot] = (cyc, key, n)
     return n
 end
 
@@ -94,9 +94,9 @@ end
 # `phase` : où commence son cycle 0 s'il a été lancé hors de la grille
 # (`Entrée`, la boucle) — gardé pour que le démute le remette au même endroit.
 function _slot_evaluated!(m::RessacApp, slot::Symbol, src::AbstractString; phase = nothing)
-    m.slot_evaluated[slot] = String(src)
-    phase === nothing ? delete!(m.slot_offgrid, slot) : (m.slot_offgrid[slot] = phase[1])
-    delete!(m.slot_errors, slot)
+    m.slots.evaluated[slot] = String(src)
+    phase === nothing ? delete!(m.slots.offgrid, slot) : (m.slots.offgrid[slot] = phase[1])
+    delete!(m.slots.errors, slot)
     # `|> scope()` : l'onde de la sortie doit arriver pour être dessinée.
     (occursin(r"\bscope\s*\(", src) && scope_type() === :off) && _app_scope_set!(:wave)
     _note_played!(src)
@@ -106,7 +106,7 @@ end
 # Le bloc a échoué. Ce qui jouait avant continue (`kept`), ou rien ne jouait.
 function _slot_failed!(m::RessacApp, slot::Symbol, src::AbstractString, message::AbstractString)
     kept = pattern_get(m.scheduler, slot) !== nothing
-    m.slot_errors[slot] = SlotError(String(src), String(message), kept)
+    m.slots.errors[slot] = SlotError(String(src), String(message), kept)
     return nothing
 end
 
@@ -114,9 +114,9 @@ end
 # l'erreur porte sur le texte qui jouait.
 function _absorb_faults!(m::RessacApp)
     for (slot, why) in _drain_faults!()
-        src = get(m.slot_evaluated, slot, nothing)
+        src = get(m.slots.evaluated, slot, nothing)
         src === nothing && continue
-        m.slot_errors[slot] = SlotError(src, why, false)
+        m.slots.errors[slot] = SlotError(src, why, false)
     end
     return nothing
 end
@@ -131,7 +131,7 @@ la ligne — et ce qui jouait avant continue.
 function _eval_slot_block!(m::RessacApp, slot::Symbol, src::AbstractString; phase = nothing)
     try
         ex = Meta.parse(src)
-        _with_slot_phase(() -> Core.eval(Main, ex), phase)
+        _with_slot_phase(() -> Core.eval(player_module(), ex), phase)
         _slot_evaluated!(m, slot, src; phase = phase)
         return true
     catch e

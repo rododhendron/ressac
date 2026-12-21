@@ -95,10 +95,10 @@ _ao_has(osc, addr) = any(b -> occursin(addr, String(copy(b))), osc.sent)
                 _exec_ex_command!(app, "casque")
                 @test occursin("pas de casque choisi", app.logs[end]) && !Ressac._audio_settings().preview
                 _exec_ex_command!(app, "sorties")
-                @test Ressac.modal_kind(app) === :outputs && length(app.audio_graph.sinks) == 4
-                Tachikoma.view(app, frame)
+                @test Ressac.modal_kind(app) === :outputs && length(app.audio.graph.sinks) == 4
+                _frame!(app, frame)
                 buf = frame.buffer
-                screen() = (Tachikoma.view(app, frame); join((join(buf.content[Tachikoma.buf_index(buf, x, y)].char for x in 1:buf.area.width) for y in 1:buf.area.height), "\n"))
+                screen() = (_frame!(app, frame); join((join(buf.content[Tachikoma.buf_index(buf, x, y)].char for x in 1:buf.area.width) for y in 1:buf.area.height), "\n"))
                 scr = screen()
                 @test occursin("SORTIES", scr) && occursin("USB Audio Speakers", scr) && occursin("Bluetooth : le son arrive en retard", scr)
                 @test occursin("Pas de casque", scr)

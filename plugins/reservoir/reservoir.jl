@@ -132,6 +132,19 @@ include("route_spectral.jl")
 include("route_pool.jl")
 include("route_rate.jl")
 
+# ── Ce que le scope de Ressac sait en montrer ────────────────────────
+# `:scope reservoir <var>` et `:scope reservoir-graph` passent par cet
+# adaptateur : le cœur ne nomme pas ce plugin (règle R9, étape A8). D'un
+# groupe couplé, on montre le membre de sortie.
+function _scope_target(obj, capacity::Integer)
+    target = obj isa CoupledReservoirs ? obj.members[obj.output_idx] : obj
+    applicable(record_history!, target, Int(capacity)) || return nothing
+    record_history!(target, Int(capacity))
+    return target
+end
+_scope_graph(t) = t isa AdExReservoir ? (t.W, t.N) : nothing
+Ressac.register_scope_adapter!(:reservoir, _scope_target; graph = _scope_graph)
+
 # ── La chauffe ───────────────────────────────────────────────────────
 # Julia compile une fonction à son premier appel : sans ça, le premier
 # réservoir qu'on évalue gèle l'écran (sa construction) puis fait bégayer le
@@ -166,13 +179,13 @@ _other_thread() = Threads.threadpool() === :interactive || Threads.nthreads(:def
 
 end # module Reservoir
 
-# JS-style namespace alias so `reservoir.adex(...)` works at top level.
-# `const` redéfinie à chaque rechargement, comme `chaos` (plugins/chaos/chaos.jl).
+# JS-style namespace alias so `reservoir.adex(...)` works for the player.
+# Ce fichier est inclus dans un module neuf à chaque chargement
+# (`plugin_module("reservoir")`, étape A8) : rien ne s'empile au rechargement.
 const reservoir = Reservoir
 
-# Auto-import exported names so users don't have to type
-# `Reservoir.spike_burst(...)` or `using Main.Reservoir: drive_*` in
-# every starter / live buffer. After this line, `adex`, `spike_burst`,
-# `modulator`, `spectral_cloud`, `drive_const`, `drive_sin`, … are all
-# callable bare from Main.
+# Les noms exportés par `Reservoir` (`adex`, `spike_burst`, `modulator`,
+# `drive_*`…) se tapent nus : le loader montre au joueur ce que ce `using`
+# fait entrer (`plugin_exports`), en liaisons constantes remplacées à chaque
+# rechargement.
 using .Reservoir

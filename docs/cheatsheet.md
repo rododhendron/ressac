@@ -255,9 +255,13 @@ tags = ["heavy", "subby"]
 [synthdefs]
 files = ["./synths/bassline.scd"]
 
-# Optional Julia hook — included into Main BEFORE the plugin's other
-# sections run. Can call `Ressac.register_section_handler!` to add
-# entirely new sections that downstream plugins can use.
+# Optional Julia hook — included BEFORE the plugin's other sections run,
+# into a module of the plugin's own (`plugin_module("name")`), fresh at
+# each load. Its public names (no leading `_`) are bound for the player;
+# so are the exports of a submodule it brings in with `using .Sub`. It can
+# call `Ressac.register_section_handler!` (new sections),
+# `Ressac.register_plugin_command!` (`:` commands) and
+# `Ressac.register_scope_adapter!` (what the scope can show).
 [julia]
 files = ["./hook.jl"]
 

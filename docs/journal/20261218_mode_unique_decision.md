@@ -1,7 +1,10 @@
 # Décision : un seul champ de mode — 18 décembre 2026
 
 **Statut :** en vigueur. **Règle :** R6 de `docs/architecture.md`.
-**Mesure :** FF-MODES.
+**Mesure :** FF-MODES. **Mise en œuvre :** étape A5, faite le 2026-12-21
+en six lots ; les écarts (état du piano et du tap hors du mode, types
+concrets d'attente, état des modales reporté à A6, `vim_in_insert` dans
+`VimRepeat`) sont dans les bilans de `20261218_plan_architecture.md`.
 
 ## Contexte
 

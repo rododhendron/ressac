@@ -19,7 +19,7 @@ function _an_app()
     tb = Tachikoma.TestBackend(140, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 140, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     _only_patterns!(app)
     Ressac._active_editor(app).mode = :normal
     return app, tb, frame, mock
@@ -28,7 +28,7 @@ _ankey(app, c::Char) = Tachikoma.update!(app, Tachikoma.KeyEvent(c))
 _ankey(app, s::Symbol) = Tachikoma.update!(app, Tachikoma.KeyEvent(s))
 _anex(app, cmd) = (_ankey(app, ':'); foreach(c -> _ankey(app, c), cmd); _ankey(app, :enter))
 function _anscreen(app, tb, frame)
-    Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame)
+    Tachikoma.reset!(tb.buf); _frame!(app, frame)
     join((Tachikoma.row_text(tb, y) for y in 1:40), "\n")
 end
 _anlast(mock) = Ressac.decode_message(mock.sent[end])
@@ -42,16 +42,16 @@ _anlast(mock) = Ressac.decode_message(mock.sent[end])
             Ressac._LIVE_SCHEDULER[] = app.scheduler
             try
                 # :note hors d'un son : juste un réglage
-                @test app.test_note === nothing
+                @test app.audition.note === nothing
                 _anex(app, "note c4")
-                @test app.test_note == -12
+                @test app.audition.note == -12
                 _anex(app, "note 7")
-                @test app.test_note == 7
+                @test app.audition.note == 7
                 _anex(app, "note zz")
-                @test app.test_note == 7                              # refusé, inchangé
+                @test app.audition.note == 7                              # refusé, inchangé
                 @test occursin("[ERROR] :note", app.logs[end])
                 _anex(app, "note off")
-                @test app.test_note === nothing
+                @test app.audition.note === nothing
 
                 # un son dans le texte, avec freq + sustain ; le curseur est dessus
                 Ressac._open_sound!(app, "auditest")

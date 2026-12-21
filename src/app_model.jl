@@ -44,277 +44,88 @@ non-empty), and the focus toggle for keystroke routing.
 
 @kwdef mutable struct RessacApp <: TK.Model
     scheduler::Scheduler
-    # No m.editor / m.synth_tabs / m.focus fields — both the patterns
-    # editor and every synth live inside the workspace tree as
-    # EditorPanes (role :patterns / :synth). Resolve dynamically via
-    # `_active_editor(m)` / `_focused_buffer(m)` / `_focused_role(m)`
-    # / `_all_synth_buffers(m)`.
-    # La modale ouverte est `ModalMode(kind)` dans `m.mode` (lue par
-    # `modal_kind(m)`) ; ici, le défilement des modales à curseur.
-    modal_scroll::Int            = 0
-    # Aide `?` (ModalMode(:help, ce qu'elle recouvre)) : sections affichées
-    # et « tout montrer ».
-    help_scopes::Vector{Symbol}  = Symbol[]
-    help_expanded::Bool          = false
-    # Which-key : préfixe en attente (:leader, :g, :pane_mode ou :none) et
-    # depuis quand — le popup apparaît tout de suite (Space) ou après un
-    # délai (g, Ctrl-w) pour ne pas gêner les habitués.
-    prefix_kind::Symbol          = :none
-    prefix_since::Float64        = 0.0
-    # Échap sur la dernière pane : deux pressions en moins de 2 s quittent.
-    # Lines shown by the generic :explain modal (`:explain <name>`).
-    explain_lines::Vector{String} = String[]
-    listing_lines::Vector{String} = String[]   # modal :listing (listes longues)
-    listing_title::String         = "LISTE"
-    # Zoom : id du leaf rendu seul dans tout le workspace (0 = aucun).
-    # Ctrl-w z / :zoom basculent ; un changement de focus dézoome.
-    zoom_leaf::Int               = 0
-    # Librairie de synths et snippets : saisie de filtre + liste (tk_picker.jl).
-    synthlib::Picker             = _picker()
-    snips::Picker                = _picker()
-    # Active category tab — empty string = "all". Tab / Shift-Tab cycle.
-    snip_category::String        = ""
-    # Wiki state (only meaningful when modal === :wiki). Pages re-read
-    # at every :wiki so editing a .md file in docs/wiki/ takes effect
-    # without restarting.
-    # Vim-style `.` repeat. We capture the text typed during the last
-    # i/a/o-insert session and re-type it on `.` press.
-    vim_in_insert::Bool          = false
-    vim_insert_buf::String       = ""
-    vim_last_insert::String      = ""
-    # Normal-mode `.` repeat: track keystrokes whose combined effect
-    # changed the buffer (dd, x, p, J, ...) so `.` can replay them.
-    # `pending` accumulates keystrokes since the last buffer change;
-    # whenever the buffer changes while in :normal, pending becomes
-    # the new `last_normal`. `last_kind` picks which of last_insert /
-    # last_normal `.` should replay.
-    vim_pending_normal::Vector{TK.KeyEvent} = TK.KeyEvent[]
-    vim_last_normal::Vector{TK.KeyEvent}    = TK.KeyEvent[]
-    vim_last_kind::Symbol        = :none   # :insert, :normal, or :none
-    # Visual-line mode. `V` enters; j/k/arrows extend selection;
-    # d/y/c operate on the line range [min(anchor, cursor),
-    # max(anchor, cursor)] then exit; Esc cancels without action.
-    visual_active::Bool          = false
-    visual_anchor_row::Int       = 1
-    visual_anchor_col::Int       = 0
-    # :line (capital V, whole-line yank/delete) or :char (lowercase v,
-    # character-wise across rows). Default :line for backward compat.
-    visual_kind::Symbol          = :line
-    # Space-leader snippet expansion. Space in normal mode enters
-    # `LeaderPending` (m.mode, app_input_mode.jl) and waits for the trigger
-    # char; the trigger expands a template that may contain $1, $2, …
-    # placeholders. `placeholder_active` is then true while the user fills
-    # them, with Tab navigating to the next position. All positions are
-    # tracked on the same `placeholder_row` for now (every current template
-    # fits a single line; multi-line would require a parallel `placeholder_rows`).
-    # Le buffer auquel appartiennent la sélection visuelle et les trous de
-    # snippet en cours : ces états n'ont de sens que dans LEUR texte. Dès
-    # que le focus passe ailleurs (ou que la ligne visée n'existe plus),
-    # ils tombent — voir `_validate_transients!`.
-    transient_ed::Union{Nothing,TK.CodeEditor} = nothing
-    placeholder_active::Bool     = false
-    placeholder_row::Int         = 0
-    placeholder_cols::Vector{Int} = Int[]
-    placeholder_idx::Int         = 0
-    # Post-eval flash — rows that were just evaluated (one per @dN
-    # block). _render_eval_flash! paints them in :success for the
-    # FLASH_DURATION_S window, fading toward the end.
-    eval_flash_rows::Vector{Int} = Int[]
-    eval_flash_ts::Float64       = 0.0
-    # Mixer modal state — cursor for j/k navigation among active slots.
-    mixer_table::TK.DataTable    = _mixer_table()   # une ligne par slot (tk_picker.jl : _list_*)
-    # Playhead parse cache: per-row (line_hash, parsed-NamedTuple-or-nothing).
-    # Skips the regex + body split when a line hasn't changed between
-    # frames — at 120 fps with 40 visible lines that's ~5000 alloc/sec
-    # of garbage we don't produce. Pruned each render to the visible
-    # window so it stays bounded.
-    playhead_cache::Dict{Int,Tuple{UInt64,Any}} = Dict{Int,Tuple{UInt64,Any}}()
-    # La piste d'un cycle au bout de chaque ligne @dN (slot_marks.jl).
-    lanes::Bool = true
-    # La grille en pixels (pixel_layer.jl) : voulue ou non (`:pixels`), la
-    # scène de l'image en cours, et les notes de chaque slot pour le cycle.
-    pixels::Bool = true
-    inline::Bool = true          # `:rangées` — les rangées sous les slots (réglages, visuels)
-    pixel_scene::Union{Nothing,PixelScene} = nothing
-    pixel_cache::Dict{Symbol,Tuple{Any,Vector{PixelNote}}} = Dict{Symbol,Tuple{Any,Vector{PixelNote}}}()
-    lane_cache::Dict{Symbol,Tuple{Any,Vector{Char}}} = Dict{Symbol,Tuple{Any,Vector{Char}}}()
-    calm::Bool = false           # `:calme` — rien ne s'allume au coup
-    # L'écran unique (app_volet.jl) : le volet ouvert à droite des patterns,
-    # les volets déjà construits, et le nœud de l'arbre qui le montre.
-    volet::Symbol = :fiche
-    volets::Dict{Symbol,LayoutNode} = Dict{Symbol,LayoutNode}()
-    volet_shown::Union{Nothing,LayoutNode} = nothing
-    # La session ouverte (app_sessions.jl) : son nom (vide = sans nom), la
-    # précédente (`:e #`), et l'empreinte du texte à sa dernière sauvegarde.
-    session_name::String  = ""
-    session_prev::String  = ""
-    session_saved::UInt64 = UInt64(0)
-    # La réserve (modal_reserve.jl) : l'onglet des sessions, le dernier
-    # onglet ouvert, et le motif en cours d'écoute.
-    sess::Picker          = _picker()
-    reserve_tab::Symbol   = :patterns
-    pat_preview::Bool     = false
-    # L'état de chaque ligne @dN (app_slots.jl). `slot_evaluated` : le
-    # texte de la dernière évaluation réussie de chaque slot — ce qui JOUE,
-    # qui n'est pas forcément ce qu'on lit. `slot_errors` : la dernière
-    # erreur, gardée tant que le bloc est le texte fautif.
-    slot_evaluated::Dict{Symbol,String}  = Dict{Symbol,String}()
-    slot_errors::Dict{Symbol,SlotError}  = Dict{Symbol,SlotError}()
-    slot_offgrid::Dict{Symbol,Rational{Int64}} = Dict{Symbol,Rational{Int64}}()
-    slot_scan::Tuple{UInt64,Vector{SlotBlock}} = (UInt64(0), SlotBlock[])
-    slot_density::Dict{Symbol,Tuple{Int,UInt64,Int}} = Dict{Symbol,Tuple{Int,UInt64,Int}}()
-    # sccode browser state (only meaningful when modal === :sccode).
-    # `entries` is the list fetched from sccode.org; `page` is the page
-    # number we're on; cursor is the highlighted row (1-based).
-    sccode_entries::Vector{_SccodeEntry} = _SccodeEntry[]
-    sccode::Picker               = _picker()       # recherche (titre + id) et liste
-    sccode_page::Int             = 1
-    sccode_loading::Bool         = false
-    sccode_wanted::Tuple{Int,String} = (0, "")     # (page, tag) de la demande en cours : seule sa réponse compte
-    # Tag filter for `:sccode-tag <tag>` (URL ?tag=…). Empty = no tag.
-    sccode_tag::String           = ""
-    # Browser modal state (only meaningful when modal === :browse).
-    browser_search::TK.TextInput = _search_input()   # `/` : la frappe va dans la recherche
-    browser_cursor::Int          = 1
-    browser_filter::Symbol       = :all   # :all | :instruments | :samples | :synths
-    browser_last_preview::Float64 = 0.0
-    browser_cols::Int            = 1      # colonnes de la grille (posé au rendu)
-    browser_rows::Int            = 1      # lignes visibles (idem)
-    pats::Picker                 = _picker()   # patterns rangés : saisie + liste
-    # Exploration de variations de pattern (modal :evolve)
-    evolve_seed::String          = ""
-    evolve_items::Vector{String} = String[]
-    evolve_locked::Vector{String} = String[]
-    evolve_list::TK.SelectableList = TK.SelectableList(TK.ListItem[]; focused = true)
-    evolve_gen::Int              = 1
-    evolve_count::Int            = 8
-    evolve_rng::Random.MersenneTwister = Random.MersenneTwister(0)
-    palette::Picker              = _picker(; searching = true)   # la palette est d'abord une barre de recherche
-    # L'atelier (atelier.jl) : l'essai en cours et sa liste (`&` qui attend
-    # sa touche est `AtelierPending`, dans m.mode).
-    atelier::Union{Nothing,AtelierState} = nothing
-    at_pk::Picker = _picker()
-    # Un son à redéfinir quand la main s'arrête de tirer un nombre : (le son, échéance).
-    redefine::Union{Nothing,Tuple{Sound,Float64}} = nothing
-    modul_hits::Vector{Tuple{Int,Int,Int,String}} = Tuple{Int,Int,Int,String}[]   # (y, x1, x2, adresse) des réglettes à l'écran
-    # L'explorateur ouvert sur un slot (app_explore_slot.jl) : le slot et son
-    # pattern d'origine, l'essai qui joue à sa place, et le candidat entendu.
-    explore_slot::Union{Nothing,Tuple{Symbol,Pattern}} = nothing
-    explore_trial::Union{Nothing,Pattern} = nothing
-    explore_heard::Tuple{Int,Int} = (0, -1)
-    # Les sorties audio (modal_outputs.jl) : la liste de `:sorties`, le
-    # dernier graphe PipeWire lu, ce qui cloche, et si le réglage a été
-    # rebranché depuis que SuperCollider répond.
-    outs::Picker = _picker()
-    audio_graph::Union{Nothing,AudioGraph} = nothing
-    audio_note::String = ""
-    audio_applied::Bool = false
-    # Le dernier couple (motion, caractère) de `f` / `t`, pour `;` et `,`.
-    last_find::Union{Nothing,Tuple{Char,Char}} = nothing
-    logs::Vector{String}         = String[]
-    quit::Bool                   = false
-    tick::Int                    = 0
-    # Manual zoom for the wave scope. Two independent axes — Y for
-    # amplitude (+ / - / =), X for time-window width (> / < / |). Both
-    # default 1.0; >1 zooms in, <1 zooms out. Only meaningful while
-    # scope is :wave and the user is in normal mode.
-    scope_zoom::Float64          = 1.0       # Y / amplitude
-    scope_zoom_x::Float64        = 1.0       # X / time
-    # Tab-cycle autocomplete state. Shared between :insert Tab (word
-    # under cursor) and :command Tab (ex-command verb / arg). On the
-    # first Tab, the entry point gathers candidates + builds a
-    # `completion_splice` closure that knows how to write the chosen
-    # string back into the appropriate buffer. Subsequent Tabs just
-    # cycle through `completion_candidates` and re-invoke the splice.
-    # Any non-Tab key clears via `_reset_completion!` so the next
-    # Tab starts fresh.
-    completion_candidates::Vector{String} = String[]
-    completion_idx::Int          = 0
-    completion_splice::Union{Function,Nothing} = nothing
-    completion_label::String     = ""           # picker title prefix
-    # Multi-column grid layout published by `_render_completion_picker!`
-    # at draw time so arrow-key navigation (up/down = ±cols, left/right
-    # = ±1) can compute the next cell without re-deriving the picker
-    # geometry. Stays 1 until the first render of a session.
-    completion_cols::Int         = 1
-    # (reservoir scope span lives in the module-level
-    # `_APP_SCOPE_RESERVOIR_SPAN[]` Ref alongside its singleton siblings,
-    # so the workspace ScopePane can render without an app handle.)
-    # :keydebug toggles a verbose-input mode that pushes every KeyEvent
-    # received from the terminal to the log pane. Lets the user see the
-    # exact symbol + char + action for any keystroke when diagnosing
-    # layout or terminal issues.
-    keydebug::Bool               = false
-    # Le mode exclusif (app_input_mode.jl) : NormalMode, PausedMode (`:pause`
-    # gèle le rendu pour copier du texte, une touche reprend), PianoMode,
-    # TapMode, LoopMode (une boucle s'enregistre), ModulMode (gm, la
-    # réglette tenue), PaneMode (Ctrl-w), et les touches en attente de la
-    # suivante (PendingMode : leader, f/t, gc, objet texte, atelier),
-    # ModalMode (une modale ; la fermer rend le mode d'en dessous).
-    # Entrer dans un mode, c'est remplacer ce champ.
-    mode::InputMode              = NormalMode()
-    # Held-T acceleration state. last_t_fire = time() of the previous
-    # `_test_current_synth!` call; t_hold_interval_ms = current wait
-    # before the next fire (decays toward config.t_hold_min_ms).
-    last_t_fire::Float64         = 0.0
-    t_hold_interval_ms::Float64  = 0.0
-    # WAV recording. Set when /ressac/recStart fires; cleared on stop.
-    # Status bar reads this to show ● REC.
-    recording::Bool              = false
-    recording_path::String       = ""
-    recording_start_ts::Float64  = 0.0
-    workspaces::WorkspaceManager            = WorkspaceManager()
-    # Layout rects published by view() each frame for the mouse
-    # handler and overlay paths. These caches avoid re-deriving chrome
-    # heights from area in dispatch code. They mirror what view()
-    # would compute again; readers should treat them as best-effort.
-    _last_log_rect::Union{Nothing,TK.Rect}  = nothing
-    # Sub-project 10: Ctrl-Shift-F toggles every floating pane's
-    # visibility globally (Zellij-style "hide UI" affordance).
-    floats_hidden::Bool                     = false
-    # Autonomous command + search bar — owns ':' / '/' input. Lives
-    # at the app level so it's reachable regardless of which workspace
-    # pane has focus. Activated by the global interceptor at the top
-    # of update!(KeyEvent).
-    command_line::CommandLine               = CommandLine()
-    # Workspace area NamedTuple captured by view() each frame so the
-    # mouse handler can re-run _compute_rects without re-deriving
-    # chrome heights.
-    _last_ws_area::Union{Nothing,NamedTuple} = nothing
+    # Pas de m.editor : l'éditeur de patterns et chaque synth sont des
+    # EditorPanes de l'arbre du workspace (rôle :patterns / :synth) ; voir
+    # `_active_editor(m)`, `_focused_buffer(m)`, `_focused_role(m)`,
+    # `_all_synth_buffers(m)`.
+    workspaces::WorkspaceManager = WorkspaceManager()
+
+    # ── Le mode de saisie (app_input_mode.jl, règle R6) ──────────────────
+    # Le mode exclusif : NormalMode, PausedMode (`:pause` gèle le rendu
+    # pour copier du texte, une touche reprend), PianoMode, TapMode,
+    # LoopMode (une boucle s'enregistre), ModulMode (gm, la réglette
+    # tenue), PaneMode (Ctrl-w), les touches en attente de la suivante
+    # (PendingMode : leader, f/t, gc, objet texte, atelier), ModalMode (une
+    # modale ; la fermer rend le mode d'en dessous). Entrer dans un mode,
+    # c'est remplacer ce champ.
+    mode::InputMode = NormalMode()
+    # La sélection visuelle (`V`, `v`) ou les trous d'un snippet : un seul
+    # à la fois, lié à son buffer ; ils tombent dès que le focus le quitte
+    # (`_validate_transients!`).
+    overlay::Union{Nothing,VisualSel,Placeholders} = nothing
+    # La barre `:` / `/`, au niveau de l'app pour être joignable d'où qu'on soit.
+    command_line::CommandLine = CommandLine()
+    prefix::PrefixState = PrefixState()           # which-key
+    vim::VimRepeat = VimRepeat()                  # le `.` de vim
+    completion::Completion = Completion()         # complétion et suggestion fantôme
+    last_find::Union{Nothing,Tuple{Char,Char}} = nothing   # (motion, caractère) de f/t, pour `;` et `,`
     # La bulle de glossaire ouverte par la souris (app_hover.jl).
-    hover::Union{Nothing,HoverState}     = nothing
+    hover::Union{Nothing,HoverState} = nothing
     # Une bordure de pane en cours de glissement (workspace_resize.jl).
     resize_drag::Union{Nothing,NamedTuple} = nothing
-    # Boutons du chrome : (x0, x1, action) sur la ligne de la barre de
-    # touches / de la status line, remplis à chaque rendu.
-    _keybar_hits::Vector{Tuple{Int,Int,Function}} = Tuple{Int,Int,Function}[]
-    _keybar_y::Int                       = 0
-    _status_hits::Vector{Tuple{Int,Int,Function}} = Tuple{Int,Int,Function}[]
-    _status_y::Int                       = 0
-    # Le journal du bas : un ScrollPane qui suit le bas tant qu'on n'a
-    # pas remonté dans l'historique (touches, molette, barre).
-    log_view::TK.ScrollPane              = _scrollpane(; following = true)
-    # Le texte d'une modale texte / aide : son ScrollPane.
-    modal_view::TK.ScrollPane            = _scrollpane()
-    # Journal en bas de l'écran : nombre de lignes (0 = replié). `:log`
-    # bascule 3 → 10 → 0. Une pane :log dans l'arbre le replie aussi.
-    log_tail_rows::Int                   = 1
-    # Tap (`:tap [sample] [steps]`, TapMode) : Espace enregistre un coup,
-    # Entrée quantifie et insère la ligne, Échap annule.
-    tap::TapState                        = TapState()
-    # Piano (`:piano`, PianoMode) : les lettres jouent le son courant à la
-    # hauteur du demi-ton ; avec `rec`, Entrée écrit `@dN :synth |> n(p"…")`.
-    piano::PianoState                    = PianoState()
-    # Note d'audition pour T (demi-tons, 0 = do 5) ; nothing = défauts du SynthDef.
-    test_note::Union{Nothing,Int}        = nothing
-    # Ghost autocomplete — a faded suggestion that follows the cursor in
-    # insert mode. Tab accepts it (and bumps its usage count in the
-    # global ranking). Computed on every insert keystroke from the
-    # surrounding context.
-    ghost::String                        = ""
-    ghost_row::Int                       = 0
-    ghost_col::Int                       = 0   # 0-based; the col AT which the suggestion would be inserted
+    keydebug::Bool = false                        # `:keydebug` : chaque KeyEvent au journal
+
+    # ── Les modes qui gardent leur état d'une séance à l'autre ───────────
+    tap::TapState = TapState()
+    piano::PianoState = PianoState()
+
+    # ── Les modales (une partie chacune ; le picker seul quand il suffit) ─
+    modal_text::ModalText = ModalText()           # aide, guide, explication, liste
+    help::HelpState = HelpState()
+    synthlib::Picker = _picker()                  # :lib
+    snip::SnipState = SnipState()
+    mixer_table::TK.DataTable = _mixer_table()    # une ligne par slot (tk_picker.jl : _list_*)
+    reserve::ReserveState = ReserveState()
+    sccode::SccodeState = SccodeState()
+    browser::BrowserState = BrowserState()
+    pats::Picker = _picker()                      # patterns rangés : saisie + liste
+    evolve::EvolveState = EvolveState()
+    palette::Picker = _picker(; searching = true) # la palette est d'abord une barre de recherche
+    audio::AudioOut = AudioOut()                  # :sorties
+    # L'atelier (atelier.jl) : l'essai en cours et sa liste.
+    atelier::Union{Nothing,AtelierState} = nothing
+    at_pk::Picker = _picker()
+
+    # ── La session et les slots ──────────────────────────────────────────
+    session::SessionInfo = SessionInfo()
+    slots::SlotState = SlotState()
+    explore::ExploreState = ExploreState()
+    # Un son à redéfinir quand la main s'arrête de tirer un nombre : (le son, échéance).
+    redefine::Union{Nothing,Tuple{Sound,Float64}} = nothing
+    audition::AuditionT = AuditionT()             # T : la note, T tenu
+    recording::RecordingState = RecordingState()  # ● REC
+
+    # ── L'écran ──────────────────────────────────────────────────────────
+    show::ShowFlags = ShowFlags()                 # pistes, pixels, rangées, calme
+    volet::VoletState = VoletState()              # le volet de droite (app_volet.jl)
+    scope::ScopeView = ScopeView()                # zoom du scope
+    # Zoom : id du leaf rendu seul dans tout le workspace (0 = aucun).
+    # Ctrl-w z / :zoom basculent ; un changement de focus dézoome.
+    zoom_leaf::Int = 0
+    # Ctrl-Shift-F : cacher toutes les panes flottantes.
+    floats_hidden::Bool = false
+    # Le journal du bas : ses lignes, la vue qui suit le bas tant qu'on n'a
+    # pas remonté, et sa hauteur (0 = replié ; `:log` bascule 3 → 10 → 0).
+    logs::Vector{String} = String[]
+    log_view::TK.ScrollPane = _scrollpane(; following = true)
+    log_tail_rows::Int = 1
+    # Ce que le dernier rendu a laissé (caches, zones cliquables) : l'étape
+    # A7 (`tick!` puis `view`) le regarde de près.
+    screen::ScreenCache = ScreenCache()
+    tick::Int = 0
+    quit::Bool = false
 end
+
 
 # Kitty CSI u reports numpad keys with their own :kp_<n> symbol instead
 # of a :char event, so the CodeEditor (which only inserts on :char) drops
@@ -439,7 +250,7 @@ end
 
 Inner rect of the workspace leaf currently holding the focused
 EditorPane — i.e. the on-screen area where `_active_editor(m)` is
-rendered. Computed on demand from `m._last_ws_area` +
+rendered. Computed on demand from `m.screen.ws_area` +
 `_compute_rects`; returns `nothing` if the workspace area hasn't
 been published yet (pre-first-view) or if the focused leaf isn't
 an editor pane.
@@ -448,7 +259,7 @@ Used by mouse hit-tests (click-into-editor) and overlay paths
 (eval flash, playhead, visual selection, ghost autocomplete).
 """
 function _focused_editor_rect(m::RessacApp)
-    m._last_ws_area === nothing && return nothing
+    m.screen.ws_area === nothing && return nothing
     ws = current_workspace(m.workspaces)
     ws === nothing && return nothing
     leaf = _find_leaf_by_id(ws.tree, ws.focused_pane)
@@ -456,7 +267,7 @@ function _focused_editor_rect(m::RessacApp)
     (1 <= leaf.current_tab <= length(leaf.tabs)) || return nothing
     pane = leaf.tabs[leaf.current_tab]
     pane isa EditorPane || return nothing
-    rects = _workspace_rects(m, ws, m._last_ws_area)
+    rects = _workspace_rects(m, ws, m.screen.ws_area)
     r_nt = get(rects, leaf.id, nothing)
     r_nt === nothing && return nothing
     return _editor_text_rect(pane, _nt_to_rect(r_nt))

@@ -309,7 +309,7 @@ own parameter defaults, not SuperDirt's auto-injected values.
 function _is_user_synth(name::Symbol)
     entry = synth_info(name)
     entry === nothing && return false
-    return entry.plugin == "user-synths" || entry.plugin == "user-dsl"
+    return entry.plugin == USER_SYNTHS_PLUGIN || entry.plugin == _LIVE_OWNER
 end
 
 # Repli : un pattern dont le type d'élément n'est pas connu d'avance

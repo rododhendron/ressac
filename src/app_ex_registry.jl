@@ -99,13 +99,15 @@ Every command verb the user can type after `:`. Union of:
   * `keys(_LITERAL_DISPATCH)` — exact-match verbs (e.g. `panic`, `q`)
   * `_REGEX_VERBS`            — extracted from each regex registration
   * `_SPECIAL_VERBS`          — explicit list from `_register_special!`
+  * the commands plugins bring (`register_plugin_command!`)
 
 Sorted for stable ordering. Used by editor_autocomplete.jl to keep the
 Tab-completion candidate set in sync with the dispatch tables.
 """
 _all_ex_verbs() = sort!(collect(union(keys(_LITERAL_DISPATCH),
                                        _REGEX_VERBS,
-                                       _SPECIAL_VERBS)))
+                                       _SPECIAL_VERBS,
+                                       String[c.name for c in list_plugin_commands()])))
 
 """
     _command_completion_candidates(m, query) -> Vector{String}
@@ -164,6 +166,9 @@ function _dispatch_ex_command!(m::RessacApp, s::String)
     for (pred, fn) in _SPECIAL_DISPATCH
         pred(s) && (fn(m, s); return)
     end
+    # 4. Commandes apportées par un plugin (register_plugin_command!).
+    pc = plugin_command(s)
+    pc !== nothing && (Base.invokelatest(pc.run, line -> _push_app_log!(m, String(line))); return)
     _push_app_log!(m, "[WARN] commande inconnue : :$s (? aide · Tab complète)")
 end
 

@@ -213,13 +213,13 @@ include(joinpath(@__DIR__, "helpers.jl"))
         mock = MockOSCClient()
         app = Ressac.RessacApp(; scheduler = Scheduler(mock; cps=0.5))
         app.mode = Ressac.NormalMode()
-        app.modal_scroll = 42
-        app.modal_view.offset = 7
-        app.browser_cursor = 5                     # l'état propre d'une modale n'est pas touché
+        app.modal_text.scroll = 42
+        app.modal_text.view.offset = 7
+        app.browser.cursor = 5                     # l'état propre d'une modale n'est pas touché
         Ressac._open_modal!(app, :snippets)
         @test Ressac.modal_kind(app) === :snippets
-        @test app.modal_scroll == 0 && app.modal_view.offset == 0
-        @test app.browser_cursor == 5
+        @test app.modal_text.scroll == 0 && app.modal_text.view.offset == 0
+        @test app.browser.cursor == 5
     end
 
     @testset "mixer — la table suit les slots, la sélection est bornée" begin
@@ -284,15 +284,15 @@ include(joinpath(@__DIR__, "helpers.jl"))
         @test Ressac._completion_picker_active(m) == false
 
         # Fake a cycle in progress: idx>0 + non-empty candidates.
-        m.completion_candidates = ["fast", "fastN", "fast_loop"]
-        m.completion_idx = 2
+        m.completion.candidates = ["fast", "fastN", "fast_loop"]
+        m.completion.idx = 2
         @test Ressac._completion_picker_active(m) == true
 
         # _reset_completion! clears it.
         Ressac._reset_completion!(m)
         @test Ressac._completion_picker_active(m) == false
-        @test m.completion_idx == 0
-        @test isempty(m.completion_candidates)
+        @test m.completion.idx == 0
+        @test isempty(m.completion.candidates)
     end
 
     @testset "_extract_regex_verbs — the three contract shapes" begin
