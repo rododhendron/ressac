@@ -106,7 +106,7 @@ _og_starts(p, a, b) = [ev.start for ev in p(Rational{Int64}(a), Rational{Int64}(
                 _set_buffer!(app, "@d1 :bd")
                 _type!(app, " o")
                 @test Ressac.loop_recording(app) !== nothing && Ressac.loop_recording(app).slot === :d1 && Ressac.loop_recording(app).expr == ":bd"
-                Tachikoma.view(app, frame)
+                _frame!(app, frame)
                 n0 = length(sched.osc.sent)
                 now[] = 1000.5; _key!(app, ' ')
                 @test length(sched.osc.sent) == n0 + 1      # la frappe s'entend

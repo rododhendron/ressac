@@ -18,14 +18,14 @@ function _pr_app()
     tb = Tachikoma.TestBackend(140, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 140, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     return app, tb, frame
 end
 _prkey(app, c::Char) = Tachikoma.update!(app, Tachikoma.KeyEvent(c))
 _prkey(app, s::Symbol) = Tachikoma.update!(app, Tachikoma.KeyEvent(s))
 _prex(app, cmd) = (_prkey(app, ':'); foreach(c -> _prkey(app, c), cmd); _prkey(app, :enter))
 function _prscreen(app, tb, frame)
-    Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame)
+    Tachikoma.reset!(tb.buf); _frame!(app, frame)
     join((Tachikoma.row_text(tb, y) for y in 1:40), "\n")
 end
 _prmouse(app, x, y, btn, act) = Tachikoma.update!(app, Tachikoma.MouseEvent(x, y, btn, act, false, false, false))

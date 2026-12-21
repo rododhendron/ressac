@@ -18,12 +18,12 @@ function _nv_app(; w = 120, h = 30)
     tb = Tachikoma.TestBackend(w, h)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, w, h),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     Ressac._active_editor(app).mode = :normal
     return app, tb, frame
 end
 function _nv_screen(app, tb, frame, h)
-    Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame)
+    Tachikoma.reset!(tb.buf); _frame!(app, frame)
     join((Tachikoma.row_text(tb, y) for y in 1:h), "\n")
 end
 

@@ -57,7 +57,7 @@ function _ib_app()
     tb = Tachikoma.TestBackend(120, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 120, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     Ressac._active_editor(app).mode = :normal
     return app
 end

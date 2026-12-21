@@ -13,6 +13,7 @@ end
     end
 
     _isolated_include("test_architecture.jl")
+    _isolated_include("test_view_pure.jl")       # FF-VUE (A7)
     _isolated_include("test_frontieres.jl")
     _isolated_include("test_core.jl")
     _isolated_include("test_combinators.jl")

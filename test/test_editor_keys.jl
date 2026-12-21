@@ -18,7 +18,7 @@ function _ek_app()
     tb = Tachikoma.TestBackend(120, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 120, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     ed = Ressac._active_editor(app)
     ed.mode = :normal
     return app, ed, tb, frame
@@ -138,7 +138,7 @@ end
     Ressac._open_wiki!(app)
     wp = Ressac._focused_pane_impl(app)
     @test wp isa Ressac.WikiPane
-    Tachikoma.view(app, frame)                 # après un rendu, le ScrollPane connaît sa hauteur
+    _frame!(app, frame)                 # après un rendu, le ScrollPane connaît sa hauteur
     wp.pane.offset = 0
     page_h = wp.pane.last_area.height
     @test page_h > 1

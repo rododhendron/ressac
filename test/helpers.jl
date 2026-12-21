@@ -145,7 +145,7 @@ function _new_app()
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 120, 40),
                             Tachikoma.GraphicsRegion[],
                             Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     _only_patterns!(app)
     return app, frame
 end
@@ -200,5 +200,10 @@ function _cmd_logs(app, cmd::AbstractString)
     _exec_ex_command!(app, cmd)
     return app.logs[min(n + 1, end):end]
 end
+
+# Une frame comme la boucle de Tachikoma la joue : `pre_render!` (le
+# `tick!` de Ressac : files, modes, ping) puis `view`. Rendre sans tick
+# laisserait l'app figée : depuis A7, `view` ne fait que dessiner.
+_frame!(app, frame) = (Tachikoma.pre_render!(app); Tachikoma.view(app, frame))
 
 end # garde

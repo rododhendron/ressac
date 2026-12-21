@@ -20,14 +20,14 @@ function _mf_app()
     tb = Tachikoma.TestBackend(160, 44)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 160, 44),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     return app, tb, frame
 end
 _mfkey(app, c::Char) = Tachikoma.update!(app, Tachikoma.KeyEvent(c))
 _mfkey(app, s::Symbol) = Tachikoma.update!(app, Tachikoma.KeyEvent(s))
 _mfex(app, cmd) = (_mfkey(app, ':'); foreach(c -> _mfkey(app, c), cmd); _mfkey(app, :enter))
 function _mfscreen(app, tb, frame)
-    Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame)
+    Tachikoma.reset!(tb.buf); _frame!(app, frame)
     join((Tachikoma.row_text(tb, y) for y in 1:44), "\n")
 end
 _mfws(app) = Dict(:play => "PLAY", :design => "DESIGN", :explore => "EXPLORE")[Ressac._workspace_mode(app)]
@@ -158,7 +158,7 @@ end
         Ressac._ensure_default_workspace!(app2)
         tb2 = Tachikoma.TestBackend(160, 44)
         fr2 = Tachikoma.Frame(tb2.buf, Tachikoma.Rect(1, 1, 160, 44), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-        Tachikoma.view(app2, fr2)
+        _frame!(app2, fr2)
         @test length(app2.workspaces.workspaces) == 1 && app2.volet.which === :fiche
         @test Tachikoma.text(Ressac._patterns_editor(app2)) == "@d1 \"bd\""
         buffers = [b for l in Ressac._all_leaves(Ressac.current_workspace(app2.workspaces).tree)

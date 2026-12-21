@@ -61,7 +61,7 @@ end
                             Tachikoma.PixelSnapshot[])
     # First view triggers _ensure_default_workspace! and binds the
     # workspace's default EditorPane to Ressac._active_editor(m).
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     _only_patterns!(app)
     ws = Ressac.current_workspace(app.workspaces)
     @test ws !== nothing
@@ -251,10 +251,10 @@ end
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 80, 30),
                             Tachikoma.GraphicsRegion[],
                             Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     # Split the default pane horizontally with a log pane.
     Ressac.cmd_vsplit!(app.workspaces, "log", Dict{String,Any}())
-    Tachikoma.view(app, frame)  # repopulate _last_ws_area + rects
+    _frame!(app, frame)  # repopulate _last_ws_area + rects
     ws = Ressac.current_workspace(app.workspaces)
     # After vsplit, the focused pane is the new (log) leaf.
     log_leaf_id = ws.focused_pane

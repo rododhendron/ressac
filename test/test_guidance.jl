@@ -19,7 +19,7 @@ function _gd_app()
     tb = Tachikoma.TestBackend(160, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 160, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     _only_patterns!(app)
     Ressac._active_editor(app).mode = :normal
     return app, tb, frame
@@ -28,7 +28,7 @@ _gdkey(app, c::Char) = Tachikoma.update!(app, Tachikoma.KeyEvent(c))
 _gdkey(app, s::Symbol) = Tachikoma.update!(app, Tachikoma.KeyEvent(s))
 _gdex(app, cmd) = (_gdkey(app, ':'); foreach(c -> _gdkey(app, c), cmd); _gdkey(app, :enter))
 function _gdscreen(app, tb, frame)
-    Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame)
+    Tachikoma.reset!(tb.buf); _frame!(app, frame)
     join((Tachikoma.row_text(tb, y) for y in 1:40), "\n")
 end
 _gdpanes(app, T) = [t for leaf in Ressac._all_leaves(Ressac.current_workspace(app.workspaces).tree) for t in leaf.tabs if t isa T]

@@ -46,7 +46,7 @@ _ls_area(w, h) = (x = 1, y = 1, w = w, h = h)
         logs = _cmd_logs(app, "layout load bon")
         @test any(l -> occursin(":layout load bon — chargé", l), logs)
         @test closed[] == 1
-        Tachikoma.view(app, frame)
+        _frame!(app, frame)
         @test !any(l -> occursin("[ERROR]", l), app.logs[(end - 1):end])
     end
 

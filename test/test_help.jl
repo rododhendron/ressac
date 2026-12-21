@@ -17,7 +17,7 @@ function _help_app()
     tb = Tachikoma.TestBackend(120, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 120, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     Ressac._active_editor(app).mode = :normal
     return app, tb, frame
 end
@@ -25,7 +25,7 @@ _hkey(app, c::Char) = Tachikoma.update!(app, Tachikoma.KeyEvent(c))
 _hkey(app, s::Symbol) = Tachikoma.update!(app, Tachikoma.KeyEvent(s))
 _hex(app, cmd) = (_hkey(app, ':'); foreach(c -> _hkey(app, c), cmd); _hkey(app, :enter))
 function _screen(app, tb, frame)
-    Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame)
+    Tachikoma.reset!(tb.buf); _frame!(app, frame)
     join((Tachikoma.row_text(tb, y) for y in 1:40), "\n")
 end
 

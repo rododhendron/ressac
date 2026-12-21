@@ -24,7 +24,7 @@ function _dr_app()
     tb = Tachikoma.TestBackend(140, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 140, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     ws = Ressac.current_workspace(app.workspaces)
     for leaf in Ressac._all_leaves(ws.tree)
         if any(t -> t isa Ressac.EditorPane, leaf.tabs)
@@ -38,7 +38,7 @@ end
 _drkey(app, c::Char) = Tachikoma.update!(app, Tachikoma.KeyEvent(c))
 _drkey(app, s::Symbol) = Tachikoma.update!(app, Tachikoma.KeyEvent(s))
 function _drscreen(app, tb, frame)
-    Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame)
+    Tachikoma.reset!(tb.buf); _frame!(app, frame)
     join((Tachikoma.row_text(tb, y) for y in 1:40), "\n")
 end
 _drmsgs(mock) = [Ressac.decode_message(b) for b in mock.sent]

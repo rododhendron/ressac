@@ -53,7 +53,7 @@ end
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w'))
     Tachikoma.update!(app, Tachikoma.KeyEvent('v'))
     Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
-    Tachikoma.view(app, frame)  # refresh focus flags + rects
+    _frame!(app, frame)  # refresh focus flags + rects
 
     ws = Ressac.current_workspace(app.workspaces)
     new_editor = Ressac._active_editor(app)  # focused = the new pane
@@ -70,7 +70,7 @@ end
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w'))
     Tachikoma.update!(app, Tachikoma.KeyEvent('h'))
     Tachikoma.update!(app, Tachikoma.KeyEvent(:escape))
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test Ressac._active_editor(app) === original_editor
 
     Tachikoma.update!(app, Tachikoma.KeyEvent('i'))
@@ -84,7 +84,7 @@ end
     Ressac._active_editor(app).mode = :normal
     Ressac.cmd_vsplit!(app.workspaces, "editor", Dict{String,Any}())
     Ressac.cmd_focus!(app.workspaces, :left)
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     ws = Ressac.current_workspace(app.workspaces)
     start = ws.focused_pane
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w'))
@@ -104,7 +104,7 @@ end
     # Focus to the top-left to start navigating.
     Ressac.cmd_focus!(app.workspaces, :left)
     Ressac.cmd_focus!(app.workspaces, :up)
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     ws = Ressac.current_workspace(app.workspaces)
     start = ws.focused_pane
     # Navigate right via C-w l
@@ -187,7 +187,7 @@ end
     app, frame = _new_app()
     Ressac._active_editor(app).mode = :normal
     Ressac.cmd_vsplit!(app.workspaces, "log", Dict{String,Any}())
-    Tachikoma.view(app, frame)   # populate _last_ws_area + rects
+    _frame!(app, frame)   # populate _last_ws_area + rects
     ws = Ressac.current_workspace(app.workspaces)
     # After vsplit, focused = the new (log) leaf.
     log_leaf_id = ws.focused_pane
@@ -424,7 +424,7 @@ end
 @testset "T with the cursor in a @synth block routes to the SC eval path" begin
     app, frame = _new_app()
     ed = _set_buffer!(app, "@d1 p\"bd\"\n\n@synth :wob1 (freq=220) saw(:freq)"; row = 3)
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test Ressac._focused_role(app) === :synth
     @test Ressac._current_sound(app).name == "wob1"
     # Le son est dans le texte principal : le routage laisse la touche au flux
@@ -536,7 +536,7 @@ end
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 8, 6),
                             Tachikoma.GraphicsRegion[],
                             Tachikoma.PixelSnapshot[])
-    @test_nowarn Tachikoma.view(app, frame)
+    @test_nowarn _frame!(app, frame)
 end
 
 @testset ":tuning edo <N> registers a new EDO scale" begin
@@ -1009,7 +1009,7 @@ end
         Ressac._push_app_log!(app, "[INFO] entry #$i")
     end
     app.log_tail_rows = 10       # le journal déplié : de quoi faire défiler
-    Tachikoma.view(app, frame)   # populate m.layout_logs
+    _frame!(app, frame)   # populate m.layout_logs
     @test app.log_view.following
     if app.screen.log_rect !== nothing
         x = app.screen.log_rect.x + 2
@@ -1191,7 +1191,7 @@ end
     Ressac._active_editor(app).mode = :normal
     Ressac.TK.set_text!(Ressac._active_editor(app),
         "abcdefghij\n" * "ABCDEFGHIJ\n" * "0123456789")
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test Ressac._focused_editor_rect(app) !== nothing
     # Click somewhere comfortably inside the patterns inner area.
     rect = Ressac._focused_editor_rect(app)
@@ -1372,12 +1372,12 @@ end
     Ressac.cmd_vsplit!(app.workspaces, "scope", Dict{String,Any}("target" => "wave"))
     Ressac._focus_patterns!(app)
     @test !Ressac._close_focused_pane!(app)
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test Ressac._patterns_editor(app) !== nothing && _buffer_text(app) == text
     # Un arbre qui aurait perdu ses patterns (fichier de disposition abîmé) est rebâti.
     ws = Ressac.current_workspace(app.workspaces)
     ws.tree = Ressac.PaneLeaf(ws.focused_pane, Ressac.PaneImpl[Ressac._pane_new(:log, Dict{String,Any}())], 1)
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @test Ressac._patterns_editor(app) !== nothing
 end
 
@@ -1469,7 +1469,7 @@ end
             Ressac.cmd_split!(app.workspaces, "waveform",
                               Dict{String,Any}("genome" => Ressac.serialize_genome(g), "label" => "mybass"))
             @test Ressac._focused_pane_impl(app) isa Ressac.WaveformPane
-            @test (Tachikoma.view(app, frame); true)
+            @test (_frame!(app, frame); true)
             Tachikoma.update!(app, Tachikoma.KeyEvent('e'))
             @test Ressac._EXPLORER_EXPORT_REQUEST[] === nothing        # export drainé
             ed = Ressac._patterns_editor(app)

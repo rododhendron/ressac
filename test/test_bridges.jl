@@ -11,7 +11,7 @@ function _br_app()
     tb = Tachikoma.TestBackend(120, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 120, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     _only_patterns!(app)
     Ressac._active_editor(app).mode = :normal
     return app, tb, frame
@@ -22,7 +22,7 @@ _bex(app, cmd) = (_bkey(app, ':'); foreach(c -> _bkey(app, c), cmd); _bkey(app, 
 # Où le joueur travaille : le contexte de la pane focalisée.
 _bws(app) = Dict(:play => "PLAY", :design => "DESIGN", :explore => "EXPLORE")[Ressac._workspace_mode(app)]
 function _bscreen(app, tb, frame)
-    Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame)
+    Tachikoma.reset!(tb.buf); _frame!(app, frame)
     join((Tachikoma.row_text(tb, y) for y in 1:40), "\n")
 end
 # Le son sur lequel on travaille, et son texte.
@@ -314,7 +314,7 @@ end
     Ressac.load_layout!(app2.workspaces, path)
     tb2 = Tachikoma.TestBackend(120, 40)
     frame2 = Tachikoma.Frame(tb2.buf, Tachikoma.Rect(1, 1, 120, 40), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app2, frame2)
+    _frame!(app2, frame2)
     for leaf in Ressac._all_leaves(Ressac.current_workspace(app2.workspaces).tree)
         @test 1 <= leaf.current_tab <= length(leaf.tabs)
     end
@@ -325,10 +325,10 @@ end
     @test app2.volet.which === :fiche && Ressac._focused_role(app2) === :patterns
     _bex(app2, "son")
     @test app2.volet.which === :son && Ressac._focused_pane_impl(app2) isa Ressac.SynthDocPane
-    @test (Tachikoma.view(app2, frame2); true)
+    @test (_frame!(app2, frame2); true)
     # un clic dans la pane, puis rendu : pas de BoundsError
     Tachikoma.update!(app2, Tachikoma.MouseEvent(60, 10, Tachikoma.mouse_left, Tachikoma.mouse_press, false, false, false))
-    @test (Tachikoma.view(app2, frame2); true)
+    @test (_frame!(app2, frame2); true)
 end
 
 @testset "layout — une disposition d'avant (trois workspaces, un éditeur de son) est reprise pour son texte de patterns" begin
@@ -366,7 +366,7 @@ end
     editors = [t for l in Ressac._all_leaves(Ressac.current_workspace(app.workspaces).tree) for t in l.tabs if t isa Ressac.EditorPane]
     @test length(editors) == 1 && all(b -> b.role === :patterns, only(editors).tabs)
     @test _bwhole(app) == patterns && app.volet.which === :fiche
-    @test (Tachikoma.view(app, frame); true)
+    @test (_frame!(app, frame); true)
 end
 
 @testset "garde — une pane sans onglet courant valide ne fait pas planter le rendu" begin
@@ -375,7 +375,7 @@ end
     leaf = Ressac._find_leaf_by_id(ws.tree, ws.focused_pane)
     leaf.current_tab = 0                              # état corrompu
     @test Ressac._focused_pane_impl(app) === nothing
-    @test (Tachikoma.view(app, frame); true)
+    @test (_frame!(app, frame); true)
     leaf.current_tab = 1
 end
 
@@ -385,7 +385,7 @@ end
     @test Ressac.modal_kind(app) === :none
     wp = Ressac._focused_pane_impl(app)
     @test wp isa Ressac.WikiPane                                # le wiki est une pane
-    Tachikoma.view(app, frame)                                  # rendu : le ScrollPane reçoit son contenu
+    _frame!(app, frame)                                  # rendu : le ScrollPane reçoit son contenu
     Tachikoma.update!(app, Tachikoma.KeyEvent(:down, Tachikoma.key_repeat))
     Tachikoma.update!(app, Tachikoma.KeyEvent(:down, Tachikoma.key_repeat))
     @test wp.pane.offset == 2
@@ -393,14 +393,14 @@ end
     @test wp.pane.offset == 1
     _bex(app, "q")                                              # ferme la pane wiki
     _bkey(app, '?')
-    Tachikoma.view(app, frame)                                  # l'aide rendue : son ScrollPane a son contenu
+    _frame!(app, frame)                                  # l'aide rendue : son ScrollPane a son contenu
     Tachikoma.update!(app, Tachikoma.KeyEvent(:char, 'j', Tachikoma.key_repeat))
     @test app.modal_text.view.offset == 1
     _bkey(app, :escape)
     _bex(app, "vsplit log")
     p = Ressac._focused_pane_impl(app)
     for i in 1:60; Ressac._push_app_log!(app, "[INFO] ligne $i"); end
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     Tachikoma.update!(app, Tachikoma.KeyEvent(:char, 'k', Tachikoma.key_repeat))
     @test p.pane.offset == Ressac._scroll_last(p.pane) - 1 && !p.pane.following
 end

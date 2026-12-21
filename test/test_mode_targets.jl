@@ -9,7 +9,7 @@ function _mt_app(text)
     _set_buffer!(app, text)
     Ressac._LIVE_SCHEDULER[] = app.scheduler
     Ressac.cmd_split!(app.workspaces, "log", Dict{String,Any}())
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     @assert !(Ressac._focused_pane_impl(app) isa Ressac.EditorPane)
     return app, frame
 end
@@ -45,7 +45,7 @@ end
         for close! in (a -> _exec_ex_command!(a, "pclose"),
                        a -> (Tachikoma.update!(a, Tachikoma.KeyEvent(:ctrl, 'w')); _key!(a, 'c'); _key!(a, :escape)))
             close!(app)
-            Tachikoma.view(app, frame)
+            _frame!(app, frame)
             ed = Ressac._patterns_editor(app)
             @test ed !== nothing && Tachikoma.text(ed) == text
         end
@@ -59,7 +59,7 @@ end
             app, frame = _new_app()
             Ressac._active_editor(app).mode = :normal
             _exec_ex_command!(app, "synth wmode")
-            Tachikoma.view(app, frame)
+            _frame!(app, frame)
             snd = Ressac._current_sound(app)
             @test snd !== nothing && snd.name == "wmode"
             @test Ressac._sound_write!(snd, "@synth :wmode (freq=220) saw(:freq) |> low_pass(700)")
@@ -70,12 +70,12 @@ end
             # Le curseur dans le son, le clavier dans le texte puis dans sa DOC :
             # :w écrit la session (le texte entier, son compris), jamais le fichier du son.
             _exec_ex_command!(app, "son")
-            Tachikoma.view(app, frame)
+            _frame!(app, frame)
             sdoc = Ressac._sound_doc(app)
             @test sdoc !== nothing
             for focus! in (a -> Ressac._focus_patterns!(a), a -> Ressac._focus_pane!(a, sdoc))
                 focus!(app)
-                Tachikoma.view(app, frame)
+                _frame!(app, frame)
                 rm(session_path; force = true)
                 @test Ressac._workspace_mode(app) === :design
                 _exec_ex_command!(app, "w wsess")

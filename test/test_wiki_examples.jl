@@ -22,7 +22,7 @@ const _WX_PAGE = String[
             w.pages = [Ressac._WikiPage("t.md", "Essai", _WX_PAGE)]; w.idx = 1; w.example = 0; w.rendered = (0, 0, 0)
             Ressac._focus_pane!(app, w)
             buf = frame.buffer
-            screen() = (Tachikoma.view(app, frame); join((join(buf.content[Tachikoma.buf_index(buf, x, y)].char for x in 1:buf.area.width) for y in 1:buf.area.height), "\n"))
+            screen() = (_frame!(app, frame); join((join(buf.content[Tachikoma.buf_index(buf, x, y)].char for x in 1:buf.area.width) for y in 1:buf.area.height), "\n"))
             @test occursin("Tab : 3 ex.", screen())
             _key!(app, :enter)                                   # rien de désigné : rien ne se pose
             @test _buffer_text(app) == "@d1 p\"bd\"\n@d2 p\"sn\"\n"

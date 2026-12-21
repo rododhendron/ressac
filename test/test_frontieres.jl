@@ -309,7 +309,7 @@ end
             tb = Tachikoma.TestBackend(120, 40)
             f = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 120, 40),
                                 Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-            Tachikoma.view(app, f)
+            _frame!(app, f)
             screen = join((Tachikoma.row_text(tb, y) for y in 1:40), "\n")
             @test occursin("@d1 p\"bd sn\"", screen)
         end

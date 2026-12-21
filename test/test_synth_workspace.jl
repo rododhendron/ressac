@@ -18,14 +18,14 @@ function _sw_app()
     tb = Tachikoma.TestBackend(160, 44)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 160, 44),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     return app, tb, frame
 end
 _swkey(app, c::Char) = Tachikoma.update!(app, Tachikoma.KeyEvent(c))
 _swkey(app, s::Symbol) = Tachikoma.update!(app, Tachikoma.KeyEvent(s))
 _swex(app, cmd) = (_swkey(app, ':'); foreach(c -> _swkey(app, c), cmd); _swkey(app, :enter))
 function _swscreen(app, tb, frame)
-    Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame)
+    Tachikoma.reset!(tb.buf); _frame!(app, frame)
     join((Tachikoma.row_text(tb, y) for y in 1:44), "\n")
 end
 _swleaves(app) = Ressac._all_leaves(Ressac.current_workspace(app.workspaces).tree)

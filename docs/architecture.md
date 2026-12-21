@@ -236,9 +236,16 @@ dans un `tick!` appelé avant `view`. Les zones cliquables calculées au
 rendu sont rendues comme une valeur (une *HitMap*), pas écrites dans
 l'app.
 
-*Mesure :* à venir, **FF-VUE**. *État :* non respectée : `view` vide les
-files, incrémente `m.tick`, appelle les `*_tick!` et publie des caches
-(`src/app_view.jl`).
+*Mesure :* **FF-VUE** (`test/test_view_pure.jl`). *État :* respectée depuis
+A7 (2026-12-21), avec deux limites. `tick!(m, now)` (`src/app_tick.jl`)
+porte les effets d'une frame ; Tachikoma l'appelle par `pre_render!`, juste
+avant `view`. Le rendu écrit encore dans `m.screen` (`ScreenCache` : caches
+et zones cliquables), la seule partie exclue de la mesure : Tachikoma
+appelle `view(model, frame)` sans rien en attendre, et la souris passe par
+`update!`, donc la *HitMap* reste dans l'app, dans une partie désignée,
+plutôt qu'en valeur rendue. Et la largeur des volets (`_volet_follow_width!`,
+`_fiche_fit_width!`) se règle au rendu, seul moment où la taille de
+l'écran est connue ; elle ne bouge qu'au changement de taille.
 
 ### R9 — Le cœur ne connaît pas les plugins par leur nom
 
@@ -349,7 +356,7 @@ qui note la variance d'un job à l'autre).
 | FF-CARTE | R12 | la carte du wiki nomme tout `src/`, rien de fantôme | regex | statique | CI | **en place** |
 | FF-RELOAD | R9 | charger un plugin deux fois, ou `restart_live!` = même état ; `using Ressac` part de registres vides | test de comportement | dynamique | CI | **en place** (`test_frontieres.jl`) |
 | FF-SANDBOX | R10 | une erreur du joueur ne fait perdre aucune fenêtre aux autres slots | injection d'erreur, `step_to!` | dynamique | CI | **en place** pour l'erreur ; la boucle longue reste à mesurer |
-| FF-VUE | R8 | `view` ne modifie pas l'app | comparaison avant/après un rendu sur `TestBackend` | dynamique | CI | à écrire (plan A7) |
+| FF-VUE | R8 | `view` ne modifie pas l'app (hors `m.screen`) | empreinte de l'état avant/après un rendu sur `TestBackend`, cinq situations | dynamique | CI | **en place** (A7) |
 | FF-ALLOC | R5 | zéro allocation par tick après chauffe | `@allocated`, puis [AllocCheck.jl](https://julialang.github.io/AllocCheck.jl/dev) | dynamique + statique | CI | à écrire (plan A11) |
 | FF-GIGUE | R5, § 1 | retard des ticks sur l'échéance (p99, max, part en retard) | harnais sans terminal, 10⁵ ticks | dynamique | nightly | à écrire (plan A11) |
 | FF-RENDU | R8 | temps d'une frame 120×40 | BenchmarkTools, AirspeedVelocity | dynamique | PR informatif, nightly bloquant | à écrire (plan A11) |

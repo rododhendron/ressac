@@ -172,7 +172,7 @@ end
         @test occursin("nexiste_pas", s[2][1]) && s[3][1] == "l'ancien pattern joue toujours"
         # …et elle est à l'écran, dans la colonne de droite.
         Ressac._open_volet!(app, :fiche; focus = false)
-        Tachikoma.reset!(frame.buffer); Tachikoma.view(app, frame)
+        Tachikoma.reset!(frame.buffer); _frame!(app, frame)
         buf = frame.buffer
         screen = join((join(buf.content[Tachikoma.buf_index(buf, x, y)].char for x in 1:buf.area.width) for y in 1:buf.area.height), "\n")
         @test occursin("d2 — en erreur", screen)

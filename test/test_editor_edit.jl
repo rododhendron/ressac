@@ -131,7 +131,7 @@ _ee_keys!(app, ks::AbstractString) = foreach(c -> _key!(app, c), ks)
         @test !Ressac._try_nudge_at!(app, ed, 1, 2, 1)
         # La molette sur cette ligne ne lève plus (c'était un StringIndexError qui fermait l'app).
         app, frame = _ee_app("# tempo ×2\n@d1 \"bd*4\""; col = 0)
-        Tachikoma.view(app, frame)
+        _frame!(app, frame)
         rect = Ressac._focused_editor_rect(app)
         n = length(app.logs)
         for x in rect.x:(rect.x + 16)
@@ -228,14 +228,14 @@ _ee_keys!(app, ks::AbstractString) = foreach(c -> _key!(app, c), ks)
         _ee_keys!(app, "Vj")
         @test Ressac.visual_sel(app) !== nothing
         Ressac.cmd_split!(app.workspaces, "editor", Dict{String,Any}())
-        Tachikoma.view(app, frame)
+        _frame!(app, frame)
         @test Ressac.visual_sel(app) === nothing                                # un autre texte a le focus
         # …ni à un changement de volet, pour les trous.
         app, frame = _ee_app("@d1 \"bd\"")
         Ressac._expand_snippet!(app, Ressac._active_editor(app), " |> gain(\$1)")
         @test Ressac.placeholders(app) !== nothing
         Ressac._open_volet!(app, :explorer)
-        Tachikoma.view(app, frame)
+        _frame!(app, frame)
         @test Ressac.placeholders(app) === nothing
         # Une seule superposition (A5) : `V` sur des trous ouverts les ferme,
         # au lieu de garder les deux couches empilées.

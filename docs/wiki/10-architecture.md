@@ -206,7 +206,8 @@ src/
   modal_sccode.jl            :sccode
   pattern_library.jl         patterns rangés sur disque
   pattern_evolve.jl          variations de patterns (mutation, croisement)
-  app_view.jl              ★ TK.view : chrome + arbre de panes + modale
+  app_tick.jl                tick! : les effets d'une frame (files, *_tick!, ping SC), appelé par pre_render! avant view
+  app_view.jl              ★ TK.view : chrome + arbre de panes + modale (ne fait que dessiner ; écrit seulement m.screen)
 ```
 
 ★ = à lire en premier pour comprendre la mécanique.
@@ -348,7 +349,7 @@ remplacée en entier dans un champ `@atomic` de `SCOPE_STATE`
 (`docs/architecture.md`, R4).
 
 Un thread de fond ne touche **jamais** au journal de l'app : il dépose une
-ligne avec `_notify!`, que la vue verse à la frame suivante.
+ligne avec `_notify!`, que `tick!` verse à la frame suivante.
 
 ## Routage OSC
 
@@ -426,8 +427,12 @@ l'appeler d'abord (utile hors de `live()`, dans les tests par exemple).
 
 ## Flux de rendu
 
-`TK.view(m::RessacApp, f::TK.Frame)` (app_view.jl) tourne au fps
-configuré (120 par défaut). Il :
+À chaque frame (au fps configuré, 120 par défaut), Tachikoma appelle
+`pre_render!` puis `view`. `TK.pre_render!(m)` est `tick!(m)`
+(app_tick.jl) : il vide les notices des threads, les travaux de fond et
+le MIDI, puis, hors pause, incrémente `m.tick`, appelle les `*_tick!` des
+modes et envoie le ping SC. `TK.view(m::RessacApp, f::TK.Frame)`
+(app_view.jl) ne fait ensuite que dessiner. Il :
 
 1. découpe l'écran : status line / arbre de panes / barre de touches (ou
    de commande) / journal ;
@@ -449,12 +454,12 @@ cellules sans rien savoir de l'état de l'éditeur. Tout cela se passe dans
 `_view!` ; seule la couche pixel (`pixel_layer.jl`, la grille du cycle
 sous le texte dans kitty) passe après, dans `TK.view`.
 
-`view` n'est pas une fonction pure de l'état : avant de dessiner, elle
-vide les notices, les travaux de fond et le MIDI, incrémente `m.tick`,
-appelle les `*_tick!` des modes, envoie le ping SC, et publie pendant le
-rendu des caches et des zones cliquables (`playhead_cache`, `lane_cache`,
-`modul_hits`…). La cible est de séparer `tick!` (effets) de `view`
-(lecture seule) : voir `docs/architecture.md`.
+`view` n'écrit que dans `m.screen` (`ScreenCache`) : les caches de rendu
+(playhead, pistes, pixels) et les zones cliquables que la souris lit
+ensuite. FF-VUE (`test/test_view_pure.jl`) le vérifie. Seule exception
+voulue : la largeur des volets se règle au rendu, où la taille de l'écran
+est connue. Dans les tests, `_frame!(app, frame)` (`test/helpers.jl`)
+joue la frame comme Tachikoma : `pre_render!` puis `view`.
 
 ## Routage d'une touche
 

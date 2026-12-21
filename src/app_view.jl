@@ -284,15 +284,12 @@ function _cycle_log_tail!(m::RessacApp, n::Union{Nothing,Int} = nothing)
 end
 
 function TK.view(m::RessacApp, f::TK.Frame)
-    # Ce que les threads de fond (scheduler, écoute OSC) ont à dire.
-    for line in _drain_notices!()
-        _push_app_log!(m, line)
-    end
-    # …et les résultats des travaux de fond (requêtes, rendus hors-ligne).
-    _drain_jobs!(m)
-    _midi_tick!(m)                    # les notes d'un clavier MIDI branché
-    # Dernier filet, comme pour les touches : Tachikoma relance toute
-    # exception sortie de `view`, ce qui ferme la session en plein jeu.
+    # Les effets d'une frame sont dans `tick!` (app_tick.jl), que Tachikoma
+    # appelle juste avant (`pre_render!`). Ici on lit et on dessine ; le
+    # rendu n'écrit que dans `m.screen` (caches, zones cliquables) et, pour
+    # la largeur des volets, dans l'arbre (voir FF-VUE, test_architecture.jl).
+    # Dernier filet : Tachikoma relance toute exception sortie de `view`,
+    # ce qui fermerait la session en plein jeu.
     try
         m.screen.pixel_scene = nothing
         empty!(_PIXEL_HOLES)
@@ -313,37 +310,6 @@ function _view!(m::RessacApp, f::TK.Frame)
     # which will cause the next view() to render normally and the
     # selection to clear — by then the user has already copied.
     m.mode isa PausedMode && return
-    m.tick += 1
-    _ensure_default_workspace!(m)
-    # Tick every editor in the tree so cursor blink animates. The
-    # per-pane render in _render_tree_inner! also syncs .tick, but
-    # doing it up-front covers panes scrolled out of the current
-    # frame too.
-    let ws = current_workspace(m.workspaces)
-        if ws !== nothing
-            for leaf in _all_leaves(ws.tree)
-                for tab in leaf.tabs
-                    if tab isa EditorPane
-                        for b in tab.tabs
-                            b.code_editor.tick = m.tick
-                        end
-                    end
-                end
-            end
-        end
-    end
-    # Un onglet de la réserve se souvient d'être le dernier ouvert ; un motif
-    # en écoute s'arrête dès qu'on quitte les motifs.
-    _reserve_index(modal_kind(m)) === nothing || (m.reserve.tab = modal_kind(m))
-    modal_kind(m) === :patterns || _patterns_preview_stop!(m)
-    _redefine_tick!(m)                # un son dont on a tiré un nombre
-    _drone_orphans_tick!(m)           # un drone dont le bloc @synth n'est plus dans le texte
-    _modul_tick!(m)                   # liens et @cc dont la ligne est partie ; le mode MODUL suit ce qui reste
-    _explore_slot_tick!(m)            # l'explorateur ouvert sur un slot : le candidat joue dans le pattern
-    _audio_tick!(m)                   # SuperCollider vient de répondre : rebrancher les sorties choisies
-    _update_live_doc!(m)
-    _sound_doc_sync!(m)               # la DOC d'un son relit son texte
-    _tutorial_tick!(m)                # le tutoriel avance quand l'étape est faite (après la synchro : il lit le texte)
     buf = f.buffer
 
     area = f.area
@@ -356,7 +322,6 @@ function _view!(m::RessacApp, f::TK.Frame)
     log_y     = keybar_y + 1
     ws_y      = status_y + 1
     ws_height = max(0, keybar_y - ws_y)
-    _sc_ping!(m.scheduler.osc)
     # Workspace area — dispatched through _compute_rects. Cached on
     # the model so the mouse handler can hit-test workspace leaves
     # without re-deriving chrome heights.
@@ -367,8 +332,6 @@ function _view!(m::RessacApp, f::TK.Frame)
         _fiche_fit_width!(m)          # la fiche : une colonne de lecture, pas un tiers
         ws = current_workspace(m.workspaces)
         if ws !== nothing
-            # Un changement de focus dézoome (comme tmux).
-            m.zoom_leaf != 0 && m.zoom_leaf != ws.focused_pane && (m.zoom_leaf = 0)
             rects = _workspace_rects(m, ws, ws_nt)
             _render_tree!(ws.tree, rects, buf, m)
             _render_resize_highlight!(m, buf)

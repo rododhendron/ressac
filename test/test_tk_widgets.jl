@@ -79,12 +79,12 @@ end
     app = Ressac.RessacApp(; scheduler = Ressac.Scheduler(MockOSCClient(); cps = 0.5))
     tb = Tachikoma.TestBackend(120, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 120, 40), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     Ressac._active_editor(app).mode = :normal
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'p'))
     @test Ressac.modal_kind(app) === :palette
     for c in "hu"; Tachikoma.update!(app, _ev(c)); end
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     items = Ressac._palette_items(app)
     @test length(items) >= 2 && items[1].label == ":hush"
     @test Tachikoma.find_text(tb, "PALETTE") !== nothing && Tachikoma.find_text(tb, ":hush") !== nothing
@@ -102,7 +102,7 @@ end
     @test app.palette.list.offset == (length(items) > area.height ? 1 : 0)
     @test Ressac._palette_cur(app) === items[3]
     # un second clic sur la ligne sélectionnée valide (ferme la palette)
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     sel_y = app.palette.list.last_area.y + (app.palette.list.selected - app.palette.list.offset) - 1
     Tachikoma.update!(app, _click(area.x + 3, sel_y))
     @test Ressac.modal_kind(app) === :none
@@ -116,7 +116,7 @@ end
     app = Ressac.RessacApp(; scheduler = Ressac.Scheduler(MockOSCClient(); cps = 0.5))
     tb = Tachikoma.TestBackend(120, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 120, 40), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame); Ressac._active_editor(app).mode = :normal
+    _frame!(app, frame); Ressac._active_editor(app).mode = :normal
     # les lignes de guide : titre, code — explication, prose avec `code`
     t = Ressac._guide_spans("▓ MINI-NOTATION")
     @test length(t) == 1 && t[1].style.bold
@@ -128,7 +128,7 @@ end
     @test Ressac._guide_spans("") == Tachikoma.Span[]
     # l'aide : une ligne de raccourci a sa touche en accent
     _ev(c) = Tachikoma.KeyEvent(c)
-    Tachikoma.update!(app, _ev('?')); Tachikoma.view(app, frame)
+    Tachikoma.update!(app, _ev('?')); _frame!(app, frame)
     @test Ressac.modal_kind(app) === :help
     entries = Ressac._help_entries(app)
     row = findfirst(e -> e[1] === :row, entries)
@@ -151,7 +151,7 @@ end
     Tachikoma.update!(app, _ev(:escape)); @test Ressac.modal_kind(app) === :none
     # une pane : glisser sur sa barre fait défiler (l'événement va à la pane focalisée)
     if wp !== nothing
-        Ressac._focus_pane!(app, wp); Tachikoma.view(app, frame)
+        Ressac._focus_pane!(app, wp); _frame!(app, frame)
         r = wp.pane._sb_state.rect
         if r.width == 1
             Tachikoma.update!(app, _click(r.x, r.y))

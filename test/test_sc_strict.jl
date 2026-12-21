@@ -316,7 +316,7 @@ end
         Ressac._LIVE_SCHEDULER[] = app.scheduler
         try
             _exec_ex_command!(app, "synth expdsl")
-            Tachikoma.view(app, frame)
+            _frame!(app, frame)
             snd = Ressac._current_sound(app)
             @test snd !== nothing && snd.name == "expdsl"
             @test Ressac._sound_write!(snd, "@synth :expdsl (freq=220, sustain=0.2) saw(:freq) |> low_pass(900)")
@@ -353,7 +353,7 @@ end
         Ressac._active_editor(app).mode = :normal
         try
             _exec_ex_command!(app, "synth pourquoi")
-            Tachikoma.view(app, frame)
+            _frame!(app, frame)
             snd = Ressac._current_sound(app)
             @test snd !== nothing && snd.name == "pourquoi"
             ed = snd.code_editor

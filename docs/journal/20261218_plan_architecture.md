@@ -35,7 +35,7 @@ coupées.
 | A4 | `SynthDSL` sans paramètres cachés | FF-COUCHES : 0 entrée depuis `synth_*.jl` ; `_AUDITION_ARGS`, `_DRONE_CAPTURE`, `_INSTALLING_SYNTH` sortent de FF-GLOBAUX | fait (2026-12-19), voir le bilan plus bas |
 | A5 | Un seul mode | FF-MODES : `mode` + l'overlay | fait (2026-12-21, six lots), voir les bilans plus bas |
 | A6 | `RessacApp` en parties | FF-APP : objectif ≤ 60 champs | fait (2026-12-21) : 45 champs, voir le bilan plus bas |
-| A7 | `tick!` puis `view` | FF-VUE écrite et verte | moyenne |
+| A7 | `tick!` puis `view` | FF-VUE écrite et verte | fait (2026-12-21), voir le bilan plus bas |
 | A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | moyenne |
 | A9 | Le joueur dans un bac à sable | FF-MAIN vide | moyenne |
 | A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | grande |
@@ -415,6 +415,35 @@ Déplacer de `TK.view` vers `tick!` : le vidage des files, `m.tick += 1`,
 les `*_tick!`, `_sc_ping!`, `_patterns_preview_stop!`. Les zones
 cliquables deviennent une valeur rendue par le rendu. Écrire FF-VUE :
 rendre une frame ne change pas l'app (hors caches listés).
+
+**Bilan d'A7, au 2026-12-21.** `tick!(m, now)` (nouveau
+`src/app_tick.jl`) reprend ce que `TK.view` faisait avant de dessiner :
+relayer les notices des threads, `_drain_jobs!`, `_midi_tick!`, puis hors
+pause `m.tick += 1`, l'horloge des éditeurs, l'onglet de la réserve,
+`_patterns_preview_stop!`, le dézoom au changement de focus, les sept
+`*_tick!` et `_sc_ping!`. Tachikoma 2.1 appelle `pre_render!(model)` juste
+avant `view` à chaque frame (`src/app.jl` de Tachikoma, boucle de
+`app`) : `TK.pre_render!(m::RessacApp) = tick!(m)`. Les tests rendent par
+`_frame!(app, frame)` (`test/helpers.jl`), qui joue cette même séquence ;
+166 appels à `Tachikoma.view` y sont passés.
+
+FF-VUE (`test/test_view_pure.jl`) : après une frame complète, une empreinte
+de l'état (chaque feuille de chaque champ, en descendant dans les
+structures) avant et après un rendu seul doit être identique, dans cinq
+situations (départ, aide, visuel, insertion, piano) ; un sixième test
+vérifie que `m.tick` n'avance qu'au tick. J'ai vérifié que la mesure
+mord : en injectant `m.tick += 1` et une bascule de `m.help.expanded` dans
+`view`, 7 des 9 assertions échouent.
+
+- **Écart au plan** : les zones cliquables ne deviennent pas une valeur
+  rendue. Tachikoma appelle `view(model, frame)` sans rien en attendre et
+  la souris passe par `update!` ; elles restent dans `m.screen`
+  (`ScreenCache`, A6), la seule partie que le rendu écrit et que FF-VUE
+  exclut.
+- *Limite* : la mesure part d'une frame posée ; elle voit un rendu qui
+  écrit à chaque frame, pas une écriture faite une seule fois au premier
+  rendu. La largeur des volets se règle ainsi au rendu (la taille de
+  l'écran n'est connue que là), et c'est voulu.
 
 ## A8 et A9 — Plugins et joueur hors de `Main`
 

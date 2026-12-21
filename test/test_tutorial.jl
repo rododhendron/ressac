@@ -8,14 +8,14 @@ function _tu_app()
     app = Ressac.RessacApp(; scheduler = Ressac.Scheduler(MockOSCClient(); cps = 0.5))
     tb = Tachikoma.TestBackend(120, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 120, 40), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     Ressac._active_editor(app).mode = :normal
     return app, tb, frame
 end
 _tk(app, k) = Tachikoma.update!(app, Tachikoma.KeyEvent(k))
 _tex(app, cmd) = (_tk(app, ':'); foreach(c -> _tk(app, c), cmd); _tk(app, :enter))
 _ttype(app, s) = foreach(c -> _tk(app, c), s)
-_tscreen(app, tb, frame) = (Tachikoma.view(app, frame); join((Tachikoma.row_text(tb, y) for y in 1:40), "\n"))
+_tscreen(app, tb, frame) = (_frame!(app, frame); join((Tachikoma.row_text(tb, y) for y in 1:40), "\n"))
 
 @testset "tutoriel — la pane suit ce que fait le joueur" begin
     app, tb, frame = _tu_app()

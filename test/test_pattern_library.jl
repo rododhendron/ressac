@@ -18,7 +18,7 @@ function _pl_app()
     tb = Tachikoma.TestBackend(140, 40)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 140, 40),
                             Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     Ressac._active_editor(app).mode = :normal
     return app, tb, frame
 end
@@ -26,7 +26,7 @@ _plkey(app, c::Char) = Tachikoma.update!(app, Tachikoma.KeyEvent(c))
 _plkey(app, s::Symbol) = Tachikoma.update!(app, Tachikoma.KeyEvent(s))
 _plex(app, cmd) = (_plkey(app, ':'); foreach(c -> _plkey(app, c), cmd); _plkey(app, :enter))
 function _plscreen(app, tb, frame)
-    Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame)
+    Tachikoma.reset!(tb.buf); _frame!(app, frame)
     join((Tachikoma.row_text(tb, y) for y in 1:40), "\n")
 end
 

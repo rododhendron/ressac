@@ -117,7 +117,7 @@ end
 
     @testset "la status line dit la session, et qu'elle a changé" begin
         app, frame = _ss_app()
-        row() = (Tachikoma.reset!(frame.buffer); Tachikoma.view(app, frame);
+        row() = (Tachikoma.reset!(frame.buffer); _frame!(app, frame);
                  join(frame.buffer.content[Tachikoma.buf_index(frame.buffer, x, 1)].char for x in 1:frame.buffer.area.width))
         @test occursin("sans nom", row()) && !occursin("sans nom +", row())
         _ss_type!(app, "@d1 p\"bd\"")
@@ -136,7 +136,7 @@ end
         _key!(app, :tab);     @test Ressac.modal_kind(app) === :synth_library
         _key!(app, :backtab); @test Ressac.modal_kind(app) === :snippets
         _key!(app, :escape);  @test Ressac.modal_kind(app) === :none
-        Tachikoma.view(app, _new_app()[2])                         # (la vue note le dernier onglet)
+        _frame!(app, _new_app()[2])                         # (la vue note le dernier onglet)
         # Les entrées d'avant mènent à leur onglet.
         _exec_ex_command!(app, "sessions"); @test Ressac.modal_kind(app) === :sessions
         _key!(app, :escape)
@@ -172,7 +172,7 @@ end
             _key!(app, ' ')
             @test Ressac.pattern_get(app.scheduler, preview) === nothing
             # Sortir de la réserve arrête l'écoute.
-            _key!(app, ' '); _key!(app, :escape); Tachikoma.view(app, frame)
+            _key!(app, ' '); _key!(app, :escape); _frame!(app, frame)
             @test Ressac.pattern_get(app.scheduler, preview) === nothing
             # Entrée le pose sur son slot ; depuis le volet d'un son aussi, dans les patterns.
             _exec_ex_command!(app, "son")

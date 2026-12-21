@@ -14,7 +14,7 @@ _tf_ex(app, cmd) = (_tf_key(app, ':'); foreach(c -> _tf_key(app, c), cmd); _tf_k
 function tb_bg_free(app, sc)
     tb = Tachikoma.TestBackend(180, 46)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 180, 46), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     cell = tb.buf.content[Tachikoma.buf_index(tb.buf, sc.x + sc.w - 1, sc.y + sc.h - 1)]
     outside = tb.buf.content[Tachikoma.buf_index(tb.buf, sc.x - 8, sc.y + sc.h - 1)]
     return cell.style.bg isa Tachikoma.NoColor && !(outside.style.bg isa Tachikoma.NoColor) && length(frame.gfx_regions) == 1
@@ -24,7 +24,7 @@ end
 function tb_hole_open_cells(app)
     tb = Tachikoma.TestBackend(180, 46)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 180, 46), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    Tachikoma.view(app, frame)
+    _frame!(app, frame)
     isempty(Ressac._PIXEL_HOLES) && return -1
     hole = Ressac._PIXEL_HOLES[1]
     return count(tb.buf.content[Tachikoma.buf_index(tb.buf, x, y)].style.bg isa Tachikoma.NoColor
@@ -35,7 +35,7 @@ function _tf_app(w = 180, h = 46)
     (app, _) = _new_app()
     tb = Tachikoma.TestBackend(w, h)
     frame = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, w, h), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-    draw() = (Tachikoma.reset!(tb.buf); Tachikoma.view(app, frame);
+    draw() = (Tachikoma.reset!(tb.buf); _frame!(app, frame);
               join((rstrip(Tachikoma.row_text(tb, y)) for y in 1:h), "\n"))
     draw()
     return (app, draw)
@@ -447,7 +447,7 @@ end
     _with_live_app() do app, frame
         tb = Tachikoma.TestBackend(140, 30)
         fr = Tachikoma.Frame(tb.buf, Tachikoma.Rect(1, 1, 140, 30), Tachikoma.GraphicsRegion[], Tachikoma.PixelSnapshot[])
-        draw() = (Tachikoma.reset!(tb.buf); Tachikoma.view(app, fr); [rstrip(Tachikoma.row_text(tb, y)) for y in 1:30])
+        draw() = (Tachikoma.reset!(tb.buf); _frame!(app, fr); [rstrip(Tachikoma.row_text(tb, y)) for y in 1:30])
         ed = Ressac._patterns_editor(app)
         Tachikoma.set_text!(ed, "@d1 p\"bd sn\" |> gain(0.9) |> lpf(900)\n@d2 n(\"0 7\") |> s(\"superpiano\")\nx = 1")
         ed.cursor_row = 1; ed.cursor_col = 0
