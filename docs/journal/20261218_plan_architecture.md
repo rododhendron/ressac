@@ -38,7 +38,7 @@ coupées.
 | A7 | `tick!` puis `view` | FF-VUE écrite et verte | fait (2026-12-21), voir le bilan plus bas |
 | A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | fait (2026-12-21), voir le bilan plus bas |
 | A9 | Le joueur dans un bac à sable | FF-MAIN vide | fait (2026-12-21), voir le bilan plus bas |
-| A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | en cours : FF-COUCHES vide, `Ressac.Patterns` (core) fait (2026-12-21), voir le bilan plus bas |
+| A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | en cours : FF-COUCHES vide, `Ressac.Patterns` (core) et `Ressac.Transport` (io) faits (2026-12-21), voir le bilan plus bas |
 | A11 | Fitness functions dynamiques | FF-ALLOC en CI, FF-GIGUE et FF-RENDU en nightly | moyenne |
 
 A2, A3 et A4 sont indépendantes entre elles une fois A1 faite. A5 et A6
@@ -529,7 +529,7 @@ comme les autres.
 - `sessions/` n'existe pas dans le dépôt et le wiki n'écrit nulle part
   `Main.` : rien à migrer côté joueur.
 
-## Bilan d'A10, lots 1 et 2 (2026-12-21)
+## Bilan d'A10, lots 1 à 3 (2026-12-21)
 
 **Lot 1 : FF-COUCHES vide.** Les 16 dépendances vers le haut venaient
 toutes de `live()`, qui lance l'application, rangée dans `live_boot.jl`
@@ -551,8 +551,16 @@ FF-SOUS-MODULES (`test/test_architecture.jl`) échoue si un nom de
 Julia (`Core.eval` partout dans Ressac), un sous-module de ce nom le
 masquerait. Même chose pour `IO` (le type de Base) à la couche suivante.
 
-**Reste d'A10.** Les couches io, synth, plugin, live et ui, de bas en
-haut, puis Aqua.jl et ExplicitImports.jl. *Analyse :* la liste d'import
+**Lot 3 : la couche io dans `Ressac.Transport`.** Les quatre `io_*.jl`
+(`io_scope.jl` remonte à côté des trois autres : il n'utilisait rien de ce
+qui était inclus entre eux). `Transport` importe les noms de `Patterns` ;
+Ressac importe les 112 que `Transport` définit lui-même. `_advance!`,
+défini en core et en io (FF-DOUBLONS), reste une seule fonction : io lui
+ajoute des méthodes par l'import, comme avant dans l'espace plat.
+FF-SOUS-MODULES couvre les deux modules.
+
+**Reste d'A10.** Les couches synth, plugin, live et ui, de bas en haut,
+puis Aqua.jl et ExplicitImports.jl. *Analyse :* la liste d'import
 « tous les noms » garde l'ancien espace plat ; ExplicitImports demandera
 plus tard de ne garder que ce que Ressac utilise vraiment.
 

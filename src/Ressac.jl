@@ -92,10 +92,102 @@ import .Patterns:
     vibrato, vowel, walk, wchoose, wchooseBy, weave, weaveWith, wedge, when, whenT,
     whenmod, with_session_context, within, wrandcat, zoom
 
-# ─── I/O primitives ───────────────────────────────────────────────
+# ─── I/O primitives : la couche io, module Transport (A10) ────────
+# `IO` est le type de Julia : le module s'appelle Transport. Il voit tout
+# le domaine (Patterns) ; rien au-dessus.
+module Transport
+using Random
+import ..Patterns:
+    @p_str, AltNode, AtomNode, ChordNode, ControlMap, ControlPattern, DegradeNode,
+    EuclidNode, Event, MNode, MToken, MWeight, ParseState, Pattern, PolyNode,
+    RandomAltNode, RepeatNode, Scale, SeqNode, SessionContext, SilenceNode, SlowNode,
+    _BUILTIN_12EDO_SCALES, _CHORD_TABLE, _CONTROL_STRUCT, _Catable, _CycleChain,
+    _HELD_LOOKBACK, _INSTANT, _MN_PUNCT, _NOTE_BASE, _PREVIEW_KEY, _SCALES,
+    _SCALE_OWNERS, _SCALE_PLAYER, _SESSION_FALLBACK, _SESSION_KEY, _SH_F64, _SH_INC,
+    _SH_RAT, _SH_SEED, _SH_SYM, _SH_TUP, _SUPERDIRT_PARAM_HELPERS, _advance!,
+    _alt_node, _alt_voice, _apply_control_pattern, _arg_int, _arg_num, _arg_rat,
+    _arith, _arith_num, _arp_key, _arp_order, _as_bool_pattern, _as_pattern, _atom_int,
+    _band_edge, _bands_overlap, _bite, _bool_steps, _build_pattern, _chain_at,
+    _chord_node, _chunked, _combine, _continuous, _control_op, _control_struct,
+    _ctrl_dict, _ctrl_eq, _ctrl_matches, _cycle_rand, _cycles, _duck_gain, _emit!,
+    _euclidean_pulses, _event_at, _expect!, _filter_events, _held, _int,
+    _lift_to_control, _live_cps, _mapvals, _mix64, _mul_speed, _nearest_onset,
+    _node_span, _note_number, _num, _num_or, _num_pattern, _onset_in, _onsets_around,
+    _overwrite, _parse_alt!, _parse_arg!, _parse_poly!, _parse_seq_or_chord!,
+    _parse_seq_until!, _parse_unit!, _peek, _per_cycle_factor, _per_cycle_num, _pick,
+    _push_step!, _rand01, _resolve_note, _resolve_value, _same_patterns,
+    _scale_to_cents, _sci_exponent_end, _seq_node, _sh, _sh_elems, _sh_step, _signal,
+    _slice_moved, _split_variant, _squeeze_cycle!, _squeeze_slice!, _stable_hash,
+    _stack, _stochastic, _string_control_value, _struct_from_bools, _sym_num,
+    _sym_word, _symbol_to_control_map, _take, _to_rat, _to_weight, _tokenize,
+    _tomini_one, _truthy, _u01, _value_at, _value_to_control_map, _weighted_index,
+    _when_cycle, _whole_cycle, _with_control_struct, _with_onset_rank, accelerate, add,
+    almostAlways, almostNever, always, append, arp, arpeggiate, arpg, asciip, attack,
+    avoid, band, bandf, bandq, begin_, bend, bernoulli, binary, binaryN, bite,
+    bohlen_pierce, both, brak, brand, brandBy, cauchy, cents_to_ratio, channel, chew,
+    choose, chooseBy, chop, chopp, chord_names, chunk, chunkBack, clashes, coarse,
+    compress, compressRatio, compressThreshold, continued_fraction_scale, contrast,
+    cosine, crush, curve, cut, cutoff, cycleChoose, declash, degrade, degradeBy,
+    degree, delay, delayfeedback, delaytime, density, detune, discretise, drone, dry,
+    duck, early, echo, echoWith, edo, end_, enhance, euclid, euclidFull, euclidInv,
+    euclidOff, euclid_steps, every, expo, expramp, fan, fast, fastAppend, fastGap,
+    fastcat, fastspread, fib, fibonacci_scale, firstOf, fit, fix, frappes, freq,
+    from_cents, from_ratios, gain, gate, geom, ghost, ghostWith, golden_meantone,
+    harmonics, hcutoff, hold, hpf, hresonance, hurry, hz_to_midi, ifp,
+    in_preview_query, inside, irand, iter, iterBack, jux, juxBy, lastOf, late, layer,
+    legato, leslie, leslierate, lesliespeed, linger, list_scales, logistic_map,
+    lookup_scale, loop, loopAt, lpf, markov, mask, midi_to_hz, midinote, mono, msecs,
+    mul, n, nCount, nTake, ncat, necklace, never, normal, note, nrun, nudge, octave,
+    off, often, orbit, outside, overlay, palindrome, pan, pan2, panorbit, panspan,
+    panwidth, parse_minino, pat, patvals, perlin, phaserdepth, phaserrate, pianoroll,
+    pickF, pitch1, pitch2, pitch3, pitchwheel, ply, plyWith, poisson, press, pressBy,
+    preview_query, primes_n, pump, punchcard, pure, quantise, query, ramp, rand_pat,
+    randcat, randslice, range_pat, rangex, rarely, ratio_to_cents, register_scale!,
+    release, resonance, rev, rolled, rolledBy, room, rot, run, runp, s, sTake, sampled,
+    sampleloop, saw, scale, scale_stretch, scale_to_semitones, scan, scope, scramble,
+    secs, segment, select, selectF, semitones, seq, session_context, set, sew, shape,
+    shuffle, silence, sine, slice, slide, slot, slot_band, slow, slowAppend, slowcat,
+    smash, smooth, someCycles, someCyclesBy, somecycles, somecyclesBy, sometimes,
+    sometimesBy, sound, spaceOut, speed, speedup, spiral, splice, spread, spreadChoose,
+    spreadf, spreadr, square, squeeze, squiz, stateful_pattern, stern_brocot, stitch,
+    striate, striateBy, structPat, stut, stutWith, stutter, sub, substruct,
+    superimpose, sustain, swing, swingBy, timeCat, toScale, tomini, transpose_cents,
+    tremolodepth, tremolorate, tri, truncp, unDegradeBy, unfix, uniform, unit, up, ur,
+    vibrato, vowel, walk, wchoose, wchooseBy, weave, weaveWith, wedge, when, whenT,
+    whenmod, with_session_context, within, wrandcat, zoom
 include("io_notices.jl")         # threads de fond → journal de l'app
 include("io_osc.jl")             # OSC wire format (encode/decode)
 include("io_scheduler.jl")       # real-time loop + locked snapshots
+include("io_scope.jl")           # écoute OSC 57121 : scope, mètres, réponses SC,
+                                 # external OSC triggers
+end # module Transport
+# Ce que Transport définit (pas ce qu'il reprend de Patterns), nommé un à
+# un comme pour Patterns ; FF-SOUS-MODULES vérifie que rien ne manque.
+import .Transport:
+    AudioIn, DEFAULT_SCHEDULER_HOOKS, NTP_UNIX_OFFSET, OSCBundle, OSCClient,
+    OSCMessage, OrbitMeters, SCOPE_STATE, Scheduler, SchedulerHooks, ScopeFrame,
+    ScopeState, _APP_SPECTROGRAM_HISTORY, _BUNDLE_HEADER, _CATCHUP_MAX, _CPS_MAX,
+    _FAULT_QUEUE, _LIVE_SCHEDULER, _NOTICE_LOCK, _NOTICE_MAX, _NOTICE_QUEUE,
+    _OSC_AD_HOC_HANDLERS, _OSC_AD_HOC_LOCK, _PEAK_HOLD_SEC, _SCOPE_CYCLE_ORDER,
+    _SCOPE_LISTENER_ERROR, _SCOPE_LISTENER_RUNNING, _SCOPE_LISTENER_SOCKET,
+    _SCOPE_LISTENER_TASK, _SCOPE_LISTEN_PORT, _SCOPE_RESERVOIR_CAPACITY, _SC_LAST_PING,
+    _SC_LAST_SEEN, _SC_PING_EVERY, _SC_SILENT_AFTER, _SPECTROGRAM_LOCK,
+    _app_scope_listener_loop, _app_scope_set!, _check_cps, _drain_faults!,
+    _drain_notices!, _ensure_app_scope_listener!, _evict_faulty_slot!, _fire_observers,
+    _force_directed_layout, _handle_audio_in!, _handle_external_set!,
+    _handle_external_trigger!, _handle_orbit_rms!, _handle_synth_error!,
+    _inject_orbit!, _notify!, _notify_fault!, _ntp_timestamp, _orbit_for_slot,
+    _orbit_peak, _orbit_rms, _orbit_with, _osc_blob, _osc_closed, _osc_reply_handler,
+    _osc_string, _read_arg!, _read_osc_string!, _release_observers, _route_unwired,
+    _sc_ping!, _sc_state, _scope_publish!, _session_of, _set_observer, _ship_slot!,
+    _spectrogram_push!, _spectrogram_snapshot, _step!, _stop_app_scope_listener!,
+    _tick!, _typecode, _typetag, _write_arg!, audio_in, audio_in_level, decode_message,
+    decode_packet, encode, fired_snapshot, hush!, live_scheduler, live_send,
+    on_scheduler_fire!, on_slot_release!, orbit_meters, osc_reply_handler!,
+    osc_reply_handler_remove!, pattern_get, pattern_keys, pattern_snapshot, play_now!,
+    reset_orbit_meters!, schedule_pattern!, scope_frame, scope_type, scope_type!,
+    send_osc, set_audio_in!, set_cps!, set_pattern!, set_scheduler_route!, start!,
+    step_to!, stop!, unset_pattern!
 
 # ─── Shared TUI helpers (used by autocomplete + modals + app) ─────
 include("editor_fuzzy.jl")       # _fuzzy_score, _fuzzy_rank (complétion)
@@ -162,8 +254,7 @@ include("command_line.jl")       # CommandLine widget — ':' / '/' chrome
 # ─── Static docs / starter packs / scope state ────────────────────
 include("content_livedoc.jl")    # docs des UGens SC, _lookup_livedoc, guide du DSL,
                                  # livedoc lookups
-include("io_scope.jl")           # écoute OSC 57121 : scope, mètres, réponses SC,
-                                 # external OSC triggers
+# (io_scope.jl est dans le module Transport, plus haut.)
 
 # ─── Content / configuration / theming ────────────────────────────
 include("audio_outputs.jl")      # les sorties vues par PipeWire : graphe, plan de routage (pur)

@@ -62,7 +62,7 @@ src/
   core_maths.jl              courbes, lois de probabilité, suites, hauteurs
   mix_helpers.jl             duck / avoid / band / fan / declash / clashes, slot(n)
 
-  ── io : OSC et temps réel ──
+  ── io : OSC et temps réel, module Ressac.Transport ──
   io_notices.jl              threads de fond → journal de l'app (_notify!)
   io_osc.jl                  format OSC (encode/decode), client UDP, table des
                              destinataires des messages reçus (osc_reply_handler!)
