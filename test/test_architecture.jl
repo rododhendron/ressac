@@ -126,6 +126,17 @@ end
         @testset "FF-MAIN — pas de nouvelle évaluation dans Main" begin
             _ratchet_set("FF-MAIN", m["main_eval_sites"], base["main_eval_sites"])
         end
+        @testset "FF-SOUS-MODULES — Ressac voit chaque nom de ses sous-modules (A10)" begin
+            # `Ressac.Patterns` (la couche core) est importé nom par nom dans
+            # Ressac.jl : un nom nouveau oublié dans la liste ne se verrait
+            # qu'à l'exécution, en UndefVarError.
+            P = Ressac.Patterns
+            forgotten = [n for n in names(P; all = true)
+                         if !startswith(string(n), '#') && n ∉ (:eval, :include, :Patterns) &&
+                            !(isdefined(Ressac, n) && getglobal(Ressac, n) === getglobal(P, n))]
+            isempty(forgotten) || @error "noms de Ressac.Patterns absents de l'import de Ressac.jl" forgotten
+            @test isempty(forgotten)
+        end
         @testset "FF-SYNTHDSL — pas de nouvelle évaluation dans SynthDSL" begin
             _ratchet_set("FF-SYNTHDSL", m["synthdsl_eval_sites"], base["synthdsl_eval_sites"])
         end

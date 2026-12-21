@@ -50,7 +50,7 @@ src/
   ── base ──
   paths.jl                   où Ressac écrit : _config_dir / _cache_dir / _project_dir
 
-  ── core : le domaine pur (aucune I/O) ──
+  ── core : le domaine pur (aucune I/O), module Ressac.Patterns ──
   core_patterns.jl         ★ Pattern{T}, Event{T} — requête d'attaque, requête de
                              tenue (_held), hasard déterministe (_u01)
   core_mininotation.jl       le parseur de p"…"

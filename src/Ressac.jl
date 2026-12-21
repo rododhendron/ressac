@@ -16,6 +16,8 @@ const TK = Tachikoma
 
 # ─── Core domain — pure pattern types + algebra, no I/O ───────────
 include("paths.jl")              # _config_dir / _cache_dir / _project_dir
+module Patterns
+using Random
 include("core_patterns.jl")      # Pattern{T}, Event{T}, query
 include("core_mininotation.jl")  # the p"…" / "…" parser
 include("core_combinators.jl")   # fast/slow/jux/every/sometimes/…
@@ -25,6 +27,70 @@ include("core_controls.jl")      # gain/lpf/hpf/pan/n/set/pump/…
 include("core_tidal.jl")         # le reste du vocabulaire Tidal (fix, bite, ur, …)
 include("core_maths.jl")         # courbes, lois de probabilité, suites, hauteurs
 include("mix_helpers.jl")        # duck / avoid / band / fan / declash / clashes
+end # module Patterns
+# Tout ce que définit `Patterns`, nommé un à un : le reste de Ressac (et les
+# tests, par `Ressac.x`) les voit comme avant. `import` et pas `using` :
+# d'autres couches leur ajoutent des méthodes. Liste à tenir à jour quand
+# un fichier core_*.jl définit un nouveau nom : FF-SOUS-MODULES
+# (test/test_architecture.jl) échoue sur un nom oublié.
+import .Patterns:
+    @p_str, AltNode, AtomNode, ChordNode, ControlMap, ControlPattern, DegradeNode,
+    EuclidNode, Event, MNode, MToken, MWeight, ParseState, Pattern, PolyNode,
+    RandomAltNode, RepeatNode, Scale, SeqNode, SessionContext, SilenceNode, SlowNode,
+    _BUILTIN_12EDO_SCALES, _CHORD_TABLE, _CONTROL_STRUCT, _Catable, _CycleChain,
+    _HELD_LOOKBACK, _INSTANT, _MN_PUNCT, _NOTE_BASE, _PREVIEW_KEY, _SCALES,
+    _SCALE_OWNERS, _SCALE_PLAYER, _SESSION_FALLBACK, _SESSION_KEY, _SH_F64, _SH_INC,
+    _SH_RAT, _SH_SEED, _SH_SYM, _SH_TUP, _SUPERDIRT_PARAM_HELPERS, _advance!,
+    _alt_node, _alt_voice, _apply_control_pattern, _arg_int, _arg_num, _arg_rat,
+    _arith, _arith_num, _arp_key, _arp_order, _as_bool_pattern, _as_pattern, _atom_int,
+    _band_edge, _bands_overlap, _bite, _bool_steps, _build_pattern, _chain_at,
+    _chord_node, _chunked, _combine, _continuous, _control_op, _control_struct,
+    _ctrl_dict, _ctrl_eq, _ctrl_matches, _cycle_rand, _cycles, _duck_gain, _emit!,
+    _euclidean_pulses, _event_at, _expect!, _filter_events, _held, _int,
+    _lift_to_control, _live_cps, _mapvals, _mix64, _mul_speed, _nearest_onset,
+    _node_span, _note_number, _num, _num_or, _num_pattern, _onset_in, _onsets_around,
+    _overwrite, _parse_alt!, _parse_arg!, _parse_poly!, _parse_seq_or_chord!,
+    _parse_seq_until!, _parse_unit!, _peek, _per_cycle_factor, _per_cycle_num, _pick,
+    _push_step!, _rand01, _resolve_note, _resolve_value, _same_patterns,
+    _scale_to_cents, _sci_exponent_end, _seq_node, _sh, _sh_elems, _sh_step, _signal,
+    _slice_moved, _split_variant, _squeeze_cycle!, _squeeze_slice!, _stable_hash,
+    _stack, _stochastic, _string_control_value, _struct_from_bools, _sym_num,
+    _sym_word, _symbol_to_control_map, _take, _to_rat, _to_weight, _tokenize,
+    _tomini_one, _truthy, _u01, _value_at, _value_to_control_map, _weighted_index,
+    _when_cycle, _whole_cycle, _with_control_struct, _with_onset_rank, accelerate, add,
+    almostAlways, almostNever, always, append, arp, arpeggiate, arpg, asciip, attack,
+    avoid, band, bandf, bandq, begin_, bend, bernoulli, binary, binaryN, bite,
+    bohlen_pierce, both, brak, brand, brandBy, cauchy, cents_to_ratio, channel, chew,
+    choose, chooseBy, chop, chopp, chord_names, chunk, chunkBack, clashes, coarse,
+    compress, compressRatio, compressThreshold, continued_fraction_scale, contrast,
+    cosine, crush, curve, cut, cutoff, cycleChoose, declash, degrade, degradeBy,
+    degree, delay, delayfeedback, delaytime, density, detune, discretise, drone, dry,
+    duck, early, echo, echoWith, edo, end_, enhance, euclid, euclidFull, euclidInv,
+    euclidOff, euclid_steps, every, expo, expramp, fan, fast, fastAppend, fastGap,
+    fastcat, fastspread, fib, fibonacci_scale, firstOf, fit, fix, frappes, freq,
+    from_cents, from_ratios, gain, gate, geom, ghost, ghostWith, golden_meantone,
+    harmonics, hcutoff, hold, hpf, hresonance, hurry, hz_to_midi, ifp,
+    in_preview_query, inside, irand, iter, iterBack, jux, juxBy, lastOf, late, layer,
+    legato, leslie, leslierate, lesliespeed, linger, list_scales, logistic_map,
+    lookup_scale, loop, loopAt, lpf, markov, mask, midi_to_hz, midinote, mono, msecs,
+    mul, n, nCount, nTake, ncat, necklace, never, normal, note, nrun, nudge, octave,
+    off, often, orbit, outside, overlay, palindrome, pan, pan2, panorbit, panspan,
+    panwidth, parse_minino, pat, patvals, perlin, phaserdepth, phaserrate, pianoroll,
+    pickF, pitch1, pitch2, pitch3, pitchwheel, ply, plyWith, poisson, press, pressBy,
+    preview_query, primes_n, pump, punchcard, pure, quantise, query, ramp, rand_pat,
+    randcat, randslice, range_pat, rangex, rarely, ratio_to_cents, register_scale!,
+    release, resonance, rev, rolled, rolledBy, room, rot, run, runp, s, sTake, sampled,
+    sampleloop, saw, scale, scale_stretch, scale_to_semitones, scan, scope, scramble,
+    secs, segment, select, selectF, semitones, seq, session_context, set, sew, shape,
+    shuffle, silence, sine, slice, slide, slot, slot_band, slow, slowAppend, slowcat,
+    smash, smooth, someCycles, someCyclesBy, somecycles, somecyclesBy, sometimes,
+    sometimesBy, sound, spaceOut, speed, speedup, spiral, splice, spread, spreadChoose,
+    spreadf, spreadr, square, squeeze, squiz, stateful_pattern, stern_brocot, stitch,
+    striate, striateBy, structPat, stut, stutWith, stutter, sub, substruct,
+    superimpose, sustain, swing, swingBy, timeCat, toScale, tomini, transpose_cents,
+    tremolodepth, tremolorate, tri, truncp, unDegradeBy, unfix, uniform, unit, up, ur,
+    vibrato, vowel, walk, wchoose, wchooseBy, weave, weaveWith, wedge, when, whenT,
+    whenmod, with_session_context, within, wrandcat, zoom
 
 # ─── I/O primitives ───────────────────────────────────────────────
 include("io_notices.jl")         # threads de fond → journal de l'app

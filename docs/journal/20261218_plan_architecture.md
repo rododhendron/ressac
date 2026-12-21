@@ -38,7 +38,7 @@ coupées.
 | A7 | `tick!` puis `view` | FF-VUE écrite et verte | fait (2026-12-21), voir le bilan plus bas |
 | A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | fait (2026-12-21), voir le bilan plus bas |
 | A9 | Le joueur dans un bac à sable | FF-MAIN vide | fait (2026-12-21), voir le bilan plus bas |
-| A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | grande |
+| A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | en cours : FF-COUCHES vide, `Ressac.Patterns` (core) fait (2026-12-21), voir le bilan plus bas |
 | A11 | Fitness functions dynamiques | FF-ALLOC en CI, FF-GIGUE et FF-RENDU en nightly | moyenne |
 
 A2, A3 et A4 sont indépendantes entre elles une fois A1 faite. A5 et A6
@@ -528,6 +528,33 @@ comme les autres.
   (`d!`, `set_pattern!`…), qui ne change pas.
 - `sessions/` n'existe pas dans le dépôt et le wiki n'écrit nulle part
   `Main.` : rien à migrer côté joueur.
+
+## Bilan d'A10, lots 1 et 2 (2026-12-21)
+
+**Lot 1 : FF-COUCHES vide.** Les 16 dépendances vers le haut venaient
+toutes de `live()`, qui lance l'application, rangée dans `live_boot.jl`
+(couche live). `live()` et `_request_alternate_keys` passent dans
+`src/app_live.jl` (couche ui). Rien d'autre ne bouge.
+
+**Lot 2 : la couche core dans son module, `Ressac.Patterns`.** Les neuf
+fichiers `core_*.jl` et `mix_helpers.jl` sont inclus dans `module
+Patterns` (`src/Ressac.jl`) ; Ressac importe ses 439 noms un à un
+(`import .Patterns: …`, `import` parce que d'autres couches leur ajoutent
+des méthodes). Pour le reste de Ressac, pour les tests et pour le joueur,
+rien ne change. Ce qui change : un fichier core qui appellerait un nom d'une
+couche plus haute échoue maintenant au chargement (le nom n'existe pas
+dans `Patterns`), plus seulement dans FF-COUCHES. Garde-fou ajouté :
+FF-SOUS-MODULES (`test/test_architecture.jl`) échoue si un nom de
+`Patterns` manque à la liste d'import.
+
+**Écart de nom.** Le plan disait `Ressac.Core` ; `Core` est le module de
+Julia (`Core.eval` partout dans Ressac), un sous-module de ce nom le
+masquerait. Même chose pour `IO` (le type de Base) à la couche suivante.
+
+**Reste d'A10.** Les couches io, synth, plugin, live et ui, de bas en
+haut, puis Aqua.jl et ExplicitImports.jl. *Analyse :* la liste d'import
+« tous les noms » garde l'ancien espace plat ; ExplicitImports demandera
+plus tard de ne garder que ce que Ressac utilise vraiment.
 
 ## A8 et A9 — Plugins et joueur hors de `Main`
 

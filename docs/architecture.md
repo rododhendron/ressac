@@ -58,6 +58,11 @@ chaque couche devient un sous-module Julia (`Ressac.Core`, `Ressac.IO`,
 ne peut faire `using ..X` que vers une couche plus basse ; une flèche vers
 le haut devient une erreur de chargement au lieu d'une ligne de baseline.
 
+*Noms.* `Core` et `IO` sont déjà pris par Julia (`Core.eval`, le type
+`IO`) : dans Ressac, un sous-module de ce nom les masquerait. La couche
+core est donc `Ressac.Patterns` (fait, A10 lot 2) ; la couche io prendra
+un autre nom (`Ressac.Transport` proposé) quand elle passera en module.
+
 ## 3. Les règles
 
 Chaque règle : l'énoncé, pourquoi, comment elle se mesure, où on en est.
