@@ -3,13 +3,11 @@
 # Ne s'édite pas à la main sauf pour retirer une entrée corrigée.
 # Voir docs/architecture.md § 4.
 
-app_field_count = 132
+app_field_count = 130
 
 app_mode_fields = [
     "help_return",
-    "loop",
     "modal",
-    "modul",
     "pending_atelier",
     "pending_find",
     "pending_gc",

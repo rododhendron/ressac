@@ -42,16 +42,6 @@ CodeEditor, an optional stack of synth tabs (side panel when
 non-empty), and the focus toggle for keystroke routing.
 """
 
-# Une boucle en cours d'enregistrement (app_offgrid.jl).
-mutable struct LoopRec
-    slot::Symbol
-    expr::String                 # ce que la ligne joue, sans son `|> frappes(…)`
-    rows::Tuple{Int,Int}         # le bloc de la ligne ; (0, r) : une ligne neuve sous r
-    values::Vector{Any}          # ce que chaque frappe fait entendre, tour à tour
-    t_open::Float64
-    hits::Vector{Float64}
-end
-
 @kwdef mutable struct RessacApp <: TK.Model
     scheduler::Scheduler
     # No m.editor / m.synth_tabs / m.focus fields — both the patterns
@@ -217,14 +207,12 @@ end
     at_pk::Picker = _picker()
     # Un son à redéfinir quand la main s'arrête de tirer un nombre : (le son, échéance).
     redefine::Union{Nothing,Tuple{Sound,Float64}} = nothing
-    modul::Union{Nothing,ModulState} = nothing            # le mode MODUL (gm) : la réglette tenue
     modul_hits::Vector{Tuple{Int,Int,Int,String}} = Tuple{Int,Int,Int,String}[]   # (y, x1, x2, adresse) des réglettes à l'écran
     # L'explorateur ouvert sur un slot (app_explore_slot.jl) : le slot et son
     # pattern d'origine, l'essai qui joue à sa place, et le candidat entendu.
     explore_slot::Union{Nothing,Tuple{Symbol,Pattern}} = nothing
     explore_trial::Union{Nothing,Pattern} = nothing
     explore_heard::Tuple{Int,Int} = (0, -1)
-    loop::Union{Nothing,LoopRec} = nothing
     # Les sorties audio (modal_outputs.jl) : la liste de `:sorties`, le
     # dernier graphe PipeWire lu, ce qui cloche, et si le réglage a été
     # rebranché depuis que SuperCollider répond.
@@ -269,7 +257,8 @@ end
     keydebug::Bool               = false
     # Le mode exclusif (app_input_mode.jl) : NormalMode, PausedMode (`:pause`
     # gèle le rendu pour copier du texte, une touche reprend), PianoMode,
-    # TapMode. Entrer dans un mode, c'est remplacer ce champ.
+    # TapMode, LoopMode (une boucle s'enregistre), ModulMode (gm, la
+    # réglette tenue). Entrer dans un mode, c'est remplacer ce champ.
     mode::InputMode              = NormalMode()
     # Held-T acceleration state. last_t_fire = time() of the previous
     # `_test_current_synth!` call; t_hold_interval_ms = current wait

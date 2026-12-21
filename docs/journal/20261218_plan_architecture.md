@@ -33,7 +33,7 @@ coupées.
 | A2 | Le chemin chaud ne remonte plus | FF-COUCHES : 0 entrée depuis `io_*.jl` ; cycle scheduler ↔ drones coupé | fait (2026-12-18), voir le bilan plus bas |
 | A3 | L'état du scope et les fils | FF-TÂCHES sans `app_transport.jl` ni `pane_synthdoc.jl`, `Timer` justifiés ; plus aucune écriture sans verrou depuis le listener | fait (2026-12-19), voir le bilan plus bas |
 | A4 | `SynthDSL` sans paramètres cachés | FF-COUCHES : 0 entrée depuis `synth_*.jl` ; `_AUDITION_ARGS`, `_DRONE_CAPTURE`, `_INSTALLING_SYNTH` sortent de FF-GLOBAUX | fait (2026-12-19), voir le bilan plus bas |
-| A5 | Un seul mode | FF-MODES : `mode` + l'overlay | grande ; en cours, premier lot fait (2026-12-21), voir le bilan plus bas |
+| A5 | Un seul mode | FF-MODES : `mode` + l'overlay | grande ; en cours, deux lots faits (2026-12-21), voir les bilans plus bas |
 | A6 | `RessacApp` en parties | FF-APP : objectif ≤ 60 champs | grande |
 | A7 | `tick!` puis `view` | FF-VUE écrite et verte | moyenne |
 | A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | moyenne |
@@ -278,8 +278,18 @@ champs, FF-APP de 142 à 132.
 - Les 13 champs `paused`, `piano_*` (6) et `tap_*` (6) deviennent `mode`,
   `piano` et `tap`. Le paramètre `mode` de `_tap_start!` (`:pattern`,
   `:loop`, `:tempo`) s'appelle `kind` dans `TapState`.
-- Prochain lot : la boucle (`loop`) et MODUL (`modul`), puis le mode pane
-  (`_PANE_MODE`), les `pending_*`, et les modales en dernier.
+
+**Bilan du deuxième lot, au 2026-12-21.** FF-MODES passe de 13 à 11
+champs, FF-APP de 132 à 130.
+
+- `LoopMode(rec::LoopRec)` et `ModulMode(s::ModulState)` : ici l'état
+  meurt avec le mode, comme le prévoyait la décision. `LoopRec` passe de
+  `app_model.jl` à `app_input_mode.jl`. Lecture : `loop_recording(m)` et
+  `modul_state(m)` (`nothing` hors du mode).
+- MODUL cède toujours aux modales, qui ne sont pas encore dans `m.mode` :
+  la couche MODUL ne s'empile que si `m.modal === :none`.
+- Prochain lot : le mode pane (`_PANE_MODE`), puis les `pending_*`, et les
+  modales en dernier.
 
 ## A7 — `tick!` puis `view`
 

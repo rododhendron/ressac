@@ -90,14 +90,14 @@ function _loop_open!(m::RessacApp)
         return
     end
     isempty(values) && (_push_app_log!(m, "[INFO] boucle — cette ligne ne joue rien à frapper"); return)
-    m.loop = LoopRec(slot, String(expr), rows, values, _LOOP_CLOCK[](), Float64[])
+    m.mode = LoopMode(LoopRec(slot, String(expr), rows, values, _LOOP_CLOCK[](), Float64[]))
     _push_app_log!(m, "[INFO] boucle ouverte sur $slot — Espace frappe, o la ferme (sa longueur : le temps que tu la tiens), Échap annule")
     return
 end
 
 # Une frappe : on l'entend tout de suite, et on note l'instant.
 function _loop_hit!(m::RessacApp)
-    rec = m.loop
+    rec = loop_recording(m)
     rec === nothing && return
     push!(rec.hits, _LOOP_CLOCK[]())
     sched = live_scheduler()
@@ -113,8 +113,8 @@ function _loop_hit!(m::RessacApp)
 end
 
 function _loop_cancel!(m::RessacApp)
-    m.loop === nothing && return
-    m.loop = nothing
+    loop_recording(m) === nothing && return
+    _leave_mode!(m, LoopMode)
     _push_app_log!(m, "[INFO] boucle annulée — rien n'est écrit")
     return
 end
@@ -127,9 +127,9 @@ l'ouverture, ses frappes sont écrites telles qu'elles ont été jouées, et
 elle rejoue aussitôt, calée sur l'instant d'ouverture.
 """
 function _loop_close!(m::RessacApp)
-    rec = m.loop
+    rec = loop_recording(m)
     rec === nothing && return
-    m.loop = nothing
+    _leave_mode!(m, LoopMode)
     ed = _patterns_editor(m)
     sched = live_scheduler()
     (ed === nothing || sched === nothing) && return

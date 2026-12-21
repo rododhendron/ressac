@@ -91,7 +91,7 @@ function _modul_rows(m::RessacApp, g::ModGroup, width::Int)
     d = drone_get(g.name)
     (d === nothing || isempty(d.names)) && return 0
     n = cld(length(d.names), _mod_percol(d, width))
-    return (m.modul !== nothing && m.modul.target in g.addrs) ? n + 1 : n
+    return (modul_state(m) !== nothing && modul_state(m).target in g.addrs) ? n + 1 : n
 end
 
 # ── Le rendu ─────────────────────────────────────────────────────────
@@ -127,7 +127,7 @@ Dessine les réglettes dans les rangées ouvertes pour elles. `mods` : les
 groupes et combien de rangées les précèdent sous leur ligne.
 """
 function _render_modul_rows!(m::RessacApp, buf::TK.Buffer, ed::TK.CodeEditor, mods, rowy, x0::Int, right::Int, top::Int, bottom::Int)
-    p = _ui(); ms = m.modul
+    p = _ui(); ms = modul_state(m)
     width = right - x0 + 1
     st(fg; bold = false) = TK.Style(fg = fg, bg = p.bg, bold = bold)
     function put!(x, y, s, sty)
@@ -208,7 +208,7 @@ end
 
 # Ce que la ligne du bas dit de la réglette tenue : (texte, couleur) …
 function _modul_status(m::RessacApp)
-    ms = m.modul; p = _ui()
+    ms = modul_state(m); p = _ui()
     out = Tuple{String,Any,Bool}[]
     ms.learn && return push!(out, ("bouge le bouton à lier", p.v, false))
     r = _modul_resolve(ms.target)
@@ -234,9 +234,9 @@ end
 # Le curseur du texte suit le groupe de la réglette tenue : la vue aussi.
 function _modul_follow!(m::RessacApp)
     ed = _patterns_editor(m)
-    (ed === nothing || m.modul === nothing) && return
+    (ed === nothing || modul_state(m) === nothing) && return
     for g in _modul_groups(m, ed)
-        m.modul.target in g.addrs || continue
+        modul_state(m).target in g.addrs || continue
         ed.cursor_row = clamp(g.row, 1, length(ed.lines)); ed.cursor_col = 0
         return
     end
@@ -260,20 +260,20 @@ function _modul_enter!(m::RessacApp)
     m.inline = true
     i = findfirst(g -> g.row >= ed.cursor_row, gs)
     g = gs[something(i, length(gs))]
-    m.modul = ModulState(first(g.addrs))
+    m.mode = ModulMode(ModulState(first(g.addrs)))
     _modul_follow!(m)
     return
 end
 
-_modul_exit!(m::RessacApp) = (m.modul = nothing; nothing)
+_modul_exit!(m::RessacApp) = (_leave_mode!(m, ModulMode); nothing)
 
-_modul_count(m::RessacApp) = (n = tryparse(Int, m.modul.count); n === nothing ? 1 : max(n, 1))
+_modul_count(m::RessacApp) = (n = tryparse(Int, modul_state(m).count); n === nothing ? 1 : max(n, 1))
 
 function _modul_move!(m::RessacApp, delta::Int)
     addrs = _modul_addrs(m)
     isempty(addrs) && return
-    i = something(findfirst(==(m.modul.target), addrs), 1)
-    m.modul.target = addrs[mod1(i + delta * _modul_count(m), length(addrs))]
+    i = something(findfirst(==(modul_state(m).target), addrs), 1)
+    modul_state(m).target = addrs[mod1(i + delta * _modul_count(m), length(addrs))]
     _modul_follow!(m)
 end
 
@@ -282,8 +282,8 @@ function _modul_group!(m::RessacApp, delta::Int)
     ed === nothing && return
     gs = _modul_groups(m, ed)
     isempty(gs) && return
-    i = something(findfirst(g -> m.modul.target in g.addrs, gs), 1)
-    m.modul.target = first(gs[mod1(i + delta, length(gs))].addrs)
+    i = something(findfirst(g -> modul_state(m).target in g.addrs, gs), 1)
+    modul_state(m).target = first(gs[mod1(i + delta, length(gs))].addrs)
     _modul_follow!(m)
 end
 
@@ -301,26 +301,26 @@ function _modul_nudge_addr!(addr::AbstractString, steps::Int)
     return true
 end
 
-_modul_nudge!(m::RessacApp, steps::Int) = (_modul_nudge_addr!(m.modul.target, steps * _modul_count(m)); nothing)
+_modul_nudge!(m::RessacApp, steps::Int) = (_modul_nudge_addr!(modul_state(m).target, steps * _modul_count(m)); nothing)
 
 function _modul_pas!(m::RessacApp, delta::Int)
-    addr = m.modul.target
+    addr = modul_state(m).target
     cur = occursin('.', addr) ? arg_pas(addr) : link_pas(addr)
     _PAS[addr] = clamp(cur + delta, 1, 5)
     return
 end
 
 function _modul_reset!(m::RessacApp)
-    r = _modul_resolve(m.modul.target)
+    r = _modul_resolve(modul_state(m).target)
     r === nothing && return
     r[1] === :link ? link_move!(r[2], 1) : drone_set!(r[2], r[3], r[2].defaults[r[3]])
     return
 end
 
-_modul_begin_value!(m::RessacApp) = (m.modul.value_edit = true; m.modul.value_buf = ""; nothing)
+_modul_begin_value!(m::RessacApp) = (modul_state(m).value_edit = true; modul_state(m).value_buf = ""; nothing)
 
 function _modul_commit_value!(m::RessacApp)
-    ms = m.modul
+    ms = modul_state(m)
     v = tryparse(Float64, strip(ms.value_buf))
     ms.value_edit = false; ms.value_buf = ""
     r = _modul_resolve(ms.target)
@@ -336,24 +336,24 @@ end
 
 # ── Les boutons ──────────────────────────────────────────────────────
 
-_modul_learn!(m::RessacApp) = (m.modul.learn = true; nothing)
+_modul_learn!(m::RessacApp) = (modul_state(m).learn = true; nothing)
 
 function _modul_unbind!(m::RessacApp)
-    n = cc_unbind!(m.modul.target)
-    m.modul.learn = false
-    _push_app_log!(m, n == 0 ? "[INFO] $(m.modul.target) : aucun bouton à délier dans midi.toml" :
-                               "[INFO] $(m.modul.target) : $(n) bouton$(n > 1 ? "s" : "") délié$(n > 1 ? "s" : "")")
+    n = cc_unbind!(modul_state(m).target)
+    modul_state(m).learn = false
+    _push_app_log!(m, n == 0 ? "[INFO] $(modul_state(m).target) : aucun bouton à délier dans midi.toml" :
+                               "[INFO] $(modul_state(m).target) : $(n) bouton$(n > 1 ? "s" : "") délié$(n > 1 ? "s" : "")")
 end
 
 function _modul_kind!(m::RessacApp)
-    k = cc_toggle_kind!(m.modul.target)
-    m.modul.learn = false
-    _push_app_log!(m, k === nothing ? "[INFO] $(m.modul.target) : aucun bouton lié — bouge-en un d'abord" :
-                      "[INFO] $(m.modul.target) : boutons en $(k === :pot ? "potentiomètre à butée (pot)" : "encodeur sans fin (enc)")")
+    k = cc_toggle_kind!(modul_state(m).target)
+    modul_state(m).learn = false
+    _push_app_log!(m, k === nothing ? "[INFO] $(modul_state(m).target) : aucun bouton lié — bouge-en un d'abord" :
+                      "[INFO] $(modul_state(m).target) : boutons en $(k === :pot ? "potentiomètre à butée (pot)" : "encodeur sans fin (enc)")")
 end
 
 function _modul_escape!(m::RessacApp)
-    m.modul.learn ? (m.modul.learn = false) : _modul_exit!(m)
+    modul_state(m).learn ? (modul_state(m).learn = false) : _modul_exit!(m)
     return
 end
 
@@ -366,7 +366,7 @@ Un bouton MIDI a bougé : en attente d'une liaison (`b`), il est lié à la
 réglette tenue ; sinon il pilote ce à quoi il est lié.
 """
 function _midi_cc!(m::RessacApp, ev)
-    ms = m.modul
+    ms = modul_state(m)
     if ms !== nothing && ms.learn
         ms.learn = false
         fresh = cc_learn!(ev.num, ms.target)
@@ -389,7 +389,7 @@ function _modul_wheel!(m::RessacApp, evt::TK.MouseEvent)
     addr = m.modul_hits[i][4]
     sign = evt.button === TK.mouse_scroll_up ? 1 : -1
     _modul_nudge_addr!(addr, sign * (evt.shift ? 6 : 1))
-    m.modul === nothing || (m.modul.target = addr)
+    modul_state(m) === nothing || (modul_state(m).target = addr)
     return true
 end
 
@@ -411,12 +411,12 @@ function _modul_tick!(m::RessacApp)
         end
         isempty(_CC_TEXT) || filter!(b -> _cc_row(ed.lines, b) !== nothing, _CC_TEXT)
     end
-    ms = m.modul
+    ms = modul_state(m)
     ms === nothing && return
     addrs = _modul_addrs(m)
     ms.target in addrs && return
     if isempty(addrs)
-        m.modul = nothing
+        _leave_mode!(m, ModulMode)
         _push_app_log!(m, "[INFO] MODUL fermé : plus rien à moduler")
     else
         ms.target = first(addrs); ms.learn = false; ms.value_edit = false
@@ -429,7 +429,7 @@ end
 
 # Avant le registre : la saisie d'une valeur, et le compte (« 8 » avant l).
 function _modul_engine!(m::RessacApp, evt::TK.KeyEvent)
-    ms = m.modul
+    ms = modul_state(m)
     ms === nothing && return false
     ch = evt.char; k = evt.key
     if ms.value_edit
@@ -451,8 +451,8 @@ function _modul_engine!(m::RessacApp, evt::TK.KeyEvent)
     return false
 end
 
-_km_modul(m) = m.modul !== nothing && !m.modul.learn
-_km_modul_learn(m) = m.modul !== nothing && m.modul.learn
+_km_modul(m) = modul_state(m) !== nothing && !modul_state(m).learn
+_km_modul_learn(m) = modul_state(m) !== nothing && modul_state(m).learn
 
 scope!(:modul, "Moduler (gm) : drones, liens, boutons"; layer = :transient, modes = (:play, :design))
 bind!(:modul, ["l", "→"], "moduler + (8l : huit crans)"; short = "moduler", group = :edit, when = _km_modul, repeat = true,

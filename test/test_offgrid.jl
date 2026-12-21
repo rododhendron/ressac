@@ -105,16 +105,16 @@ _og_starts(p, a, b) = [ev.start for ev in p(Rational{Int64}(a), Rational{Int64}(
                 sched.last_end_cycles = 5.0
                 _set_buffer!(app, "@d1 :bd")
                 _type!(app, " o")
-                @test app.loop !== nothing && app.loop.slot === :d1 && app.loop.expr == ":bd"
+                @test Ressac.loop_recording(app) !== nothing && Ressac.loop_recording(app).slot === :d1 && Ressac.loop_recording(app).expr == ":bd"
                 Tachikoma.view(app, frame)
                 n0 = length(sched.osc.sent)
                 now[] = 1000.5; _key!(app, ' ')
                 @test length(sched.osc.sent) == n0 + 1      # la frappe s'entend
                 now[] = 1001.0; _key!(app, ' ')
                 _key!(app, 'j')                             # les autres touches ne font rien pendant la boucle
-                @test app.loop !== nothing && length(app.loop.hits) == 2
+                @test Ressac.loop_recording(app) !== nothing && length(Ressac.loop_recording(app).hits) == 2
                 now[] = 1003.0; _key!(app, 'o')
-                @test app.loop === nothing
+                @test Ressac.loop_recording(app) === nothing
                 @test _buffer_text(app) == "@d1 :bd |> frappes(0.25, 0.5; cycles = 1.5)"
                 pat = Ressac.pattern_get(sched, :d1)
                 @test _og_starts(pat, 5, 8) == [21 // 4, 11 // 2, 27 // 4, 7 // 1]   # 5 + 0,25 · 5 + 0,5 · puis un tour plus loin
@@ -123,16 +123,16 @@ _og_starts(p, a, b) = [ev.start for ev in p(Rational{Int64}(a), Rational{Int64}(
 
                 # ré-enregistrer sur la même ligne remplace la boucle
                 now[] = 1010.0; _type!(app, " o")
-                @test app.loop.expr == ":bd"
+                @test Ressac.loop_recording(app).expr == ":bd"
                 now[] = 1010.2; _key!(app, ' ')
                 now[] = 1011.0; _key!(app, :enter)          # Entrée ferme aussi
                 @test _buffer_text(app) == "@d1 :bd |> frappes(0.1; cycles = 0.5)"
 
                 # Échap annule ; fermer sans frappe n'écrit rien
                 _type!(app, " o"); _key!(app, ' '); _key!(app, :escape)
-                @test app.loop === nothing && _buffer_text(app) == "@d1 :bd |> frappes(0.1; cycles = 0.5)"
+                @test Ressac.loop_recording(app) === nothing && _buffer_text(app) == "@d1 :bd |> frappes(0.1; cycles = 0.5)"
                 _type!(app, " o"); _key!(app, 'o')
-                @test app.loop === nothing && occursin("sans frappe", app.logs[end])
+                @test Ressac.loop_recording(app) === nothing && occursin("sans frappe", app.logs[end])
             end
         finally
             Ressac._LOOP_CLOCK[] = old
@@ -150,7 +150,7 @@ _og_starts(p, a, b) = [ev.start for ev in p(Rational{Int64}(a), Rational{Int64}(
                 Ressac.register_synth!(Ressac.SynthEntry(:hh, "test", Dict{String,Any}()); update = true)
                 _set_buffer!(app, "@d2 p\"bd sn\"\n  |> gain(0.8)\n\n# hh\n# inconnu_au_bataillon", row = 2)
                 _type!(app, " o")
-                @test app.loop !== nothing && length(app.loop.values) == 2      # bd puis sn, tour à tour
+                @test Ressac.loop_recording(app) !== nothing && length(Ressac.loop_recording(app).values) == 2      # bd puis sn, tour à tour
                 now[] = 500.5; _key!(app, ' ')
                 now[] = 502.0; _key!(app, 'o')
                 @test startswith(_buffer_text(app), "@d2 p\"bd sn\"\n  |> gain(0.8)\n  |> frappes(0.5; cycles = 2)\n\n# hh\n")
@@ -158,17 +158,17 @@ _og_starts(p, a, b) = [ev.start for ev in p(Rational{Int64}(a), Rational{Int64}(
                 # sur un mot : une ligne neuve, sur un slot libre
                 Ressac._patterns_editor(app).cursor_row = 5; Ressac._patterns_editor(app).cursor_col = 2
                 now[] = 510.0; _type!(app, " o")
-                @test app.loop !== nothing && app.loop.slot === :d1 && app.loop.expr == ":hh"
+                @test Ressac.loop_recording(app) !== nothing && Ressac.loop_recording(app).slot === :d1 && Ressac.loop_recording(app).expr == ":hh"
                 now[] = 510.25; _key!(app, ' ')
                 now[] = 511.0; _key!(app, 'o')
                 @test occursin("# hh\n@d1 :hh |> frappes(0.25; cycles = 1)\n", _buffer_text(app))
                 # sur un mot qui n'est pas un son, ou nulle part : la boucle ne s'ouvre pas
                 Ressac._patterns_editor(app).cursor_row = 7; Ressac._patterns_editor(app).cursor_col = 4
                 _type!(app, " o")
-                @test app.loop === nothing && occursin("pose le curseur", app.logs[end])
+                @test Ressac.loop_recording(app) === nothing && occursin("pose le curseur", app.logs[end])
                 Ressac._patterns_editor(app).cursor_row = 4
                 _type!(app, " o")
-                @test app.loop === nothing && occursin("pose le curseur", app.logs[end])
+                @test Ressac.loop_recording(app) === nothing && occursin("pose le curseur", app.logs[end])
             end
         finally
             Ressac._LOOP_CLOCK[] = old
