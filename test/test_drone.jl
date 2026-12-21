@@ -170,7 +170,7 @@ end
                 @test occursin("drone dronetest ▶", app.logs[end])
 
                 # ses réglettes s'ouvrent sous le bloc, le clavier est resté dans le texte, sur le son
-                @test app.modul === nothing && Ressac._focused_role(app) === :synth
+                @test Ressac.modul_state(app) === nothing && Ressac._focused_role(app) === :synth
                 scr = _drscreen(app, tb, frame)
                 @test occursin(r"╰ freq\s+220\s+─+●─+", scr)
                 @test occursin(r"cutoff\s+800", scr)
@@ -188,7 +188,7 @@ end
                 # gm : j → cutoff… (freq, sustain, gain, cutoff), l module en log
                 _drkey(app, 'g'); _drkey(app, 'm')
                 _drkey(app, 'j'); _drkey(app, 'j'); _drkey(app, 'j')
-                @test app.modul.target == "dronetest.cutoff"
+                @test Ressac.modul_state(app).target == "dronetest.cutoff"
                 empty!(mock.sent)
                 _drkey(app, 'l')
                 m = _drlast(mock, "/ressac/drone/set")
@@ -203,7 +203,7 @@ end
                 # k remonte, h en linéaire sur gain
                 _drkey(app, '0')
                 _drkey(app, 'k')
-                @test app.modul.target == "dronetest.gain"
+                @test Ressac.modul_state(app).target == "dronetest.gain"
                 _drkey(app, 'h')
                 @test isapprox(d.values[:gain], 0.5 - 0.05)
 
@@ -308,7 +308,7 @@ end
         wheel(x, y, b) = Tachikoma.update!(app, Tachikoma.MouseEvent(x, y, b, Tachikoma.mouse_press, false, false, false))
         wheel(x1 + 3, y, Tachikoma.mouse_scroll_up)
         @test isapprox(d.values[:cutoff], 800 * 2^(1 / 24); rtol = 1e-5)
-        @test app.modul === nothing                                       # sans entrer dans le mode
+        @test Ressac.modul_state(app) === nothing                                       # sans entrer dans le mode
         (y, x1, x2, _) = app.modul_hits[1]
         wheel(x1, y, Tachikoma.mouse_scroll_down)
         @test isapprox(d.values[:freq], 220 * 2^(-1 / 24); rtol = 1e-5)
@@ -329,7 +329,7 @@ end
         # rien à moduler : gm le dit et n'entre pas
         Tachikoma.set_text!(ed, "@synth :un (freq=220, cutoff=800) saw(:freq)\n\n@synth :deux (freq=110, amp=0.5) saw(:freq)\n")
         _drkey(app, 'g'); _drkey(app, 'm')
-        @test app.modul === nothing && occursin("rien à moduler", app.logs[end])
+        @test Ressac.modul_state(app) === nothing && occursin("rien à moduler", app.logs[end])
         d1 = Ressac.drone_start!(:un, :un, :un_drone, "", [:freq, :cutoff], Dict(:freq => 220.0, :cutoff => 800.0))
         d2 = Ressac.drone_start!(:deux, :deux, :deux_drone, "", [:freq, :amp], Dict(:freq => 110.0, :amp => 0.5))
         ed.cursor_row = 1
@@ -337,18 +337,18 @@ end
         # les deux drones montrent leurs réglettes en même temps, chacun sous son bloc
         @test occursin(r"╰ freq\s+220 ", scr) && occursin(r"╰ freq\s+110 ", scr) && occursin(r"amp\s+0\.5", scr)
         _drkey(app, 'g'); _drkey(app, 'm')
-        @test app.modul !== nothing && app.modul.target == "un.freq"
+        @test Ressac.modul_state(app) !== nothing && Ressac.modul_state(app).target == "un.freq"
         scr = _drscreen(app, tb, frame)
         @test occursin(" MODUL ", scr) && occursin("un.freq", split(scr, "\n")[end - 1] * split(scr, "\n")[end])
         @test occursin("▸50 cents◂", scr)                                 # le pas, sous le drone tenu
         # j traverse les drones : un.freq → un.cutoff → deux.freq → deux.amp → un.freq
-        _drkey(app, 'j'); @test app.modul.target == "un.cutoff"
-        _drkey(app, 'j'); @test app.modul.target == "deux.freq"
+        _drkey(app, 'j'); @test Ressac.modul_state(app).target == "un.cutoff"
+        _drkey(app, 'j'); @test Ressac.modul_state(app).target == "deux.freq"
         @test ed.cursor_row == 3                                          # le curseur du texte suit le groupe
-        _drkey(app, 'j'); @test app.modul.target == "deux.amp"
-        _drkey(app, 'j'); @test app.modul.target == "un.freq"
-        _drkey(app, 'k'); @test app.modul.target == "deux.amp"
-        _drkey(app, :tab); @test app.modul.target == "un.freq"
+        _drkey(app, 'j'); @test Ressac.modul_state(app).target == "deux.amp"
+        _drkey(app, 'j'); @test Ressac.modul_state(app).target == "un.freq"
+        _drkey(app, 'k'); @test Ressac.modul_state(app).target == "deux.amp"
+        _drkey(app, :tab); @test Ressac.modul_state(app).target == "un.freq"
         # l : un cran de 50 cents ; ] : un ton ; [ [ [ : un cent
         _drkey(app, 'j')
         empty!(mock.sent)
@@ -367,31 +367,31 @@ end
         @test Ressac.arg_pas("deux.amp") == 3
         # 8l : huit crans ; le compte ne survit pas à la touche
         _drkey(app, '0'); _drkey(app, ']'); _drkey(app, ']')              # 50 cents
-        _drkey(app, '8'); @test app.modul.count == "8"
+        _drkey(app, '8'); @test Ressac.modul_state(app).count == "8"
         _drkey(app, 'l')
-        @test isapprox(d1.values[:cutoff], 800 * 2^(8 * 50 / 1200); rtol = 1e-6) && app.modul.count == ""
+        @test isapprox(d1.values[:cutoff], 800 * 2^(8 * 50 / 1200); rtol = 1e-6) && Ressac.modul_state(app).count == ""
         _drkey(app, 'h')
         @test isapprox(d1.values[:cutoff], 800 * 2^(7 * 50 / 1200); rtol = 1e-6)
         # un argument linéaire : 0.05 × le défaut (au moins 1)
-        _drkey(app, 'j'); _drkey(app, 'j'); @test app.modul.target == "deux.amp"
+        _drkey(app, 'j'); _drkey(app, 'j'); @test Ressac.modul_state(app).target == "deux.amp"
         _drkey(app, 'L')
         @test isapprox(d2.values[:amp], 0.5 + 6 * 0.05)
         # = 0.2 ⏎ pose la valeur
         _drkey(app, '='); foreach(c -> _drkey(app, c), "0.2")
         @test occursin("=0.2▏", _drscreen(app, tb, frame))
         _drkey(app, :enter)
-        @test d2.values[:amp] == 0.2 && !app.modul.value_edit
+        @test d2.values[:amp] == 0.2 && !Ressac.modul_state(app).value_edit
         # le mode est exclusif : e n'évalue rien, : n'ouvre pas la ligne de commande
         _drkey(app, ':'); @test !Ressac.is_active(app.command_line)
         # un drone relâché : le mode passe à ce qui reste ; plus rien : il se ferme
         Ressac.drone_stop!(:deux); _drscreen(app, tb, frame)
-        @test app.modul !== nothing && app.modul.target == "un.freq"
+        @test Ressac.modul_state(app) !== nothing && Ressac.modul_state(app).target == "un.freq"
         Ressac.drone_stop!(:un); _drscreen(app, tb, frame)
-        @test app.modul === nothing && occursin("plus rien à moduler", app.logs[end])
+        @test Ressac.modul_state(app) === nothing && occursin("plus rien à moduler", app.logs[end])
         # Esc rend le clavier au texte
         Ressac.drone_start!(:un, :un, :un_drone, "", [:freq, :cutoff], Dict(:freq => 220.0, :cutoff => 800.0))
-        _drkey(app, 'g'); _drkey(app, 'm'); @test app.modul !== nothing
-        _drkey(app, :escape); @test app.modul === nothing
+        _drkey(app, 'g'); _drkey(app, 'm'); @test Ressac.modul_state(app) !== nothing
+        _drkey(app, :escape); @test Ressac.modul_state(app) === nothing
         @test occursin(" NORMAL ", _drscreen(app, tb, frame))
     finally
         Ressac._LIVE_SCHEDULER[] = old
@@ -419,7 +419,7 @@ end
         @test occursin(r"╰ ouv\s+0\s+●─+\s+1/11", scr)
         @test occursin(r"cutoff\s+800\s+─+●─+ ∞", scr)         # une réglette liée porte ∞
         _drkey(app, 'g'); _drkey(app, 'm')
-        @test app.modul.target == "ouv"
+        @test Ressac.modul_state(app).target == "ouv"
         # un cran = une position ; chaque cible reçoit sa fonction de la valeur
         _drkey(app, 'l'); _drkey(app, 'l'); _drkey(app, 'l')
         @test l.pos == 4 && l.moved
@@ -563,21 +563,21 @@ end
         empty!(Ressac._CC_FILE)
         ed.cursor_row = 1
         _drkey(app, 'g'); _drkey(app, 'm'); _drkey(app, 'j')
-        @test app.modul.target == "un.cutoff"
+        @test Ressac.modul_state(app).target == "un.cutoff"
         _drkey(app, 'b')
-        @test app.modul.learn
+        @test Ressac.modul_state(app).learn
         scr = _drscreen(app, tb, frame)
         @test occursin(" BOUTON ", scr) && occursin("bouge un bouton", scr)
         cc(40, 64)
-        @test !app.modul.learn && [b.num for b in Ressac.cc_for("un.cutoff")] == [40]
+        @test !Ressac.modul_state(app).learn && [b.num for b in Ressac.cc_for("un.cutoff")] == [40]
         @test occursin("cc 40 lié à un.cutoff", app.logs[end])
         @test occursin("num = 40", read(Ressac._cc_path(), String))
         @test occursin(r"cutoff\s+\S+\s+[─┼●]+ ◉", _drscreen(app, tb, frame))
         # b t : en encodeur ; b x : délié ; b Esc : annulé, on reste dans le mode
         _drkey(app, 'b'); _drkey(app, 't')
-        @test Ressac._CC_FILE[1].kind === :enc && !app.modul.learn
+        @test Ressac._CC_FILE[1].kind === :enc && !Ressac.modul_state(app).learn
         _drkey(app, 'b'); _drkey(app, :escape)
-        @test app.modul !== nothing && !app.modul.learn
+        @test Ressac.modul_state(app) !== nothing && !Ressac.modul_state(app).learn
         _drkey(app, 'b'); _drkey(app, 'x')
         @test isempty(Ressac._CC_FILE) && occursin("délié", app.logs[end])
     finally
@@ -705,7 +705,7 @@ end
         @test [g.name for g in Ressac._modul_groups(app, ed)] == [:d2]
         ed.cursor_row = 1
         _drkey(app, 'g'); _drkey(app, 'm')
-        while app.modul.target != "d2.cutoff"; _drkey(app, 'j'); end
+        while Ressac.modul_state(app).target != "d2.cutoff"; _drkey(app, 'j'); end
         scr = _drscreen(app, tb, frame)
         @test occursin(r"cutoff\s+1600", scr) && occursin("≈ ▁▃█", scr)
         _drkey(app, :escape)

@@ -51,17 +51,18 @@ function _active_layers(m::RessacApp)
     end
     # Partout, avant tout : panic, Ctrl-F.
     push!(L, Layer(:none, m; engine = _pre_engine!))
-    # États exclusifs de l'app — pause, piano, tap. Ils ne dépendent pas de
+    # États exclusifs de l'app (m.mode) — pause, piano, tap, boucle, MODUL. Ils ne dépendent pas de
     # la pane focalisée : lancés depuis le wiki ou le journal, ils prennent
     # les touches tout pareil (sinon `:pause` gèle l'écran sans sortie).
     mode = m.mode
     mode isa PausedMode && (push!(L, Layer(:none,  m; engine = _paused_engine!, exclusive = true)); return L)
     mode isa PianoMode  && (push!(L, Layer(:piano, m; exclusive = true)); return L)
     mode isa TapMode    && (push!(L, Layer(:tap,   m; exclusive = true)); return L)
-    m.loop !== nothing && (push!(L, Layer(:loop, m; exclusive = true)); return L)
-    if m.modul !== nothing && m.modal === :none
+    mode isa LoopMode   && (push!(L, Layer(:loop,  m; exclusive = true)); return L)
+    # MODUL cède encore aux modales, qui ne sont pas dans `m.mode` (A5).
+    if mode isa ModulMode && m.modal === :none
         push!(L, Layer(:modul, m; engine = _modul_engine!, exclusive = true, engine_first = true,
-                       after_hit = mm -> (mm.modul === nothing || (mm.modul.count = ""))))
+                       after_hit = mm -> (modul_state(mm) === nothing || (modul_state(mm).count = ""))))
         return L
     end
     if _PANE_MODE.active

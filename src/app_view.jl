@@ -499,9 +499,10 @@ function _render_status_bar(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
         mins, s = divrem(secs, 60)
         add!(" REC $(lpad(mins, 2, '0')):$(lpad(s, 2, '0')) ", _chip(p.r)); add!("   ", on(p.tx))
     end
-    if m.loop !== nothing
-        n = length(m.loop.hits)
-        add!(" BOUCLE $(m.loop.slot) ", _chip(p.r))
+    rec = loop_recording(m)
+    if rec !== nothing
+        n = length(rec.hits)
+        add!(" BOUCLE $(rec.slot) ", _chip(p.r))
         add!(" $n frappe$(n == 1 ? "" : "s") · o ferme   ", on(p.r))
     end
     if m.mode isa TapMode
@@ -694,7 +695,7 @@ function _render_footer(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
     m._keybar_y = area.y
     # À gauche : le mode (pastille de sa couleur), puis où l'on est.
     x = area.x
-    ms = m.modal === :none ? m.modul : nothing
+    ms = m.modal === :none ? modul_state(m) : nothing
     mode = ms === nothing ? " " * _MODE_LABELS_FR[_current_mode_symbol(m)] * " " : ms.learn ? " BOUTON " : " MODUL "
     TK.set_string!(buf, x, area.y, mode, _chip(ms === nothing ? _ui_rgb(_mode_color(m)) : ms.learn ? p.v : p.o)); x += textwidth(mode) + 2
     where_ = ms === nothing ? _surface_label(m) : ms.target      # en MODUL : l'adresse de la réglette tenue

@@ -275,7 +275,7 @@ function _render_slot_marks!(m::RessacApp, pane::EditorPane, rect::TK.Rect, buf:
     rowy(r) = body.y + (r - 1 - ed.scroll_offset) + _gap_before(ed, r)
     # Le curseur poussé hors de la vue par les rangées : la vue descend.
     # (en MODUL, les réglettes sous sa ligne comptent : c'est elles qu'on regarde)
-    over = rowy(ed.cursor_row) + (m.modul === nothing ? 0 : get(gaps, ed.cursor_row, 0)) - bottom
+    over = rowy(ed.cursor_row) + (modul_state(m) === nothing ? 0 : get(gaps, ed.cursor_row, 0)) - bottom
     over > 0 && (ed.scroll_offset += over)
     cursor_y = (ed.focused && m.modal === :none) ? rowy(ed.cursor_row) : 0
     text_end(row) = body.x + gw + max(length(ed.lines[row]) - ed.h_scroll, 0)   # première colonne libre après le texte

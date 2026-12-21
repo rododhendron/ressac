@@ -14,7 +14,8 @@
 """
     InputMode
 
-Le mode exclusif de l'app, celui qui prend les touches avant les panes.
+Le mode exclusif de l'app, celui qui prend les touches avant les panes
+(sauf les modales, encore à part : elles passent devant MODUL).
 `NormalMode()` quand aucun ne l'est.
 """
 abstract type InputMode end
@@ -30,6 +31,32 @@ struct PianoMode <: InputMode end
 
 "`:tap` : Espace enregistre un coup ; l'état est `m.tap`."
 struct TapMode <: InputMode end
+
+# Une boucle en cours d'enregistrement (app_offgrid.jl).
+mutable struct LoopRec
+    slot::Symbol
+    expr::String                 # ce que la ligne joue, sans son `|> frappes(…)`
+    rows::Tuple{Int,Int}         # le bloc de la ligne ; (0, r) : une ligne neuve sous r
+    values::Vector{Any}          # ce que chaque frappe fait entendre, tour à tour
+    t_open::Float64
+    hits::Vector{Float64}
+end
+
+"Une boucle s'enregistre (`o` sur une ligne) : Espace frappe, `o` la ferme."
+struct LoopMode <: InputMode
+    rec::LoopRec
+end
+
+"MODUL (`gm`) : une réglette est tenue ; son état meurt avec le mode."
+struct ModulMode <: InputMode
+    s::ModulState
+end
+
+"La boucle en cours d'enregistrement, ou `nothing`."
+loop_recording(m) = (mode = m.mode; mode isa LoopMode ? mode.rec : nothing)
+
+"L'état de MODUL (la réglette tenue, le compte…), ou `nothing` hors de MODUL."
+modul_state(m) = (mode = m.mode; mode isa ModulMode ? mode.s : nothing)
 
 """
     _leave_mode!(m, T)
