@@ -282,9 +282,9 @@ bind!(:modal_atelier, "Space", "réécouter (quand la recherche est vide)"; grou
 # `&` déjà pressé : la touche suivante choisit (le registre, préfixe « & »).
 function _atelier_prefix_engine!(m::RessacApp, evt::TK.KeyEvent)
     evt.action === TK.key_press || return true
-    evt.key === :escape && (m.pending_atelier = false; return true)
+    evt.key === :escape && (_leave_mode!(m, AtelierPending); return true)
     (evt.key !== :char || evt.char == '\0') && return true
-    m.pending_atelier = false
+    _leave_mode!(m, AtelierPending)
     return false
 end
 

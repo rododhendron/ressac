@@ -99,7 +99,7 @@ bind!(:editor, ["h", "j", "k", "l"], "déplacer le curseur (ou flèches)"; group
 bind!(:editor, ["w", "b", "e"], "mot suivant / précédent / fin de mot"; group = :nav, hint = false)
 bind!(:editor, ["f", "F", "t", "T"], "aller au caractère (f dessus, t avant, majuscule = à gauche)";
       group = :nav, hint = false, when = _km_normal_ed,
-      action = (m, evt) -> (m.pending_find = evt.char))
+      action = (m, evt) -> (m.mode = FindPending(evt.char)))
 bind!(:editor, ";", "refaire la recherche de caractère"; group = :nav, hint = false,
       when = m -> _km_normal_ed(m) && m.last_find !== nothing, repeat = true,
       action = m -> _repeat_find!(m, _km_ed(m), +1))
@@ -113,7 +113,7 @@ bind!(:editor, ["0", "\$"], "début / fin de ligne"; group = :nav, hint = false)
 bind!(:editor, ["g g", "G"], "début / fin du buffer"; group = :nav, hint = false)
 bind!(:editor, "g c", "commenter / décommenter : gcc la ligne, gcj gck avec la voisine, gcap le paragraphe";
       short = "commenter", group = :edit, hint = false, when = _km_normal_ed,
-      action = m -> (m.pending_gc = ""))
+      action = m -> (m.mode = CommentPending("")))
 bind!(:editor, ["dd", "yy", "p"], "supprimer / copier / coller la ligne"; group = :edit, hint = false)
 bind!(:editor, ["cw", "dw", "yw"], "opérateur + motion (aussi b, e, W, B, E, \$, 0)"; group = :edit, hint = false)
 bind!(:editor, "x", "supprimer le caractère"; group = :edit, hint = false)
@@ -132,7 +132,7 @@ bind!(:mode_play, "m", "mute / unmute le slot"; short = "mute", group = :audio, 
 bind!(:mode_play, "K", "la fiche du mot sous le curseur (DOC)"; short = "fiche", group = :help, when = _km_normal,
       action = _doc_under_cursor!)
 bind!(:mode_play, "Space", "snippet…"; group = :edit, when = _km_normal,
-      action = m -> (m.pending_leader = true))
+      action = m -> (m.mode = LeaderPending()))
 
 scope!(:mode_design, "SON — le curseur dans un bloc @synth, ou dans sa DOC"; layer = :mode, modes = (:design,))
 bind!(:mode_design, ["T", "t"], "entendre le son (maintenir = rafale)"; short = "entendre", group = :audio,
@@ -141,7 +141,7 @@ bind!(:mode_design, ["T", "t"], "entendre le son (maintenir = rafale)"; short = 
 bind!(:mode_design, "D", "drone : tenir le son / le relâcher"; short = "drone", group = :audio,
       when = _km_normal, action = _drone_toggle!)
 bind!(:mode_design, "Space", "maillon DSL…"; group = :edit, when = _km_normal,
-      action = m -> (m.pending_leader = true))
+      action = m -> (m.mode = LeaderPending()))
 bind!(:mode_design, "U", "utiliser dans un pattern (le range, puis écrit un @dN qui le joue)"; short = "→ pattern",
       group = :file, when = _km_normal, action = _design_use_in_pattern!)
 bind!(:mode_design, "P", "élagage : mesurer ce que chaque étape change (:prune retire le reste)"; short = "élagage", group = :structure,
@@ -197,7 +197,7 @@ bind!(:synth, "o", "atelier : un maillon après (il s'entend avant d'être gard�
 bind!(:synth, "O", "atelier : un maillon avant"; group = :structure, hint = false,
       when = m -> _km_on_link(m) && _link_at(_km_ed(m)).piped, action = m -> _atelier_open!(m, :before))
 bind!(:synth, "&", "atelier : faire bouger un nombre, en faire un argument, écouter jusqu'ici, bifurquer…";
-      short = "atelier…", group = :structure, when = _km_normal_ed, action = m -> (m.pending_atelier = true))
+      short = "atelier…", group = :structure, when = _km_normal_ed, action = m -> (m.mode = AtelierPending()))
 bind!(:synth, ["d a m", "y a m", "c i m"], "maillon : retirer · copier · remplacer (objet texte m)";
       group = :structure, hint = false)
 bind!(:synth, "g w", "ouvrir le wiki, à droite"; group = :nav, hint = false,

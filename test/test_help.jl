@@ -171,11 +171,11 @@ end
 @testset "keybar — leader Space liste les snippets, mode pane ses touches, insertion" begin
     app, tb, frame = _help_app()
     _hkey(app, ' ')
-    @test app.pending_leader
+    @test app.mode isa Ressac.LeaderPending
     bar = _bottom_bar(app, tb, frame)
     @test occursin("d slot", bar) && occursin("n n()", bar)        # les premières du menu, dans son ordre
     _hkey(app, :escape)
-    @test !app.pending_leader
+    @test !(app.mode isa Ressac.LeaderPending)
     Tachikoma.update!(app, Tachikoma.KeyEvent(:ctrl, 'w'))
     @test (app.mode isa Ressac.PaneMode)
     bar = _bottom_bar(app, tb, frame)
@@ -349,7 +349,7 @@ _click(app, x, y) = Tachikoma.update!(app, Tachikoma.MouseEvent(x, y, Tachikoma.
     rows = split(_screen(app, tb, frame), "\n")
     ky = length(rows) - 1
     _click(app, _col(rows[ky], "Space snippet"), ky)
-    @test app.pending_leader                                # « Space snippet… » = Space
+    @test app.mode isa Ressac.LeaderPending                  # « Space snippet… » = Space
     _hkey(app, :escape)
     _click(app, _col(rows[ky], "? aide"), ky)
     @test app.modal === :help

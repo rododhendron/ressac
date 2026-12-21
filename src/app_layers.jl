@@ -79,7 +79,7 @@ function _active_layers(m::RessacApp)
     ed = _active_editor(m)
     # Espace déjà pressé : le leader du mode, depuis n'importe quelle pane
     # (le snippet va dans le texte du workspace).
-    if m.pending_leader && ed !== nothing && ed.mode === :normal
+    if m.mode isa LeaderPending && ed !== nothing && ed.mode === :normal
         push!(L, Layer(_leader_scope(m), m; engine = _leader_engine!, exclusive = true,
                        engine_first = true, prefix = "Space"))
         return L
@@ -104,19 +104,19 @@ function _active_layers(m::RessacApp)
         m.visual_active && push!(L, Layer(:visual, m; engine = _visual_engine!, solo = true))
         push!(L, Layer(:none, m; engine = _vim_record_engine!))
         m.placeholder_active && push!(L, Layer(:placeholder, m))
-        if m.pending_find !== nothing
+        if m.mode isa FindPending
             push!(L, Layer(:none, m; engine = _pending_find_engine!, exclusive = true))
             return L
         end
-        if m.pending_gc !== nothing
+        if m.mode isa CommentPending
             push!(L, Layer(:none, m; engine = _pending_gc_engine!, exclusive = true))
             return L
         end
-        if m.pending_obj !== nothing
+        if m.mode isa ObjectPending
             push!(L, Layer(:none, m; engine = _pending_obj_engine!, exclusive = true))
             return L
         end
-        if m.pending_atelier
+        if m.mode isa AtelierPending
             push!(L, Layer(:atelier, m; engine = _atelier_prefix_engine!, exclusive = true,
                            engine_first = true, prefix = "&"))
             return L

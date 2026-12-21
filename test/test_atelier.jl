@@ -70,7 +70,7 @@ _at_last_sc(app) = (ms = [m for m in _at_sent(app) if m.address == "/ressac/eval
     @testset "un opérateur puis a/i et une touche qui n'est pas un objet : rien, et pas d'insertion" begin
         _at_app() do app, ed, _
             _type!(app, "dax")
-            @test Tachikoma.text(ed) == _AT_SRC && ed.mode === :normal && app.pending_obj === nothing
+            @test Tachikoma.text(ed) == _AT_SRC && ed.mode === :normal && !(app.mode isa Ressac.ObjectPending)
         end
     end
 
@@ -151,7 +151,7 @@ _at_last_sc(app) = (ms = [m for m in _at_sent(app) if m.address == "/ressac/eval
     @testset "& m : le nombre bouge, sur une ligne nommée — pas imbriqué" begin
         _at_app(; row = 3, col = 10) do app, ed, _                               # sur 900
             _key!(app, '&')
-            @test app.pending_atelier
+            @test app.mode isa Ressac.AtelierPending
             _key!(app, 'm')
             lines = split(Tachikoma.text(ed), '\n')
             @test lines[2] == "  mod = lfo(1; low = 630, high = 1170)"
@@ -228,9 +228,9 @@ _at_last_sc(app) = (ms = [m for m in _at_sent(app) if m.address == "/ressac/eval
     @testset "& puis une touche inconnue, ou Échap : rien" begin
         _at_app() do app, ed, _
             _key!(app, '&'); _key!(app, :escape)
-            @test !app.pending_atelier
+            @test !(app.mode isa Ressac.AtelierPending)
             _key!(app, '&'); _key!(app, 'z')
-            @test !app.pending_atelier && Tachikoma.text(ed) == _AT_SRC
+            @test !(app.mode isa Ressac.AtelierPending) && Tachikoma.text(ed) == _AT_SRC
         end
     end
 end

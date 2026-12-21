@@ -60,8 +60,10 @@ end
 # `ap` / `ip` le paragraphe. Toute autre touche annule.
 function _pending_gc_engine!(m::RessacApp, evt::TK.KeyEvent)
     evt.action === TK.key_press || return true
-    pending = m.pending_gc
-    m.pending_gc = nothing
+    mode = m.mode
+    mode isa CommentPending || return true
+    pending = mode.obj
+    _leave_mode!(m, CommentPending)
     ed = _active_editor(m)
     (ed === nothing || evt.key !== :char) && return true
     row = ed.cursor_row
@@ -73,7 +75,7 @@ function _pending_gc_engine!(m::RessacApp, evt::TK.KeyEvent)
     elseif pending == "" && c == 'k'
         _comment_rows!(m, ed, row - 1, row)
     elseif pending == "" && c in ('a', 'i')
-        m.pending_gc = string(c)                         # un objet texte suit
+        m.mode = CommentPending(string(c))                       # un objet texte suit
     elseif pending in ("a", "i") && c == 'p'
         (a, b) = _paragraph_rows(ed, row)
         _comment_rows!(m, ed, a, b)

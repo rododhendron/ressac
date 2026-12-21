@@ -161,21 +161,22 @@ end
 function _leader_engine!(m::RessacApp, evt::TK.KeyEvent)
     evt.action === TK.key_press || return true
     if evt.key === :escape
-        m.pending_leader = false; return true
+        _leave_mode!(m, LeaderPending); return true
     end
     # Modificateur seul (Maj avant un E majuscule…) : on attend.
     (evt.key !== :char || evt.char == '\0') && return true
-    m.pending_leader = false
+    _leave_mode!(m, LeaderPending)
     return false            # → le registre du leader, préfixe « Space »
 end
 
 # ── `f` / `t` en attente : le caractère suivant est la cible ──────────
 function _pending_find_engine!(m::RessacApp, evt::TK.KeyEvent)
     evt.action === TK.key_press || return true
-    motion = m.pending_find
-    m.pending_find = nothing
+    mode = m.mode
+    mode isa FindPending || return true
+    _leave_mode!(m, FindPending)
     if evt.key === :char && evt.char != '\0'
-        _find_char!(m, _active_editor(m), motion, evt.char)
+        _find_char!(m, _active_editor(m), mode.motion, evt.char)
     end
     return true
 end
@@ -190,7 +191,7 @@ function _editor_normal_engine!(m::RessacApp, evt::TK.KeyEvent)
     # pas quand le texte change.
     # Opérateur + `a` / `i` : un objet texte suit (`dam`, `yim`, `cim`).
     if is_press && ed.pending_key in ('c', 'd', 'y') && evt.char in ('a', 'i')
-        m.pending_obj = (ed.pending_key, evt.char)
+        m.mode = ObjectPending(ed.pending_key, evt.char)
         ed.pending_key = nothing
         return true
     end

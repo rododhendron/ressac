@@ -66,7 +66,7 @@ include(joinpath(@__DIR__, "helpers.jl"))
         @test Tachikoma.text(ed) == text                                  # un geste, un u
         # gc puis une touche qui n'est pas un mouvement : rien, et la touche n'est pas rejouée.
         _type!(app, "gcx")
-        @test Tachikoma.text(ed) == text && app.pending_gc === nothing
+        @test Tachikoma.text(ed) == text && !(app.mode isa Ressac.CommentPending)
         # `!` pendant que gc attend n'est pas un PANIC.
         n = length(app.logs)
         _type!(app, "gc!")

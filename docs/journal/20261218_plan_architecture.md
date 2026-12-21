@@ -33,7 +33,7 @@ coupées.
 | A2 | Le chemin chaud ne remonte plus | FF-COUCHES : 0 entrée depuis `io_*.jl` ; cycle scheduler ↔ drones coupé | fait (2026-12-18), voir le bilan plus bas |
 | A3 | L'état du scope et les fils | FF-TÂCHES sans `app_transport.jl` ni `pane_synthdoc.jl`, `Timer` justifiés ; plus aucune écriture sans verrou depuis le listener | fait (2026-12-19), voir le bilan plus bas |
 | A4 | `SynthDSL` sans paramètres cachés | FF-COUCHES : 0 entrée depuis `synth_*.jl` ; `_AUDITION_ARGS`, `_DRONE_CAPTURE`, `_INSTALLING_SYNTH` sortent de FF-GLOBAUX | fait (2026-12-19), voir le bilan plus bas |
-| A5 | Un seul mode | FF-MODES : `mode` + l'overlay | grande ; en cours, trois lots faits (2026-12-21), voir les bilans plus bas |
+| A5 | Un seul mode | FF-MODES : `mode` + l'overlay | grande ; en cours, quatre lots faits (2026-12-21), voir les bilans plus bas |
 | A6 | `RessacApp` en parties | FF-APP : objectif ≤ 60 champs | grande |
 | A7 | `tick!` puis `view` | FF-VUE écrite et verte | moyenne |
 | A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | moyenne |
@@ -298,8 +298,31 @@ après chaque création d'app n'en ont plus besoin (une app neuve est en
 `NormalMode`) ; ceux qui le font en cours de test écrivent
 `app.mode = Ressac.NormalMode()`.
 
-- Prochain lot : les `pending_*` (leader, recherche, `g`, objet, atelier),
-  puis les modales en dernier.
+**Bilan du quatrième lot, au 2026-12-21.** Les cinq `pending_*`
+(`pending_leader`, `pending_find`, `pending_gc`, `pending_obj`,
+`pending_atelier`) deviennent des modes : FF-MODES passe de 11 à 6, FF-APP
+de 130 à 125 ; FF-GLOBAUX et FF-TESTS-PRIVÉS ne bougent pas.
+
+- Écart avec la décision : elle prévoyait un seul
+  `PendingMode(kind::Symbol, data::Any)`. *Analyse :* j'ai pris un type
+  abstrait `PendingMode` et cinq types concrets (`LeaderPending`,
+  `FindPending(motion)`, `CommentPending(obj)`, `ObjectPending(op, kind)`,
+  `AtelierPending`), comme `LoopMode(rec)` : la pile teste
+  `m.mode isa FindPending` au lieu de comparer un symbole, et la donnée
+  garde son type au lieu de passer par `Any`.
+- Changement de comportement voulu : une attente ne survit plus à un autre
+  mode. Avant, `f` puis `Ctrl-w` puis Échap laissait `pending_find` posé,
+  et la touche suivante était prise comme cible de `f` ; désormais
+  `PaneMode` remplace `FindPending`. Test : « une seule touche en attente »
+  (`test_editor_keys.jl`). La ligne de commande (`:`) n'est pas un mode et
+  ne touche pas à `m.mode` : Espace puis `:` garde le leader, comme avant.
+- Restent, dans FF-MODES : `modal` et `help_return` (lot suivant, les
+  modales et leurs 37 champs), puis `visual_active`, `visual_kind`,
+  `placeholder_active` (la superposition de la décision) et
+  `vim_in_insert`, que la décision ne range nulle part. *À trancher* au
+  moment de la superposition.
+
+- Prochain lot : les modales.
 
 ## A7 — `tick!` puis `view`
 
