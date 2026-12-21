@@ -309,10 +309,10 @@ end
 function _view!(m::RessacApp, f::TK.Frame)
     # Paused: skip the whole draw so the terminal's last frame stays put
     # and the user can shift-drag-select + copy without our next render
-    # wiping the highlight. update! flips paused=false on any keypress,
+    # wiping the highlight. Any keypress leaves PausedMode (_paused_engine!),
     # which will cause the next view() to render normally and the
     # selection to clear — by then the user has already copied.
-    m.paused && return
+    m.mode isa PausedMode && return
     m.tick += 1
     _ensure_default_workspace!(m)
     # Tick every editor in the tree so cursor blink animates. The
@@ -504,19 +504,19 @@ function _render_status_bar(m::RessacApp, area::TK.Rect, buf::TK.Buffer)
         add!(" BOUCLE $(m.loop.slot) ", _chip(p.r))
         add!(" $n frappe$(n == 1 ? "" : "s") · o ferme   ", on(p.r))
     end
-    if m.tap_recording
-        label = m.tap_mode === :tempo ? "TAP-TEMPO" :
-                m.tap_mode === :loop  ? "TAP-LOOP" :
-                m.tap_bars > 1        ? "TAP×$(m.tap_bars) bars" : "TAP"
-        n = length(m.tap_events)
+    if m.mode isa TapMode
+        label = m.tap.kind === :tempo ? "TAP-TEMPO" :
+                m.tap.kind === :loop  ? "TAP-LOOP" :
+                m.tap.bars > 1        ? "TAP×$(m.tap.bars) bars" : "TAP"
+        n = length(m.tap.events)
         add!(" $label ", _chip(p.y)); add!(" $(n) hit$(n == 1 ? "" : "s")   ", on(p.y))
     end
     if m.test_note !== nothing && _current_sound(m) !== nothing
         add!("♪ T=$(_note_name(m.test_note))   ", on(p.o; bold = true))
     end
-    if m.piano_active
-        label = m.piano_rec ? "PIANO REC" : "PIANO"
-        add!(" $label ", _chip(p.y)); add!(" oct=$(m.piano_octave) [$(length(m.piano_events))]   ", on(p.y))
+    if m.mode isa PianoMode
+        label = m.piano.rec ? "PIANO REC" : "PIANO"
+        add!(" $label ", _chip(p.y)); add!(" oct=$(m.piano.octave) [$(length(m.piano.events))]   ", on(p.y))
     end
     if m.visual_active && (ved = _active_editor(m)) !== nothing
         r1 = min(m.visual_anchor_row, ved.cursor_row)

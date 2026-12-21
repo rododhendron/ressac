@@ -1,0 +1,71 @@
+# Le mode de saisie de l'app : un seul champ, `m.mode`.
+#
+# Avant, une quinzaine de drapeaux indépendants de `RessacApp` (`paused`,
+# `piano_active`, `tap_recording`…) décidaient ensemble de la pile de
+# touches, et des combinaisons impossibles restaient représentables : on
+# pouvait être en piano et en tap à la fois, seul l'ordre des tests de
+# `_active_layers` tranchait. Un mode est désormais une valeur : entrer dans
+# un mode, c'est remplacer `m.mode`, ce qui fait sortir du précédent.
+#
+# Décision : docs/journal/20261218_mode_unique_decision.md (règle R6 de
+# docs/architecture.md). La migration se fait mode par mode ; ce fichier
+# grandit avec elle.
+
+"""
+    InputMode
+
+Le mode exclusif de l'app, celui qui prend les touches avant les panes.
+`NormalMode()` quand aucun ne l'est.
+"""
+abstract type InputMode end
+
+"Aucun mode exclusif : les touches vont à la pane focalisée."
+struct NormalMode <: InputMode end
+
+"`:pause` : le rendu est gelé (pour sélectionner du texte) ; une touche reprend."
+struct PausedMode <: InputMode end
+
+"`:piano` : les lettres jouent le son courant ; l'état est `m.piano`."
+struct PianoMode <: InputMode end
+
+"`:tap` : Espace enregistre un coup ; l'état est `m.tap`."
+struct TapMode <: InputMode end
+
+"""
+    _leave_mode!(m, T)
+
+Revient au mode normal si `m` est dans un mode de type `T` ; sinon ne
+change rien (sortir du piano ne doit pas défaire une pause posée depuis).
+"""
+_leave_mode!(m, ::Type{T}) where {T<:InputMode} =
+    (m.mode isa T && (m.mode = NormalMode()); nothing)
+
+"""
+    PianoState
+
+L'état du piano. Il survit au mode : l'octave et le son choisis restent
+d'une séance de piano à la suivante. `rec` et `events` sont remis à zéro
+à chaque entrée.
+"""
+@kwdef mutable struct PianoState
+    rec::Bool                            = false
+    synth::String                        = "fmbell"
+    octave::Int                          = 4        # octave MIDI (4 ≈ la 440 Hz)
+    events::Vector{Tuple{Float64,Int}}   = Tuple{Float64,Int}[]
+    steps::Int                           = 16
+end
+
+"""
+    TapState
+
+L'état du tap : les coups frappés et la façon de les lire, posés à
+l'entrée par `_tap_start!`. `kind` vaut `:pattern`, `:loop` ou `:tempo`
+(le cps tiré des coups).
+"""
+@kwdef mutable struct TapState
+    events::Vector{Float64}  = Float64[]
+    sample::String           = "bd"
+    steps::Int               = 16
+    bars::Int                = 1        # le même rythme joué N mesures → moyenne
+    kind::Symbol             = :pattern
+end

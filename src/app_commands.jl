@@ -532,7 +532,7 @@ _register_literal!(m -> _push_app_log!(m,
 _register_regex!(r"^doc\s+(\w+)$",
     (m, mt) -> _doc_command!(m, mt.captures[1]))
 _register_literal!(m -> _keydebug_toggle(m),         "keydebug")
-_register_literal!(m -> (m.paused = true;
+_register_literal!(m -> (m.mode = PausedMode();
         _push_app_log!(m, "[INFO] en pause — shift-glisser pour sélectionner et copier, une touche reprend")),
     "pause", "freeze")
 _register_literal!(m -> _copy_logs_to_clipboard!(m), "copylogs", "yanklogs")

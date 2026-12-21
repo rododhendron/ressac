@@ -267,10 +267,10 @@ end
     # exact symbol + char + action for any keystroke when diagnosing
     # layout or terminal issues.
     keydebug::Bool               = false
-    # :pause freezes the render loop so the user can shift-drag-select
-    # and copy text from the terminal without the next frame overwriting
-    # the selection highlight. Any keypress (handled in update!) resumes.
-    paused::Bool                 = false
+    # Le mode exclusif (app_input_mode.jl) : NormalMode, PausedMode (`:pause`
+    # gèle le rendu pour copier du texte, une touche reprend), PianoMode,
+    # TapMode. Entrer dans un mode, c'est remplacer ce champ.
+    mode::InputMode              = NormalMode()
     # Held-T acceleration state. last_t_fire = time() of the previous
     # `_test_current_synth!` call; t_hold_interval_ms = current wait
     # before the next fire (decays toward config.t_hold_min_ms).
@@ -317,25 +317,12 @@ end
     # Journal en bas de l'écran : nombre de lignes (0 = replié). `:log`
     # bascule 3 → 10 → 0. Une pane :log dans l'arbre le replie aussi.
     log_tail_rows::Int                   = 1
-    # Tap-to-record rhythm. `:tap [sample] [steps]` enters this mode;
-    # Space records a hit at the current time, Enter commits the
-    # quantized pattern into the buffer, Esc cancels. Any other key is
-    # swallowed so the user can focus on tapping.
-    tap_recording::Bool                  = false
-    tap_events::Vector{Float64}          = Float64[]
-    tap_sample::String                   = "bd"
-    tap_steps::Int                       = 16
-    tap_bars::Int                        = 1            # play the same pattern N bars → average
-    tap_mode::Symbol                     = :pattern     # :pattern or :tempo (cps from taps)
-    # Piano mode — letter keys map to semitones, hitting one fires the
-    # current synth at that pitch. `piano_rec` toggles recording so
-    # Enter commits the played notes as `@dN :synth |> n(p"...")`.
-    piano_active::Bool                   = false
-    piano_rec::Bool                      = false
-    piano_synth::String                  = "fmbell"
-    piano_octave::Int                    = 4               # MIDI octave (4 ≈ A4 = 440Hz region)
-    piano_events::Vector{Tuple{Float64,Int}} = Tuple{Float64,Int}[]
-    piano_steps::Int                     = 16
+    # Tap (`:tap [sample] [steps]`, TapMode) : Espace enregistre un coup,
+    # Entrée quantifie et insère la ligne, Échap annule.
+    tap::TapState                        = TapState()
+    # Piano (`:piano`, PianoMode) : les lettres jouent le son courant à la
+    # hauteur du demi-ton ; avec `rec`, Entrée écrit `@dN :synth |> n(p"…")`.
+    piano::PianoState                    = PianoState()
     # Note d'audition pour T (demi-tons, 0 = do 5) ; nothing = défauts du SynthDef.
     test_note::Union{Nothing,Int}        = nothing
     # Ghost autocomplete — a faded suggestion that follows the cursor in

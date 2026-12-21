@@ -78,10 +78,10 @@ function _midi_tick!(m::RessacApp)
 end
 
 function _midi_note!(m::RessacApp, num::Int)
-    if m.piano_active
+    if m.mode isa PianoMode
         # Le piano joue `octave × 12 + demi-ton` : on lui donne le demi-ton
         # qui tombe sur cette note, il l'enregistre comme les siennes.
-        _piano_play!(m, num - m.piano_octave * 12)
+        _piano_play!(m, num - m.piano.octave * 12)
     elseif _current_sound(m) !== nothing
         m.test_note = num
         _test_current_synth!(m)

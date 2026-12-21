@@ -33,7 +33,7 @@ coupées.
 | A2 | Le chemin chaud ne remonte plus | FF-COUCHES : 0 entrée depuis `io_*.jl` ; cycle scheduler ↔ drones coupé | fait (2026-12-18), voir le bilan plus bas |
 | A3 | L'état du scope et les fils | FF-TÂCHES sans `app_transport.jl` ni `pane_synthdoc.jl`, `Timer` justifiés ; plus aucune écriture sans verrou depuis le listener | fait (2026-12-19), voir le bilan plus bas |
 | A4 | `SynthDSL` sans paramètres cachés | FF-COUCHES : 0 entrée depuis `synth_*.jl` ; `_AUDITION_ARGS`, `_DRONE_CAPTURE`, `_INSTALLING_SYNTH` sortent de FF-GLOBAUX | fait (2026-12-19), voir le bilan plus bas |
-| A5 | Un seul mode | FF-MODES : `mode` + l'overlay | grande |
+| A5 | Un seul mode | FF-MODES : `mode` + l'overlay | grande ; en cours, premier lot fait (2026-12-21), voir le bilan plus bas |
 | A6 | `RessacApp` en parties | FF-APP : objectif ≤ 60 champs | grande |
 | A7 | `tick!` puis `view` | FF-VUE écrite et verte | moyenne |
 | A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte sur 1.10 | moyenne |
@@ -259,6 +259,27 @@ Mode par mode, dans l'ordre de `20261218_mode_unique_decision.md` : pause,
 piano et tap (avec `PianoState` / `TapState`), loop et MODUL, les
 `pending_*`, puis les modales (37 champs, un état par modale). Chaque
 étape fait baisser FF-MODES et FF-APP.
+
+**Bilan du premier lot, au 2026-12-21.** FF-MODES passe de 17 à 13
+champs, FF-APP de 142 à 132.
+
+- `InputMode` (`src/app_input_mode.jl`) : `NormalMode`, `PausedMode`,
+  `PianoMode`, `TapMode`, dans le champ `m.mode`. `_active_layers` lit ce
+  champ ; entrer en piano fait sortir du tap, et l'inverse, par
+  construction (le défaut relevé dans la décision).
+  `_leave_mode!(m, T)` revient au normal seulement si l'on est encore en
+  `T`.
+- **Écart à la décision** : `PianoMode` et `TapMode` ne portent pas leur
+  état. Celui-ci vit dans `m.piano::PianoState` et `m.tap::TapState`, parce
+  qu'une partie doit survivre au mode : l'octave et le son du piano restent
+  d'une séance à la suivante, et le tap relit ses coups juste après en être
+  sorti (`_tap_commit!`). Ce sont des parties de l'app au sens de R7, qui
+  préparent A6.
+- Les 13 champs `paused`, `piano_*` (6) et `tap_*` (6) deviennent `mode`,
+  `piano` et `tap`. Le paramètre `mode` de `_tap_start!` (`:pattern`,
+  `:loop`, `:tempo`) s'appelle `kind` dans `TapState`.
+- Prochain lot : la boucle (`loop`) et MODUL (`modul`), puis le mode pane
+  (`_PANE_MODE`), les `pending_*`, et les modales en dernier.
 
 ## A7 — `tick!` puis `view`
 
