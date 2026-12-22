@@ -1,22 +1,20 @@
-name: Nightly
+name: Perf (à la main)
 
 # Les mesures en temps réel (FF-GIGUE) et le budget de rendu (FF-RENDU),
 # trop sensibles à la machine pour bloquer une PR (plan A11,
 # docs/journal/20261218_plan_architecture.md).
 #
-# Doc GitHub (« Events that trigger workflows », § schedule) : un workflow
-# planifié ne tourne que sur la branche par défaut, au dernier commit ; il
-# peut être retardé, voire sauté, aux heures chargées (« High load times
-# include the start of every hour »), d'où la minute 37 ; dans un dépôt
-# public, il est désactivé après 60 jours sans activité. `workflow_dispatch`
-# permet de le lancer à la main.
+# Lancé à la main seulement (décision du 2026-12-22 : chaque nuit, c'était
+# trop ; un `schedule` tourne aussi quand le code n'a pas bougé) : onglet
+# Actions → « Perf (à la main) » → « Run workflow », sur la branche voulue.
+# Doc GitHub (« Events that trigger workflows », § workflow_dispatch) : le
+# bouton n'apparaît que si ce fichier est sur la branche par défaut.
+# Les mêmes scripts tournent en local : `julia --project=. test/perf/gigue.jl`.
 on:
-  schedule:
-    - cron: '37 3 * * *'
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 # Même règle que CI.yml : jeton en lecture seule, actions épinglées par SHA.

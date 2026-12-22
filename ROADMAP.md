@@ -147,7 +147,7 @@ Une case se coche quand sa fitness function le dit (`test/test_architecture.jl`)
 - [ ] A8 — Plugins dans leur module, le cœur ne nomme plus de plugin (FF-PLUGIN-NOMMÉ, FF-RELOAD).
 - [ ] A9 — Le code du joueur hors de `Main` (FF-MAIN).
 - [ ] A10 — Sous-modules `Ressac.Core` … `Ressac.UI` ; Aqua.jl et ExplicitImports.jl branchés (FF-COUCHES vide).
-- [ ] A11 — Fitness functions dynamiques : FF-ALLOC en CI, FF-GIGUE et FF-RENDU en nightly.
+- [x] A11 — Fitness functions dynamiques : FF-ALLOC et FF-JET en CI, FF-GIGUE et FF-RENDU dans un workflow lancé à la main (`perf.yml`, 2026-12-22).
 
 ## Fonctionnalités (ancien `TODO.txt` et wiki)
 

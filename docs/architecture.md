@@ -196,7 +196,7 @@ I/O autre que l'envoi UDP.
 
 *Mesure :* FF-COUCHES pour les appels ; **FF-ALLOC** (un tick vide
 n'alloue rien, les autres ont un budget gelé : zéro reste la cible),
-**FF-GIGUE** (retard sur l'échéance, p99 et max, en nightly) et
+**FF-GIGUE** (retard sur l'échéance, p99 et max, lancée à la main) et
 **FF-JET** (plafond de dispatch dynamique), voir § 4.
 
 ### R6 — Un seul mode à la fois
@@ -356,8 +356,8 @@ garde pas de place libre pour une régression future.
 ### 4.2 Le catalogue
 
 Les mesures statiques et déterministes bloquent la CI. Les mesures de
-temps sont bruitées sur des runners partagés : elles ne bloquent qu'en
-nightly, avec une tolérance (voir le fil d'annonce
+temps sont bruitées sur des runners partagés : elles ne bloquent que
+dans un workflow lancé à la main (`perf.yml`), avec une tolérance (voir le fil d'annonce
 d'[AirspeedVelocity.jl](https://discourse.julialang.org/t/easy-github-benchmarking-with-new-airspeedvelocity-jl/129327),
 qui note la variance d'un job à l'autre).
 
@@ -380,8 +380,8 @@ qui note la variance d'un job à l'autre).
 | FF-SANDBOX | R10 | une erreur du joueur ne fait perdre aucune fenêtre aux autres slots | injection d'erreur, `step_to!` | dynamique | CI | **en place** pour l'erreur ; la boucle longue reste à mesurer |
 | FF-VUE | R8 | `view` ne modifie pas l'app (hors `m.screen`) | empreinte de l'état avant/après un rendu sur `TestBackend`, cinq situations | dynamique | CI | **en place** (A7) |
 | FF-ALLOC | R5 | zéro allocation par tick après chauffe | `@allocated` (`test/test_alloc.jl`) ; AllocCheck.jl pas encore | dynamique | CI | branché (A11) : tick vide = 0 octet, 5 scénarios à budget gelé (+25 %) |
-| FF-GIGUE | R5, § 1 | retard des ticks sur l'échéance (p99, max, part en retard) | `test/perf/gigue.jl`, 2·10⁴ ticks | dynamique | nightly | branché (A11) : p99 ≤ 0,5 période, max ≤ 1 |
-| FF-RENDU | R8 | temps d'une frame 120×40 | `test/perf/rendu.jl` (`@elapsed`, médiane de 200 frames) | dynamique | PR informatif, nightly bloquant | branché (A11) : budget 8 ms |
+| FF-GIGUE | R5, § 1 | retard des ticks sur l'échéance (p99, max, part en retard) | `test/perf/gigue.jl`, 2·10⁴ ticks | dynamique | `perf.yml`, à la main | branché (A11) : p99 ≤ 0,5 période, max ≤ 1 |
+| FF-RENDU | R8 | temps d'une frame 120×40 | `test/perf/rendu.jl` (`@elapsed`, médiane de 200 frames) | dynamique | PR informatif, bloquant dans `perf.yml` (à la main) | branché (A11) : budget 8 ms |
 | FF-AQUA | hygiène | ambiguïtés, piraterie, dépendances obsolètes, compat, tâches persistantes | [Aqua.jl](https://juliatesting.github.io/Aqua.jl/dev) `test_all` | statique | CI (`test/test_qualite.jl`) | branché (A10), rien de désactivé |
 | FF-IMPORTS | R1 | imports explicites et accès qualifiés publics entre sous-modules | [ExplicitImports.jl](https://juliatesting.github.io/ExplicitImports.jl/stable/api) | statique | CI (`test/test_qualite.jl`) | branché (A10) : 4 vérifications tenues, imports implicites de la racine et accès non publics en cliquet, imports périmés non vérifiés |
 | FF-JET | R5 | dispatch dynamique sur le chemin chaud | [JET.jl](https://aviatesk.github.io/JET.jl/dev) `@test_opt` | statique | CI, tout job où `JET.JET_AVAILABLE` (`test/test_jet.jl`) | branché (A11) : `report_opt` de `step_to!`, plafond 10 rapports |
