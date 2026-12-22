@@ -39,7 +39,7 @@ coupées.
 | A8 | Plugins dans leur module | FF-PLUGIN-NOMMÉ vide ; FF-RELOAD verte, test 5b (`using .Reservoir` au second chargement) sans `@test_broken` | fait (2026-12-21), voir le bilan plus bas |
 | A9 | Le joueur dans un bac à sable | FF-MAIN vide | fait (2026-12-21), voir le bilan plus bas |
 | A10 | Sous-modules | FF-COUCHES vide ; `Ressac.Core` … `Ressac.UI` ; Aqua et ExplicitImports branchés | fait (2026-12-21) : FF-COUCHES vide, `Ressac.Patterns` (core), `Ressac.Transport` (io), `Ressac.Synth`, `Ressac.Plugins`, `Ressac.Live` ; ui laissée dans la racine ; Aqua et ExplicitImports dans `test/test_qualite.jl`, voir le bilan plus bas |
-| A11 | Fitness functions dynamiques | FF-ALLOC en CI, FF-GIGUE et FF-RENDU en nightly | fait (2026-12-21), avec FF-JET ; écarts au bilan plus bas |
+| A11 | Fitness functions dynamiques | FF-ALLOC en CI, FF-GIGUE et FF-RENDU en nightly | fait (2026-12-21), avec FF-JET ; GIGUE et RENDU lancées à la main depuis le 2026-12-22 ; écarts au bilan plus bas |
 
 A2, A3 et A4 sont indépendantes entre elles une fois A1 faite. A5 et A6
 se font ensemble, mode par mode. A10 demande A2, A4, A8 et A9.
@@ -670,7 +670,7 @@ rend impure (contexte de session, `slot(n)`, tempo). AllocCheck.jl
 attendra : `invokelatest` et les arguments OSC `Vector{Any}` le feraient
 tout rejeter.
 
-**FF-GIGUE** (`test/perf/gigue.jl`, job nightly). Le vrai scheduler
+**FF-GIGUE** (`test/perf/gigue.jl`, workflow `perf.yml`). Le vrai scheduler
 tourne en temps réel sur quatre slots (32 événements par cycle) ; la
 sortie note l'heure d'envoi et l'horodatage de chaque bundle. Le retard
 est mesuré au-delà du pire cas sans gigue (`lookahead − période`), en
@@ -683,7 +683,7 @@ minutes) au lieu de 10⁵ (42 minutes) par nuit.
 
 **FF-RENDU** (`test/perf/rendu.jl`). Une app neuve peint dans le tampon
 d'un `TestBackend` 120×40 (`pre_render!` puis `view`). Dans la suite,
-sur chaque PR : affiché seulement. En nightly : la médiane doit tenir
+sur chaque PR : affiché seulement. Dans `perf.yml` : la médiane doit tenir
 sous 8 ms, la moitié d'une frame à 60 Hz ; en local elle est de 0,3 à
 0,6 ms. **Écart :** ni BenchmarkTools ni AirspeedVelocity, un `@elapsed`
 sur 200 frames suffit à attraper un ordre de grandeur ; le suivi fin
@@ -696,13 +696,16 @@ stockés, `task_local_storage` du contexte de session). Plafond gelé à
 10. Sous Julia 1.12–1.14, JET doit être disponible ; au-delà, le test se
 saute.
 
-**Le job nightly** (`.github/workflows/nightly.yml`) : chaque nuit à
-3 h 37 UTC et à la main, jeton en lecture seule, actions épinglées par
-SHA comme `CI.yml`. Selon la doc GitHub (« Events that trigger
-workflows », § `schedule`), il ne tourne que sur la branche par défaut,
-donc pas avant la fusion ; il peut être retardé aux heures chargées
-(d'où la minute 37) et, le dépôt étant public, il se désactive après
-60 jours sans activité.
+**Le workflow `perf.yml`** (`.github/workflows/perf.yml`) : jeton en
+lecture seule, actions épinglées par SHA comme `CI.yml`. Fusionné le
+2026-12-21 en job nightly (`nightly.yml`, chaque nuit à 3 h 37 UTC) ;
+**décision du 2026-12-22 (Rodolphe) :** chaque nuit, c'était trop, on le
+lance à la main (`workflow_dispatch` seul). Un `schedule` se déclenche à
+l'heure dite, que le code ait bougé ou non (la doc GitHub, « Events that
+trigger workflows », § `schedule`, ne prévoit aucune condition sur les
+changements). Il n'avait pas encore tourné : zéro exécution au
+2026-12-22 10 h UTC. Le bouton « Run workflow » n'apparaît que si le
+fichier est sur la branche par défaut (même doc, § `workflow_dispatch`).
 
 ## Ce que ce plan ne fait pas
 

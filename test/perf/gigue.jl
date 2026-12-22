@@ -12,7 +12,8 @@
 #
 # Budgets (sortie 1 si dépassés) : p99 ≤ 0,5 période, max ≤ 1 période ;
 # au-delà d'une période de retard, l'événement est parti après son heure
-# et SuperDirt le joue en retard. Bloquant dans le job nightly.
+# et SuperDirt le joue en retard. Bloquant dans le workflow perf.yml, lancé
+# à la main.
 # *Analyse :* le résultat dépend de la machine ; une CI partagée est
 # bruyante, d'où un budget large et la mesure faite la nuit.
 

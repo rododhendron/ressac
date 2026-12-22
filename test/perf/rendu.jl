@@ -11,8 +11,8 @@
 #
 # Sans argument : affiche la mesure (informatif, c'est ce que fait la suite
 # de tests sur chaque PR). Avec un budget en ms : sortie 1 si la médiane le
-# dépasse (bloquant dans le job nightly).
-# *Analyse :* le temps dépend de la machine ; le budget du nightly est large
+# dépasse (bloquant dans le workflow perf.yml, lancé à la main).
+# *Analyse :* le temps dépend de la machine ; le budget de perf.yml est large
 # exprès, il attrape une régression d'un ordre de grandeur, pas de 10 %.
 
 using Ressac
