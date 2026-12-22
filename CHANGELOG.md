@@ -4,6 +4,17 @@ All notable changes to this project. The first entries (May 2026) are grouped
 by the sprints that produced them; later ones by month, summarised from the
 commit history.
 
+## [Unreleased] — play history (2026-12-22)
+
+### Fixed
+- **Your play history survives a restart.** `played.toml` (what you play)
+  and `usage.toml` (completions you accept) were never read back: a "loaded"
+  flag stayed set in the precompiled image, so each launch started from zero
+  and overwrote the file at the first count. Both now accumulate from one
+  launch to the next, which is what ranks completions and picks the "not yet
+  tried" neighbour in a doc card. Counts already overwritten are lost. A
+  test starts a fresh Julia process to check it (`test/test_usage.jl`).
+
 ## [Unreleased] — Julia 1.13 (2026-12-21)
 
 ### Changed — behaviour you may notice

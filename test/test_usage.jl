@@ -1,8 +1,9 @@
 include(joinpath(@__DIR__, "helpers.jl"))
+using TOML: TOML
 # Ce qui a été joué : comptage, voisines, « pas encore essayé » — étape E4.3.
 
 function _us_reset!()
-    empty!(Ressac._PLAYED[]); Ressac._PLAYED_LOADED[] = true
+    empty!(Ressac._PLAYED())
     rm(Ressac._played_path(); force = true)
 end
 
@@ -27,9 +28,20 @@ end
             _key!(app, 'e')
             @test Ressac._played_count("hpf") == 0                          # la ligne n'a pas joué
         end
-        @test isfile(Ressac._played_path())
-        empty!(Ressac._PLAYED[]); Ressac._PLAYED_LOADED[] = false           # un nouveau lancement
-        @test Ressac._played_count("gain") == 2
+        @test TOML.parsefile(Ressac._played_path())["counts"]["gain"] == 2
+    end
+
+    @testset "un nouveau lancement reprend played.toml et usage.toml au lieu de les écraser" begin
+        # Dans un vrai processus Julia : le bug (« déjà lu » resté vrai dans
+        # l'image précompilée) ne se voyait pas depuis celui-ci. Même chemin
+        # de chargement que le parent, voir test_frontieres.jl, 5c.
+        script = joinpath(@__DIR__, "fixtures", "nouveau_lancement.jl")
+        out = withenv("JULIA_LOAD_PATH" => join(Base.load_path(), Sys.iswindows() ? ';' : ':')) do
+            read(`$(Base.julia_cmd()) --startup-file=no $script`, String)
+        end
+        _, played, usage = split(out, "## ")
+        @test TOML.parse(played)["counts"] == Dict("p" => 1, "gain" => 41, "lpf" => 12)
+        @test TOML.parse(usage)["counts"] == Dict("combinator:gain" => 41, "combinator:lpf" => 12)
     end
 
     @testset "voisines d'une fiche : les fonctions de sa ligne « See also »" begin

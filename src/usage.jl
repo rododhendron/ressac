@@ -7,40 +7,43 @@
 # essayée ». Ressac sert à explorer : il vaut mieux désigner la porte d'à
 # côté que de laisser deviner qu'elle existe.
 
-const _PLAYED = Ref{Dict{String,Int}}(Dict{String,Int}())
-const _PLAYED_LOADED = Ref(false)
-# Change à chaque comptage : les fiches déjà rendues savent qu'elles datent.
-const _PLAYED_EPOCH = Ref(0)
-
-_played_path() = joinpath(_config_dir(), "played.toml")
-
-function _played_load!()
-    _PLAYED_LOADED[] && return
-    _PLAYED_LOADED[] = true
-    isfile(_played_path()) || return
+# Les compteurs d'un fichier `[counts]` ; aucun s'il manque ou ne se lit pas.
+function _read_counts(path::AbstractString)
+    counts = Dict{String,Int}()
+    isfile(path) || return counts
     try
-        data = TOML.parsefile(_played_path())
-        for (k, v) in get(data, "counts", Dict{String,Any}())
-            v isa Integer && (_PLAYED[][String(k)] = Int(v))
+        for (k, v) in get(TOML.parsefile(path), "counts", Dict{String,Any}())
+            v isa Integer && (counts[String(k)] = Int(v))
         end
     catch
     end
-    return
+    return counts
 end
 
+_played_path() = joinpath(_config_dir(), "played.toml")
+
+# Lu au premier `_PLAYED()` de chaque lancement. `OncePerProcess` et pas un
+# `Ref` avec un drapeau « déjà lu » : la charge de précompilation passe par
+# ici, et le drapeau restait levé dans l'image ; le fichier n'était jamais
+# relu, puis il était écrasé.
+const _PLAYED = OncePerProcess{Dict{String,Int}}(() -> _read_counts(_played_path()))
+# Change à chaque comptage : les fiches déjà rendues savent qu'elles datent.
+const _PLAYED_EPOCH = Ref(0)
+
 function _played_save!()
+    counts = _PLAYED()          # avant d'ouvrir : "w" vide le fichier
     try
         mkpath(dirname(_played_path()))
         open(_played_path(), "w") do io
             println(io, "# Ce que tu as joué dans Ressac : le nombre d'évaluations réussies par nom.")
-            TOML.print(io, Dict{String,Any}("counts" => _PLAYED[]); sorted = true)
+            TOML.print(io, Dict{String,Any}("counts" => counts); sorted = true)
         end
     catch
     end
     return
 end
 
-_played_count(name::AbstractString) = (_played_load!(); get(_PLAYED[], String(name), 0))
+_played_count(name::AbstractString) = get(_PLAYED(), String(name), 0)
 
 # Une fiche de fonction (pas un terme du glossaire) porte-t-elle ce nom ?
 function _is_documented_function(name::AbstractString)
@@ -75,9 +78,9 @@ Compte une évaluation réussie pour chaque nom documenté de `src`.
 function _note_played!(src::AbstractString)
     names = _played_names(src)
     isempty(names) && return
-    _played_load!()
+    counts = _PLAYED()
     for w in names
-        _PLAYED[][w] = get(_PLAYED[], w, 0) + 1
+        counts[w] = get(counts, w, 0) + 1
     end
     _PLAYED_EPOCH[] += 1
     _played_save!()

@@ -79,7 +79,6 @@ mutable_globals = [
     "editor_autocomplete.jl :: _EX_COMMAND_ARG_KIND",
     "editor_autocomplete.jl :: _EX_COMMAND_ARG_LITERALS",
     "editor_autocomplete.jl :: _GHOST_USAGE",
-    "editor_autocomplete.jl :: _GHOST_USAGE_LOADED",
     "editor_snippets.jl :: _LEADER_ACTIONS",
     "editor_snippets.jl :: _LEADER_LABELS",
     "editor_snippets.jl :: _LEADER_SNIPPETS",
@@ -207,7 +206,6 @@ mutable_globals = [
     "ui_style.jl :: _UI_SURFACES",
     "usage.jl :: _PLAYED",
     "usage.jl :: _PLAYED_EPOCH",
-    "usage.jl :: _PLAYED_LOADED",
 ]
 
 plugin_name_refs = [
@@ -280,7 +278,6 @@ private_test_names = [
     "_PIXELS_FORCE",
     "_PIXEL_HOLES",
     "_PLAYED",
-    "_PLAYED_LOADED",
     "_PLAYHEAD_LINE_RX",
     "_PLUGIN_WIKI_DIRS",
     "_PREVIEW_SLOT",

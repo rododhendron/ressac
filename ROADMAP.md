@@ -141,12 +141,12 @@ Une case se coche quand sa fitness function le dit (`test/test_architecture.jl`)
 - [x] A2 — Le chemin chaud ne remonte plus : routeur et observateurs injectés dans le scheduler, `live_scheduler()`, cycle scheduler ↔ drones coupé (FF-COUCHES : 0 depuis `io_*`).
 - [x] A3 — L'état du scope possédé et sous verrou, listener arrêté avec la session, plus d'`@async` hors `_background!` (FF-TÂCHES).
 - [x] A4 — `SynthDSL` sans paramètres cachés ni dépendance aux registres (FF-COUCHES : 0 depuis `synth_*`).
-- [ ] A5 — Un seul champ de mode (FF-MODES).
-- [ ] A6 — `RessacApp` en parties, ≤ 60 champs (FF-APP).
-- [ ] A7 — `tick!` puis `view` ; FF-VUE.
-- [ ] A8 — Plugins dans leur module, le cœur ne nomme plus de plugin (FF-PLUGIN-NOMMÉ, FF-RELOAD).
-- [ ] A9 — Le code du joueur hors de `Main` (FF-MAIN).
-- [ ] A10 — Sous-modules `Ressac.Core` … `Ressac.UI` ; Aqua.jl et ExplicitImports.jl branchés (FF-COUCHES vide).
+- [x] A5 — Un seul champ de mode, plus la surcouche `overlay` (FF-MODES : ces deux champs ; PR #10 à #15, 2026-12-21).
+- [x] A6 — `RessacApp` en parties, ≤ 60 champs (FF-APP : 45 ; PR #15, 2026-12-21).
+- [x] A7 — `tick!` puis `view` ; FF-VUE (`test/test_view_pure.jl` ; PR #15, 2026-12-21).
+- [x] A8 — Plugins dans leur module, le cœur ne nomme plus de plugin (FF-PLUGIN-NOMMÉ vide, FF-RELOAD verte ; PR #15, 2026-12-21).
+- [x] A9 — Le code du joueur hors de `Main`, dans `Ressac.Session` (FF-MAIN vide ; PR #15, 2026-12-21).
+- [x] A10 — Sous-modules `Ressac.Patterns` (core), `Transport` (io), `Synth`, `Plugins` et `Live` ; Aqua.jl et ExplicitImports.jl branchés (FF-COUCHES vide ; PR #15, 2026-12-21). *(Écart : pas de `Ressac.UI`, la couche ui reste dans la racine ; voir le bilan d'A10 dans le plan.)*
 - [x] A11 — Fitness functions dynamiques : FF-ALLOC et FF-JET en CI, FF-GIGUE et FF-RENDU dans un workflow lancé à la main (`perf.yml`, 2026-12-22).
 
 ## Fonctionnalités (ancien `TODO.txt` et wiki)
