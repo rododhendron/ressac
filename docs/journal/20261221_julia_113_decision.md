@@ -115,3 +115,6 @@ Trois faits ont pesé :
   `src/Ressac.jl`), si bien que `played.toml` et `usage.toml` ne sont
   jamais relus ; au second chargement d'un plugin, `using .Reservoir` rend
   ses noms ambigus dans `Main` (test 5b, `@test_broken`, relève d'A8).
+  *Corrigés depuis :* les noms ambigus par A8 (2026-12-21, PR #15) ; les
+  deux historiques le 2026-12-22, `OncePerProcess` remplaçant le `Ref` et
+  son drapeau (`src/usage.jl`, `src/editor_autocomplete.jl`).

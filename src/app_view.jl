@@ -347,9 +347,6 @@ function _view!(m::RessacApp, f::TK.Frame)
         _render_eval_flash!(m, _focused_editor_rect(m), buf)
         _render_visual_selection!(m, _focused_editor_rect(m), buf)
         _render_playhead!(m, _focused_editor_rect(m), buf)
-    end
-    _load_ghost_usage!()
-    if _focused_editor_rect(m) !== nothing
         _render_ghost!(m, _focused_editor_rect(m), buf)
     end
 

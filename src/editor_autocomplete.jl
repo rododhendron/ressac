@@ -244,28 +244,14 @@ end
 
 _ghost_usage_path() = joinpath(_config_dir(), "usage.toml")
 
-# In-memory mirror of the usage counts. Loaded lazily; persisted after
+# In-memory mirror of the usage counts: read on the first `_GHOST_USAGE()` of
+# each launch (`OncePerProcess`: see `_PLAYED` in usage.jl), persisted after
 # every accept. Keys are "kind:value" so we can rank within a category
 # (e.g. "combinator:gain" vs "sample:bd") without collisions.
-const _GHOST_USAGE = Ref{Dict{String,Int}}(Dict{String,Int}())
-const _GHOST_USAGE_LOADED = Ref{Bool}(false)
-
-function _load_ghost_usage!()
-    _GHOST_USAGE_LOADED[] && return
-    _GHOST_USAGE_LOADED[] = true
-    isfile(_ghost_usage_path()) || return
-    try
-        data = TOML.parsefile(_ghost_usage_path())
-        if haskey(data, "counts") && data["counts"] isa AbstractDict
-            for (k, v) in data["counts"]
-                v isa Number && (_GHOST_USAGE[][String(k)] = Int(v))
-            end
-        end
-    catch
-    end
-end
+const _GHOST_USAGE = OncePerProcess{Dict{String,Int}}(() -> _read_counts(_ghost_usage_path()))
 
 function _save_ghost_usage!()
+    counts = _GHOST_USAGE()     # before opening: "w" empties the file
     dir = dirname(_ghost_usage_path())
     isdir(dir) || mkpath(dir)
     try
@@ -273,8 +259,8 @@ function _save_ghost_usage!()
             println(io, "# Ressac ghost-autocomplete usage counts.")
             println(io, "# Higher counts → ranked first in suggestions.")
             println(io, "[counts]")
-            for k in sort!(collect(keys(_GHOST_USAGE[])))
-                println(io, "\"$(k)\" = $(_GHOST_USAGE[][k])")
+            for k in sort!(collect(keys(counts)))
+                println(io, "\"$(k)\" = $(counts[k])")
             end
         end
     catch
@@ -283,11 +269,12 @@ end
 
 _ghost_bump!(kind::String, value::String) = begin
     key = "$(kind):$(value)"
-    _GHOST_USAGE[][key] = get(_GHOST_USAGE[], key, 0) + 1
+    counts = _GHOST_USAGE()
+    counts[key] = get(counts, key, 0) + 1
 end
 
 _ghost_count(kind::String, value::String) =
-    get(_GHOST_USAGE[], "$(kind):$(value)", 0)
+    get(_GHOST_USAGE(), "$(kind):$(value)", 0)
 
 # Static lists per category. Suggested in usage-weighted order at
 # completion time; first hit becomes the ghost.

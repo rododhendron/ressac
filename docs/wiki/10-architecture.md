@@ -29,17 +29,18 @@ SuperCollider / SuperDirt (port 57120)
 tes enceintes
 ```
 
-Tout Ressac vit dans **un seul module Julia** nommé `Ressac` (plus le
-sous-module `SynthDSL`, dans `synth_dsl.jl`). Les fichiers s'`include`nt
+Tout Ressac vit dans le module Julia `Ressac`. Cinq couches y ont leur
+sous-module : `Patterns` (core), `Transport` (io), `Synth` (avec
+`SynthDSL`), `Plugins` et `Live` ; `base` et `ui` restent dans la racine.
+Les fichiers s'`include`nt
 dans l'ordre fixé par `src/Ressac.jl`, qui est **l'unique table des
 includes**. `Ressac.jl` contient aussi les exports, la charge de
 précompilation (`_precompile_tour!`) et `__init__`.
 
 Les fichiers sont rangés en **couches** (`test/architecture/layers.toml`) :
 `base` → `core` → `io` → `synth` → `plugin` → `live` → `ui`. Un fichier ne
-devrait dépendre que de sa couche et des couches plus basses ; les
-exceptions d'aujourd'hui sont listées et gelées (voir
-[`docs/architecture.md`](../architecture.md) § 3).
+dépend que de sa couche et des couches plus basses, sans exception depuis
+le 2026-12-21 (voir [`docs/architecture.md`](../architecture.md) § 3).
 
 ## Qui possède quoi
 
@@ -265,9 +266,10 @@ _ON_SYNTH_COMPILED                                   synth_dsl.jl
   capturer) n'est plus un global : c'est un SynthOutput, passé en argument
   ou posé par with_synth_output pour la tâche qui évalue le texte.
 
-_GHOST_USAGE                                         editor_autocomplete.jl
-  Fréquence d'usage des complétions, persistée dans usage.toml (écriture
-  synchrone, _save_ghost_usage!).
+_GHOST_USAGE / _PLAYED                    editor_autocomplete.jl, usage.jl
+  Complétions acceptées (usage.toml) et noms joués (played.toml). Lus au
+  premier accès de chaque lancement (OncePerProcess, que la précompilation
+  ne fige pas), réécrits à chaque comptage (écriture synchrone).
 
 _LEADER_SNIPPETS / _LEADER_ACTIONS / _LEADER_LABELS  editor_snippets.jl
   Le menu Espace ; _LEADER_SNIPPETS est complété par la table du joueur
@@ -510,8 +512,8 @@ du piano et du tap vit dans `m.piano` et `m.tap`, qui survivent au mode
 mode qu'elle recouvre : `_close_modal!(m)` le rend (une modale qui en
 remplace une autre hérite de ce mode), et l'aide, ouverte par-dessus une
 modale, rend cette modale (`_close_help!`). L'état de chaque modale est
-encore dans des champs de `RessacApp` (A6)
-(`docs/journal/20261218_mode_unique_decision.md`).
+une partie de `RessacApp` (`src/app_parts.jl`), ou un simple `Picker`
+quand il suffit (`docs/journal/20261218_mode_unique_decision.md`).
 
 À côté du mode, `m.overlay` tient ce qui appartient à un texte : la
 sélection visuelle (`VisualSel` : le buffer, `:line` ou `:char`, l'ancre)
